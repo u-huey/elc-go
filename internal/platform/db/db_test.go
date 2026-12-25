@@ -58,7 +58,7 @@ func TestPoolConfig_RejectsBadEnvInsteadOfFallingBack(t *testing.T) {
 	}
 }
 
-func TestPoolConfig_KeepsSimpleProtocol(t *testing.T) {
+func TestPoolConfig_UsesStatementCache(t *testing.T) {
 	cfg, err := poolConfig(testDSN, env(nil))
 	if err != nil {
 		t.Fatal(err)
