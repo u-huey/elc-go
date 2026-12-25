@@ -109,6 +109,10 @@ Sinh bằng `scripts/gen-erd-fk.sh` trên database dựng từ migration (`make 
 | categories | group_id | group_categories(id) | SET NULL |
 | category_attribute_definitions | attribute_definition_id | attribute_definitions(id) | CASCADE |
 | category_attribute_definitions | category_id | categories(id) | CASCADE |
+| content_change_events | actor | users(id) | NO ACTION |
+| content_change_events | change_id | content_changes(id) | CASCADE |
+| content_changes | decided_by | users(id) | NO ACTION |
+| content_changes | requested_by | users(id) | NO ACTION |
 | inquiries | product_id | products(id) | SET NULL |
 | inquiries | project_id | projects(id) | SET NULL |
 | inquiries | service_id | services(id) | SET NULL |

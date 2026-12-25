@@ -1,0 +1,99 @@
+package domain
+
+import (
+	"encoding/json"
+	"net/http"
+	"slices"
+	"time"
+
+	"github.com/u-huey/elc-go/internal/platform/apperr"
+)
+
+type Action string
+
+const (
+	ActionCreate  Action = "create"
+	ActionUpdate  Action = "update"
+	ActionDelete  Action = "delete"
+	ActionRestore Action = "restore"
+)
+
+type Status string
+
+const (
+	StatusPending   Status = "pending"
+	StatusRejected  Status = "rejected"
+	StatusApplied   Status = "applied"
+	StatusWithdrawn Status = "withdrawn"
+)
+
+type Change struct {
+	ID              string
+	EntityType      string
+	EntityID        string
+	Action          Action
+	Title           string
+	Payload         json.RawMessage
+	Before          json.RawMessage
+	Status          Status
+	Version         int
+	Authors         []string
+	RequestedBy     string
+	RequestedByName string
+	DecidedBy       *string
+	Reason          string
+	CreatedAt       time.Time
+	UpdatedAt       time.Time
+}
+
+func fail(status int, code, message string) error {
+	return &apperr.AppError{Status: status, Code: code, Message: message}
+}
+
+var (
+	ErrNotApprover     = fail(http.StatusForbidden, "NOT_APPROVER", "tài khoản không có quyền duyệt")
+	ErrSelfApproval    = fail(http.StatusForbidden, "SELF_APPROVAL", "không được duyệt yêu cầu mình đã viết hoặc sửa")
+	ErrNotPending      = fail(http.StatusConflict, "NOT_PENDING", "yêu cầu không còn ở trạng thái này")
+	ErrVersionMismatch = fail(http.StatusConflict, "VERSION_MISMATCH", "yêu cầu vừa được sửa, tải lại rồi xem lại")
+	ErrBaseChanged     = fail(http.StatusConflict, "BASE_CHANGED", "nội dung gốc đã đổi từ lúc gửi, người soạn cần cập nhật yêu cầu")
+)
+
+func (c *Change) Open() bool {
+	return c.Status == StatusPending || c.Status == StatusRejected
+}
+
+func (c *Change) HasAuthor(userID string) bool {
+	return slices.Contains(c.Authors, userID)
+}
+
+func (c *Change) Submit(actor string) {
+	if !c.HasAuthor(actor) {
+		c.Authors = append(c.Authors, actor)
+	}
+	c.Status, c.DecidedBy, c.Reason = StatusPending, nil, ""
+	c.Version++
+}
+
+func (c *Change) Decide(actor string, version int, status Status) error {
+	switch {
+	case c.Status != StatusPending:
+		return ErrNotPending
+	case c.HasAuthor(actor):
+		return ErrSelfApproval
+	case c.Version != version:
+		return ErrVersionMismatch
+	}
+	c.Status, c.DecidedBy = status, &actor
+	return nil
+}
+
+func (c *Change) Withdraw(actor string) error {
+	if !c.Open() {
+		return ErrNotPending
+	}
+	if !c.HasAuthor(actor) {
+		return apperr.NewForbiddenError("chỉ người soạn được rút yêu cầu")
+	}
+	c.Status, c.DecidedBy = StatusWithdrawn, nil
+	return nil
+}

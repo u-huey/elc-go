@@ -27,6 +27,9 @@ import (
 	brandpresentation "github.com/u-huey/elc-go/internal/brand/presentation"
 	categoryinfra "github.com/u-huey/elc-go/internal/category/infrastructure"
 	categorypresentation "github.com/u-huey/elc-go/internal/category/presentation"
+	changesapplication "github.com/u-huey/elc-go/internal/changes/application"
+	changesinfra "github.com/u-huey/elc-go/internal/changes/infrastructure"
+	changespresentation "github.com/u-huey/elc-go/internal/changes/presentation"
 	contactinfra "github.com/u-huey/elc-go/internal/contact/infrastructure"
 	contactpresentation "github.com/u-huey/elc-go/internal/contact/presentation"
 	contentvarApplication "github.com/u-huey/elc-go/internal/contentvar/application"
@@ -190,6 +193,9 @@ func main() {
 		accessTokenTTL, env == "production",
 	)
 	authpresentation.RegisterRoutes(router, authHandler, tokenIssuer)
+
+	changeService := changesapplication.NewService(changesinfra.NewStore(pool), approvers{authUserRepo})
+	changespresentation.RegisterRoutes(router, changespresentation.NewHandler(changeService), tokenIssuer)
 
 	// Staff link their own Zalo to the alert bot. Without ZALO_BOT_TOKEN the routes answer 503
 	// and alerts still go out by email. The client has no Timeout on purpose: getUpdates waits
@@ -472,6 +478,18 @@ func main() {
 
 // alertDrainTimeout bounds how long shutdown waits for in-flight alerts (#77).
 const alertDrainTimeout = 5 * time.Second
+
+type approvers struct {
+	users authdomain.UserRepository
+}
+
+func (a approvers) CanApprove(ctx context.Context, userID string) (bool, error) {
+	user, err := a.users.GetByID(ctx, userID)
+	if err != nil || user == nil {
+		return false, err
+	}
+	return user.CanApprove(), nil
+}
 
 // leadStaff hands the auth accounts to the lead notifier.
 type leadStaff struct {

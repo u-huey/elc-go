@@ -1,0 +1,54 @@
+package domain
+
+import (
+	"context"
+	"encoding/json"
+	"time"
+
+	"github.com/u-huey/elc-go/internal/platform/db"
+)
+
+type Snapshot struct {
+	Title string
+	Data  json.RawMessage
+}
+
+type Module interface {
+	Snapshot(ctx context.Context, q db.Querier, entityID string) (*Snapshot, error)
+	Apply(ctx context.Context, q db.Querier, action Action, entityID string, payload json.RawMessage) error
+}
+
+type Event struct {
+	Name      string
+	Actor     string
+	ActorName string
+	Reason    string
+	At        time.Time
+}
+
+type Filter struct {
+	Status     Status
+	EntityType string
+	EntityID   string
+	Author     string
+	Limit      int
+	Offset     int
+}
+
+type Repository interface {
+	Get(ctx context.Context, id string, lock bool) (*Change, error)
+	LockOpen(ctx context.Context, entityType, entityID string) (*Change, error)
+	Save(ctx context.Context, c *Change) error
+	AddEvent(ctx context.Context, changeID string, e Event) error
+	Events(ctx context.Context, changeID string) ([]Event, error)
+	List(ctx context.Context, f Filter) ([]*Change, int, error)
+}
+
+type Store interface {
+	Read() Repository
+	InTx(ctx context.Context, fn func(Repository, db.Querier) error) error
+}
+
+type Approvers interface {
+	CanApprove(ctx context.Context, userID string) (bool, error)
+}

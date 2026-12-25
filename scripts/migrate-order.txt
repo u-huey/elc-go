@@ -7,6 +7,7 @@
 # Mỗi module phải có một dòng `module` (không @) cuối cùng.
 # Thêm module mới: thêm một dòng ở đúng chỗ phụ thuộc. Module thiếu ở đây thì mọi script báo lỗi.
 auth
+changes
 branch
 brand
 contact
