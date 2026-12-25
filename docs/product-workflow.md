@@ -98,7 +98,7 @@ sequenceDiagram
     end
 ```
 
-Lịch sử trả về (#96): mỗi lần trả về thêm một dòng `product_rejections` (`rejected_by` = người trả về, `revision_id` null khi trả về bản gốc). Duyệt không xoá dòng nào; lý do đọc qua `GET /products/{id}/rejections`. Cột `products.rejection_reason` không còn được đọc hay ghi, chờ migration bỏ (#102). Dòng backfill từ cột cũ có `rejected_by` null (product/migrations/000025_product_rejections.up.sql).
+Lịch sử trả về (#96): mỗi lần trả về thêm một dòng `product_rejections` (`rejected_by` = người trả về, `revision_id` null khi trả về bản gốc). Duyệt không xoá dòng nào; lý do đọc qua `GET /products/{id}/rejections`. Cột `products.rejection_reason` đã bỏ (#102). Dòng backfill từ cột cũ có `rejected_by` null (product/migrations/000025_product_rejections.up.sql).
 
 Nguồn: types.go:364-390; trạng thái `urls`: `published` của sản phẩm là `status = 'published'` (redirect/migrations/000003_url_ledger.up.sql:38), `live` khi chưa xoá và published, `draft` khi chưa xoá nhưng chưa published (redirect/migrations/000010_unique_path.up.sql:90-96); trigger theo cột `status` của `products` (000003:132).
 
