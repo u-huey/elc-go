@@ -55,7 +55,8 @@ func (r *PostgresUserRepository) Update(ctx context.Context, user *domain.User) 
 	query := `
 		UPDATE users
 		SET username = NULLIF($1, ''), email = $2, password_hash = $3, name = NULLIF($4, ''), phone = NULLIF($5, ''),
-		    avatar_url = NULLIF($6, ''), google_sub = $7, role = $8, status = $9, last_login_at = $10, updated_at = now()
+		    avatar_url = NULLIF($6, ''), google_sub = $7, role = $8::auth_role, status = $9::auth_user_status, last_login_at = $10, updated_at = now(),
+		    can_approve = can_approve AND $9::auth_user_status <> 'disabled' AND $8::auth_role <> 'member'
 		WHERE id = $11
 		RETURNING ` + userColumns
 
