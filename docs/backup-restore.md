@@ -10,7 +10,7 @@
 |---|---|---|
 | Docker volume `elc-postgres` | Container/image churn | N/A — live data, not a backup |
 | Local dump on VPS (`/var/www/elc-go/backups/postgres-*.dump`) | Fast same-day restore, no network round trip | `BACKUP_RETENTION_DAYS` (default 30) |
-| Off-site copy on Cloudflare R2 (`postgres-backups/`) | VPS itself disappearing (disk failure, `docker volume rm`, host lost) | Same window, pruned by `scripts/backup-postgres.sh` |
+| Off-site copy in the private R2 bucket `R2_PRIVATE_BUCKET_NAME` (`postgres-backups/`) | VPS itself disappearing (disk failure, `docker volume rm`, host lost) | Same window, pruned by `scripts/backup-postgres.sh` |
 
 This is the standard **3-2-1** shape: 3 copies (volume + local dump + R2),
 2 storage types (Docker volume / plain files), 1 off-site (R2 is a
