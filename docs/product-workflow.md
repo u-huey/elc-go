@@ -9,7 +9,7 @@ stateDiagram-v2
     [*] --> draft: tạo mới (POST /products)
     draft --> proposed: submit
     proposed --> published: approve
-    proposed --> draft: reject (ghi rejection_reason + một dòng product_rejections)
+    proposed --> draft: reject (ghi một dòng product_rejections)
     published --> archived: archive
     archived --> published: unarchive (không qua duyệt lại)
 
@@ -58,7 +58,7 @@ stateDiagram-v2
 - `payload` là body `PUT` đã kiểm hợp lệ lúc lưu, ghi lại đúng tên khóa ở mọi tầng (khóa lạ bị bỏ), nên thứ quản trị xem, thứ đã kiểm và thứ được áp là một. Body tối đa 2 MiB. Duyệt thì kiểm lại theo luật hiện tại; sai thì 400, bản sửa vẫn `pending`.
 - Duyệt chạy trong một transaction: đánh dấu `applied` rồi ghi sản phẩm bằng đúng đường `Update`. Nhờ vậy đổi slug thì trigger `urls` chạy như sửa thường: slug cũ thành `redirect` (308). Khi bản sửa còn chờ thì `urls` không đổi.
 - Mỗi lần ghi đè, `version` tăng 1. Duyệt và trả về phải gửi `revision_id` (trường `id`) và `version` lấy từ `GET /revision`; cần cả hai vì bản sửa mới sau khi bản cũ bị huỷ hay đã áp lại bắt đầu từ `version` 1. Lệch (nhân viên vừa sửa tiếp hoặc thay bản khác), hay bản sửa vừa bị người khác quyết: 409. Duyệt mà sản phẩm đã đổi từ lúc đọc (ví dụ vừa bị ngừng bán hay quản trị vừa sửa thẳng): 409, không ghi gì.
-- `PUT` (và duyệt bản sửa) không ghi `status`/`rejection_reason`; chuyển trạng thái (duyệt, gửi duyệt, lưu trữ, bỏ lưu trữ) đi qua `SaveStatus` chỉ ghi hai cột đó. Nhờ vậy nhân viên sửa thẳng sản phẩm `proposed` đúng lúc quản trị duyệt không kéo `status` về `proposed` (#99). Hai người sửa nội dung cùng lúc vẫn là bản sau ghi đè.
+- `PUT` (và duyệt bản sửa) không ghi `status`; chuyển trạng thái (duyệt, gửi duyệt, lưu trữ, bỏ lưu trữ) đi qua `SaveStatus` chỉ ghi cột đó. Nhờ vậy nhân viên sửa thẳng sản phẩm `proposed` đúng lúc quản trị duyệt không kéo `status` về `proposed` (#99). Hai người sửa nội dung cùng lúc vẫn là bản sau ghi đè.
 - Danh sách "Chờ duyệt": `GET /products?pending_revision=true` (chỉ nhân viên, khách bị bỏ cờ). Với nhân viên, mỗi sản phẩm trong `GET /products` và `GET /products/{id}` có `has_pending_revision`; khách không thấy trường này.
 - Ngoài phạm vi: FAQ (bảng `faqs`), file ảnh đã tải lên (file lên kho ngay, chỉ đường dẫn nằm trong payload).
 
@@ -90,15 +90,15 @@ sequenceDiagram
     participant U as bảng urls (trigger)
     alt duyệt
         QT->>API: POST /{id}/approve (content:publish)
-        API->>DB: status=published, rejection_reason=NULL
+        API->>DB: status=published
         DB->>U: trigger: dòng /san-pham/slug thành live
     else từ chối
         QT->>API: POST /{id}/reject {reason}
-        API->>DB: một transaction: status=draft, rejection_reason=reason,<br/>INSERT product_rejections (ai, lúc nào, lý do)
+        API->>DB: một transaction: status=draft,<br/>INSERT product_rejections (ai, lúc nào, lý do)
     end
 ```
 
-Lịch sử trả về (#96): mỗi lần trả về thêm một dòng `product_rejections` (`rejected_by` = người trả về, `revision_id` null khi trả về bản gốc). Duyệt không xoá dòng nào; `rejection_reason` trên `products` vẫn giữ lý do mới nhất và bị xoá khi duyệt, giữ một bản phát hành rồi bỏ. Dòng backfill từ `rejection_reason` cũ có `rejected_by` null (product/migrations/000025_product_rejections.up.sql).
+Lịch sử trả về (#96): mỗi lần trả về thêm một dòng `product_rejections` (`rejected_by` = người trả về, `revision_id` null khi trả về bản gốc). Duyệt không xoá dòng nào; lý do đọc qua `GET /products/{id}/rejections`. Cột `products.rejection_reason` không còn được đọc hay ghi, chờ migration bỏ (#102). Dòng backfill từ cột cũ có `rejected_by` null (product/migrations/000025_product_rejections.up.sql).
 
 Nguồn: types.go:364-390; trạng thái `urls`: `published` của sản phẩm là `status = 'published'` (redirect/migrations/000003_url_ledger.up.sql:38), `live` khi chưa xoá và published, `draft` khi chưa xoá nhưng chưa published (redirect/migrations/000010_unique_path.up.sql:90-96); trigger theo cột `status` của `products` (000003:132).
 
@@ -150,6 +150,5 @@ Chỗ khác đã kiểm: `capacity_siblings` tự lọc published (infrastructur
 ## c. Điểm đã biết (chỉ ghi, chưa sửa)
 
 1. **Sửa sản phẩm đang `published` lên website ngay, không qua duyệt.** `UpdateProduct` không kiểm trạng thái (application/update_product.go:14-103), route `PUT` chỉ cần `content:write` (routes.go:29), và `repo.Update` ghi thẳng vào dòng sản phẩm (postgres_repository.go:528). Dòng `urls` vẫn `live` vì trạng thái không đổi.
-2. **`rejection_reason`: code Go không xoá khi gửi lại duyệt.** `Reject` đặt lý do (types.go:379-387); `SubmitForReview` không đụng tới (types.go:352-361), `PUT` cũng không; chỉ `Approve` xoá (types.go:364-372). Nên sau khi gửi lại, API vẫn trả `rejection_reason` cho tới khi duyệt. Nếu giao diện không hiện lý do sau khi gửi lại thì là do giao diện ẩn (`elc-temp/modules/catalog/presentation/components/product-editor.tsx:527`, điều kiện hiển thị chưa kiểm). Điều này khác với mô tả ban đầu "mất sau khi gửi lại".
-3. **`PUT` tạo lại id biến thể mỗi lần lưu.** Khi payload có `variants`, repo xoá cả cây rồi chèn lại (postgres_repository.go:572-583; variant_repository.go:278-282), nên `product_variants.id` đổi. Ghi chú trong code: chưa có module đơn hàng hay giá bám vào id này (postgres_repository.go:565-572).
-4. Xoá mềm và restore không đổi `status` (postgres_repository.go:624-638): sản phẩm `published` bị xoá rồi restore quay lại `published` ngay.
+2. **`PUT` tạo lại id biến thể mỗi lần lưu.** Khi payload có `variants`, repo xoá cả cây rồi chèn lại (postgres_repository.go:572-583; variant_repository.go:278-282), nên `product_variants.id` đổi. Ghi chú trong code: chưa có module đơn hàng hay giá bám vào id này (postgres_repository.go:565-572).
+3. Xoá mềm và restore không đổi `status` (postgres_repository.go:624-638): sản phẩm `published` bị xoá rồi restore quay lại `published` ngay.

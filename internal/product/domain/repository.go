@@ -47,15 +47,9 @@ type ProductRepository interface {
 	// card rendering.
 	Create(ctx context.Context, product *Product, options []ProductOptionInput, variants []ProductVariantInput, attributeValues []ProductAttributeValueInput) (*Product, error)
 	Update(ctx context.Context, product *Product, options *[]ProductOptionInput, variants *[]ProductVariantInput, attributeValues *[]ProductAttributeValueInput) (*Product, error)
-	// SaveStatus writes only status and rejection_reason (approve, submit,
-	// archive, unarchive). Update never touches them, so a PUT that read the
-	// product earlier cannot drag its status back (#99).
 	SaveStatus(ctx context.Context, product *Product) (*Product, error)
 	SoftDelete(ctx context.Context, id string) error
 	Restore(ctx context.Context, id string) error
-	// RecordRejection saves product's new status/rejection_reason (after
-	// Product.Reject) and appends rejection to its history in one
-	// transaction, so a rejection is never applied without its history row.
 	RecordRejection(ctx context.Context, product *Product, rejection Rejection) (*Product, error)
 	// ListRejections returns a product's rejection history, newest first.
 	ListRejections(ctx context.Context, productID string) ([]Rejection, error)

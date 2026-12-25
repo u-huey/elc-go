@@ -44,7 +44,7 @@ type pgxQuerier interface {
 const productColumns = `p.id, p.category_id, p.brand_id, p.name, p.name_align, p.slug,
 	p.description,
 	p.images,
-	p.is_featured, p.status, p.rejection_reason, p.order_index,
+	p.is_featured, p.status, p.order_index,
 	p.meta_title, p.meta_description,
 	p.product_line_id, p.highlights,
 	p.default_variant_id, p.display_price, p.display_stock_status, p.price_min, p.price_max, p.variant_mpns,
@@ -66,11 +66,9 @@ const productJoin = `FROM products p
 	LEFT JOIN categories c ON c.id = p.category_id
 	LEFT JOIN brands br ON br.id = p.brand_id`
 
-// plainProductColumns is used for Create/Update's RETURNING clause — no
-// joins, matches how brand/service's writes return a plain entity.
 const plainProductColumns = `id, category_id, brand_id, name, name_align, slug, description,
 	images,
-	is_featured, status, rejection_reason, order_index,
+	is_featured, status, order_index,
 	meta_title, meta_description,
 	product_line_id, highlights,
 	default_variant_id, display_price, display_stock_status, price_min, price_max, variant_mpns,
@@ -472,11 +470,11 @@ func (r *PostgresProductRepository) Create(ctx context.Context, product *domain.
 		INSERT INTO products (
 			category_id, brand_id, name, name_align, slug, description,
 			images,
-			is_featured, status, rejection_reason, order_index,
+			is_featured, status, order_index,
 			meta_title, meta_description,
 			product_line_id, highlights
 		)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)
 		RETURNING ` + plainProductColumns
 
 	imagesJSON, err := media.MarshalImages(product.Images())
@@ -488,7 +486,7 @@ func (r *PostgresProductRepository) Create(ctx context.Context, product *domain.
 		product.CategoryID(), product.BrandID(), product.Name(), product.NameAlign(), product.Slug(),
 		orEmptyJSON(product.Description()),
 		imagesJSON,
-		product.IsFeatured(), string(product.Status()), product.RejectionReason(), product.OrderIndex(),
+		product.IsFeatured(), string(product.Status()), product.OrderIndex(),
 		product.MetaTitle(), product.MetaDescription(),
 		product.ProductLineID(), product.Highlights(),
 	)
@@ -520,12 +518,6 @@ func (r *PostgresProductRepository) Create(ctx context.Context, product *domain.
 	return r.getPlainByID(ctx, created.ID())
 }
 
-// Update also omits status and rejection_reason (SaveStatus owns them, #99), so a stale
-// read cannot overwrite a status change made in between.
-// Update omits updated_at from the SET list on purpose — the pre-existing
-// update_products_modtime BEFORE UPDATE trigger sets it automatically on
-// every UPDATE (unlike brand's Update, written before that trigger's
-// presence was confirmed on this table). See docs/catalog.md.
 func (r *PostgresProductRepository) Update(ctx context.Context, product *domain.Product, options *[]domain.ProductOptionInput, variants *[]domain.ProductVariantInput, attributeValues *[]domain.ProductAttributeValueInput) (*domain.Product, error) {
 	tx, err := r.pool.Begin(ctx)
 	if err != nil {
@@ -724,7 +716,6 @@ func scanProduct(row rowScanner) (*domain.Product, error) {
 		imagesRaw                                      []byte
 		isFeatured                                     bool
 		status                                         string
-		rejectionReason                                *string
 		orderIndex                                     int
 		metaTitle, metaDescription                     *string
 		productLineID                                  *string
@@ -740,7 +731,7 @@ func scanProduct(row rowScanner) (*domain.Product, error) {
 		&id, &categoryID, &brandID, &name, &nameAlign, &slug,
 		&description,
 		&imagesRaw,
-		&isFeatured, &status, &rejectionReason, &orderIndex,
+		&isFeatured, &status, &orderIndex,
 		&metaTitle, &metaDescription,
 		&productLineID, &highlights,
 		&defaultVariantID, &displayPrice, &displayStockStatus, &priceMin, &priceMax, &variantMpns,
@@ -758,7 +749,7 @@ func scanProduct(row rowScanner) (*domain.Product, error) {
 		id, categoryID, brandID, name, nameAlign, slug,
 		description,
 		images,
-		isFeatured, domain.ProductStatus(status), rejectionReason, orderIndex,
+		isFeatured, domain.ProductStatus(status), orderIndex,
 		metaTitle, metaDescription,
 		productLineID, highlights,
 		defaultVariantID, displayPrice, displayStockStatus, priceMin, priceMax, variantMpns,
@@ -766,7 +757,6 @@ func scanProduct(row rowScanner) (*domain.Product, error) {
 	), nil
 }
 
-// scanProductWithRelationsRow scans the productColumns + productJoin shape.
 func scanProductWithRelationsRow(row rowScanner) (*domain.ProductWithRelations, error) {
 	var (
 		id, categoryID, brandID, name, nameAlign, slug string
@@ -774,7 +764,6 @@ func scanProductWithRelationsRow(row rowScanner) (*domain.ProductWithRelations, 
 		imagesRaw                                      []byte
 		isFeatured                                     bool
 		status                                         string
-		rejectionReason                                *string
 		orderIndex                                     int
 		metaTitle, metaDescription                     *string
 		productLineID                                  *string
@@ -796,7 +785,7 @@ func scanProductWithRelationsRow(row rowScanner) (*domain.ProductWithRelations, 
 		&id, &categoryID, &brandID, &name, &nameAlign, &slug,
 		&description,
 		&imagesRaw,
-		&isFeatured, &status, &rejectionReason, &orderIndex,
+		&isFeatured, &status, &orderIndex,
 		&metaTitle, &metaDescription,
 		&productLineID, &highlights,
 		&defaultVariantID, &displayPrice, &displayStockStatus, &priceMin, &priceMax, &variantMpns,
@@ -818,7 +807,7 @@ func scanProductWithRelationsRow(row rowScanner) (*domain.ProductWithRelations, 
 		id, categoryID, brandID, name, nameAlign, slug,
 		description,
 		images,
-		isFeatured, domain.ProductStatus(status), rejectionReason, orderIndex,
+		isFeatured, domain.ProductStatus(status), orderIndex,
 		metaTitle, metaDescription,
 		productLineID, highlights,
 		defaultVariantID, displayPrice, displayStockStatus, priceMin, priceMax, variantMpns,
@@ -858,14 +847,12 @@ func derefInt(i *int) int {
 	return *i
 }
 
-// SaveStatus writes only the status columns; the status change still fires the
-// urls trigger like any other update (#99).
 func (r *PostgresProductRepository) SaveStatus(ctx context.Context, product *domain.Product) (*domain.Product, error) {
 	row := r.pool.QueryRow(ctx, `
-		UPDATE products SET status = $1, rejection_reason = $2
-		WHERE id = $3
+		UPDATE products SET status = $1
+		WHERE id = $2
 		RETURNING `+plainProductColumns,
-		string(product.Status()), product.RejectionReason(), product.ID())
+		string(product.Status()), product.ID())
 	updated, err := scanProduct(row)
 	if err != nil {
 		return nil, fmt.Errorf("product repository saveStatus: %w", err)
@@ -873,10 +860,6 @@ func (r *PostgresProductRepository) SaveStatus(ctx context.Context, product *dom
 	return updated, nil
 }
 
-// RecordRejection writes the rejected product's status/rejection_reason and
-// appends the history row in one transaction (#96). Only those columns
-// change — a rejection never touches content — and the status change still
-// fires the urls trigger like any other update.
 func (r *PostgresProductRepository) RecordRejection(ctx context.Context, product *domain.Product, rejection domain.Rejection) (*domain.Product, error) {
 	tx, err := r.pool.Begin(ctx)
 	if err != nil {
@@ -885,10 +868,10 @@ func (r *PostgresProductRepository) RecordRejection(ctx context.Context, product
 	defer tx.Rollback(ctx)
 
 	row := tx.QueryRow(ctx, `
-		UPDATE products SET status = $1, rejection_reason = $2
-		WHERE id = $3
+		UPDATE products SET status = $1
+		WHERE id = $2
 		RETURNING `+plainProductColumns,
-		string(product.Status()), product.RejectionReason(), product.ID())
+		string(product.Status()), product.ID())
 	updated, err := scanProduct(row)
 	if err != nil {
 		return nil, fmt.Errorf("product repository recordRejection: %w", err)

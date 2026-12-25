@@ -68,7 +68,6 @@ type productResponse struct {
 	Images             []imageAssetDTO           `json:"images"`
 	IsFeatured         bool                      `json:"is_featured"`
 	Status             string                    `json:"status"`
-	RejectionReason    *string                   `json:"rejection_reason"`
 	OrderIndex         int                       `json:"order_index"`
 	MetaTitle          *string                   `json:"meta_title"`
 	MetaDescription    *string                   `json:"meta_description"`
@@ -137,7 +136,6 @@ func toPlainProductResponse(p *domain.Product) productResponse {
 		Images:             toImageAssetDTOList(p.Images()),
 		IsFeatured:         p.IsFeatured(),
 		Status:             string(p.Status()),
-		RejectionReason:    p.RejectionReason(),
 		OrderIndex:         p.OrderIndex(),
 		MetaTitle:          p.MetaTitle(),
 		MetaDescription:    p.MetaDescription(),

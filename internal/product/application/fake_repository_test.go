@@ -141,7 +141,7 @@ func (r *fakeProductRepository) Create(ctx context.Context, product *domain.Prod
 		id, product.CategoryID(), product.BrandID(), product.Name(), product.NameAlign(), product.Slug(),
 		product.Description(),
 		product.Images(),
-		product.IsFeatured(), product.Status(), product.RejectionReason(), product.OrderIndex(),
+		product.IsFeatured(), product.Status(), product.OrderIndex(),
 		product.MetaTitle(), product.MetaDescription(),
 		product.ProductLineID(), product.Highlights(),
 		nil, nil, nil, nil, nil, "",

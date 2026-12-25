@@ -173,34 +173,17 @@ func TestProduct_StatusTransitions(t *testing.T) {
 		}
 	})
 
-	t.Run("reject sends a proposed product back to draft with a reason", func(t *testing.T) {
+	t.Run("reject sends a proposed product back to draft", func(t *testing.T) {
 		p := newTestProduct(t)
 		if err := p.SubmitForReview(); err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
 
-		if err := p.Reject("missing warranty info"); err != nil {
+		if err := p.Reject(); err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
 		if p.Status() != ProductStatusDraft {
 			t.Errorf("expected draft after reject, got %s", p.Status())
-		}
-		if p.RejectionReason() == nil || *p.RejectionReason() != "missing warranty info" {
-			t.Errorf("expected rejection reason to be set, got %v", p.RejectionReason())
-		}
-	})
-
-	t.Run("approve clears an earlier rejection reason", func(t *testing.T) {
-		p := newTestProduct(t)
-		_ = p.SubmitForReview()
-		_ = p.Reject("fix this")
-		_ = p.SubmitForReview()
-
-		if err := p.Approve(); err != nil {
-			t.Fatalf("unexpected error: %v", err)
-		}
-		if p.RejectionReason() != nil {
-			t.Errorf("expected rejection reason cleared after approve, got %v", p.RejectionReason())
 		}
 	})
 
