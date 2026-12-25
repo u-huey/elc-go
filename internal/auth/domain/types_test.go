@@ -40,7 +40,7 @@ func TestNewUser_ValidationError(t *testing.T) {
 		role         Role
 	}{
 		{"short username", "ab", "a@b.com", "hash", RoleAdmin},
-		{"bad username chars", "trần vũ", "a@b.com", "hash", RoleAdmin},
+		{"bad username chars", "trần văn", "a@b.com", "hash", RoleAdmin},
 		{"invalid email", "tranvux", "not-an-email", "hash", RoleAdmin},
 		{"missing password hash", "tranvux", "a@b.com", "", RoleAdmin},
 		{"invalid role", "tranvux", "a@b.com", "hash", Role("owner")},
