@@ -1,3 +1,4 @@
+#!/bin/sh
 set -eu
 
 BASE_DIR="${BASE_DIR:-/var/www/elc-go}"
