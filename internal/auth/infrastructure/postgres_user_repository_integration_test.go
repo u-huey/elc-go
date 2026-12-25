@@ -74,6 +74,27 @@ func TestPostgresUserRepository_CRUD(t *testing.T) {
 		t.Errorf("a stale Update must not drop can_approve: %v", err)
 	}
 
+	for name, revoke := range map[string]func(*domain.User){
+		"disabled": func(u *domain.User) { u.Disable() },
+		"member":   func(u *domain.User) { u.SetRole(domain.RoleMember) },
+	} {
+		if _, err := repo.SetCanApprove(ctx, created.ID(), true); err != nil {
+			t.Fatalf("SetCanApprove failed: %v", err)
+		}
+		lost := staff
+		revoke(&lost)
+		if _, err := repo.Update(ctx, &lost); err != nil {
+			t.Fatalf("%s: Update failed: %v", name, err)
+		}
+		restored, err := repo.Update(ctx, &staff)
+		if err != nil {
+			t.Fatalf("%s: restore failed: %v", name, err)
+		}
+		if restored.CanApprove() {
+			t.Errorf("%s then restored: approval must not come back", name)
+		}
+	}
+
 	byEmail, err := repo.GetByEmail(ctx, created.Email())
 	if err != nil {
 		t.Fatalf("GetByEmail failed: %v", err)
