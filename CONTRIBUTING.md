@@ -49,6 +49,13 @@ PR thêm, xoá hoặc đổi tên module phải sửa bảng này. Cần bỏ m�
 
 Không làm hoặc trùng thì đóng issue kèm lý do. Chỉ thêm label mới khi có vài issue cần nó.
 
+**Việc lớn** (định tuyến, migration, auth, bảo mật, deploy/CI/VPS, xoá dữ liệu): ghi trong issue hiện chạy thế nào, khó ở đâu, định đổi gì; chờ duyệt rồi mới sửa.
+
+- API đổi hành vi phải tương thích ngược: hành vi mới bật bằng header, client cũ không đổi.
+- Việc phải chờ chuyển xong giao diện mới: gắn nhãn `cho-chuyen-doi`, theo dõi ở trvux/elc-temp#171.
+- PR xếp chồng: đổi base PR con sang `main` trước khi xoá nhánh cha, không thì GitHub tự đóng PR con.
+- Sau khi merge, người mở PR theo dõi và báo kết quả.
+
 ## Bằng chứng
 
 Verification ghi: kiểm bằng cách nào, thấy gì. "Test pass" một mình không tính.
