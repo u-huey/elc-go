@@ -3,7 +3,9 @@
 Làm theo [CONTRIBUTING.md](CONTRIBUTING.md). Thêm:
 
 - Trình hiện trạng và cách định sửa, chờ đồng ý rồi mới sửa code.
-- Không merge PR, không push `main`.
+- Không push `main`. Merge theo bước 7 của CONTRIBUTING: PR không deploy thì tự gộp, PR có deploy thì chờ chủ dự án.
+- Trước khi mời review, mở tab Review (`tools.rune.open_diff`) đúng phần thay đổi.
+- Không viết comment trong code (xem CONTRIBUTING, mục Code).
 - Ghi rõ cái gì đã kiểm, cái gì chưa.
 - Giải thích bằng lời đơn giản; người dùng phải hiểu được thay đổi.
 

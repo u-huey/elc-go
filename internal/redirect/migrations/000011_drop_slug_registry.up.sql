@@ -1,4 +1,4 @@
--- Routing 1.9 (trvux/elc-go#45): slug_registry is gone. `urls` is the only routing table
+-- Routing 1.9 (u-huey/elc-go#45): slug_registry is gone. `urls` is the only routing table
 -- (ADR 0002); 1.8 added the database rule that blocks two contents on one path.
 -- Backup and restore test come first (see the PR); this file only removes objects.
 DROP TRIGGER IF EXISTS trg_brand_slug_registry ON brands;

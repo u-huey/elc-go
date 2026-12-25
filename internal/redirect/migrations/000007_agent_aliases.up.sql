@@ -1,4 +1,4 @@
--- Routing step 1.5 (trvux/elc-temp#68, trvux/elc-go#64): the English aliases that AI agents probe
+-- Routing step 1.5 (u-huey/elc-temp#68, u-huey/elc-go#64): the English aliases that AI agents probe
 -- become rows of `redirects`. Until now only scripts/nginx-live/live.py added them to nginx, so
 -- they were not in `urls` and the router would answer 404 once nginx stops doing it.
 --

@@ -4,19 +4,19 @@
 
 ## Một việc đi như thế nào
 
-issue → branch → commit → PR → CI xanh → review → squash merge → deploy
+Mỗi việc là một issue, một nhánh, một PR. Đợt nhiều việc thì gom vào một milestone.
+
+1. **Issue.** Hai dòng: `Việc` và `Xong khi`.
+2. **Nhánh** `feat/N-ten` hoặc `fix/N-ten`.
+3. **Code**, diff khoảng 200 dòng. Xoá hoặc di chuyển code thuần để PR riêng.
+4. **PR** đủ bốn mục Problem, Change, Scope, Verification, có `Closes #N` và bằng chứng.
+5. **CI xanh**, gồm job `pr-check`.
+6. **Agent sạch review**, chỉ nhận diff và spec.
+7. **Squash merge** và xoá nhánh. PR không đưa gì lên server: AI tự gộp khi CI xanh và review không còn lỗi, rồi báo một dòng. PR có deploy: chủ dự án đọc và gộp.
 
 **Merge vào `main` là deploy lên server thật**, trừ PR chỉ đổi file `.md` hoặc thư mục `docs/`.
 
-1. **Issue.** Hai dòng: chuyện gì, xong khi nào.
-2. **Trình trước khi sửa** (ghi trong issue), độ dài theo mức rủi ro:
-   Nhỏ 1 dòng; Vừa 3–5 dòng; Lớn đủ ba ý (hiện chạy thế nào, khó ở đâu, định đổi gì) và chờ duyệt.
-   Mức Lớn: định tuyến, migration, auth, bảo mật, deploy/CI/VPS, xoá dữ liệu. Mức rủi ro không bỏ AC/TDD.
-3. **Branch** từ `main`: `feat/N-ten`, `fix/N-ten`, `docs/N-ten`, `refactor/N-ten` (N là số issue).
-4. **Commit** theo [Conventional Commits](https://www.conventionalcommits.org/): `fix(news): ...`.
-5. **PR.** Tiêu đề cũng theo Conventional Commits.
-6. **Review** do người không viết PR. PR do AI viết thì người duyệt.
-7. **Squash merge** khi đã hiểu và CI xanh.
+Commit và tiêu đề PR theo [Conventional Commits](https://www.conventionalcommits.org/). Không có `Co-Authored-By` hay dòng nhắc tới AI.
 
 ## Type và label của issue
 
@@ -49,25 +49,22 @@ PR thêm, xoá hoặc đổi tên module phải sửa bảng này. Cần bỏ m�
 
 Không làm hoặc trùng thì đóng issue kèm lý do. Chỉ thêm label mới khi có vài issue cần nó.
 
-## Chuyển sang giao diện mới: merge từng phần
+**Việc lớn** (định tuyến, migration, auth, bảo mật, deploy/CI/VPS, xoá dữ liệu): ghi trong issue hiện chạy thế nào, khó ở đâu, định đổi gì; chờ duyệt rồi mới sửa.
 
-Chốt 08/12/2026, theo dõi ở u-huey/elc-temp#171.
-
-- Không giữ nhánh dài chờ làm xong hết. Mỗi trang admin xong là một PR nhỏ merge vào `main`, sau công tắc theo người dùng: bật cho chủ dự án trước, trang cũ vẫn chạy cho người khác.
-- API đổi hành vi phải tương thích ngược: giao diện mới bật bằng header, client cũ không đổi. Nhờ vậy PR merge ngay, không xếp hàng chờ giao diện.
-- Việc buộc phải chờ: gắn nhãn `cho-chuyen-doi` và thêm vào danh sách ở elc-temp#171. Tra: `gh issue list --label cho-chuyen-doi` ở cả hai repo.
+- API đổi hành vi phải tương thích ngược: hành vi mới bật bằng header, client cũ không đổi.
+- Việc phải chờ chuyển xong giao diện mới: gắn nhãn `cho-chuyen-doi`, theo dõi ở u-huey/elc-temp#171.
 - PR xếp chồng: đổi base PR con sang `main` trước khi xoá nhánh cha, không thì GitHub tự đóng PR con.
+- Sau khi merge, người mở PR theo dõi và báo kết quả.
 
-## PR
+## Bằng chứng
 
-- Một việc mỗi PR, khoảng 300 dòng thay đổi trở xuống. Xoá hoặc di chuyển code thuần để PR riêng.
-- Mô tả có: thứ tự đọc file; trước, sau, vì sao; đã kiểm gì; rủi ro; `Closes #N`.
-- Issue có mục "Cần đọc" 2–3 file cho người làm tiếp.
-- **Kiểm xong mới mở PR.** CI xanh chưa đủ: phải chạy đúng thứ vừa đổi. Kiểm được mà chưa kiểm thì chưa mở.
-- Mục rủi ro **chỉ ghi thứ không thể kiểm trước merge**, kèm vì sao và sẽ kiểm bằng cách nào. Không có thì ghi "Không".
-- **Một mục tiêu trọn vẹn là một PR.** Chỉ tách khi hai phần duyệt hoặc bỏ được độc lập, hoặc quá lớn để đọc.
-- Người mở PR tự theo dõi sau merge và báo kết quả; người duyệt không phải canh.
-- Chưa hiểu thì không merge.
+Verification ghi: kiểm bằng cách nào, thấy gì. "Test pass" một mình không tính.
+
+Kết quả lệnh trong khối code, fail trước rồi pass sau. Deploy thì thêm kết quả lệnh kiểm trên bản chạy thật.
+
+- Ảnh tải lên PR (`gh pr edit N --attach './sau.png#Sau'`), không commit vào repo, không chụp dữ liệu khách.
+- Một PR một vấn đề. Dọn code và lỗi thứ hai đi PR riêng.
+- Test chạy code thật, không chép logic vào trong test. Chỉ giữ test bắt được lỗi thật ở chỗ đắt: auth, tiền, mất hoặc hỏng dữ liệu, migration.
 
 ## Lỗ hổng bảo mật
 
@@ -75,8 +72,8 @@ Không ghi chi tiết vào issue hay PR. Làm theo [SECURITY.md](SECURITY.md).
 
 ## Code
 
+- **Không viết comment** trong code, script và cấu hình mới hoặc đang sửa. Đặt tên cho rõ; lý do thì viết trong commit message. Ngoại lệ: shebang, chỉ thị cho công cụ (`@ts-expect-error`, `//go:build`, `//go:embed`), header giấy phép.
 - Viết thẳng: ít tầng, không thêm abstraction khi chỉ có một chỗ dùng.
-- Comment giải thích *vì sao*, không kể lại code hay lịch sử sửa.
 - Docs sai vì thay đổi của mình thì sửa trong cùng PR.
 - Trước khi mở PR: `go build ./... && go vet ./... && go test ./...`
 

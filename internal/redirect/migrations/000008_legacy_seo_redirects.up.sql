@@ -1,4 +1,4 @@
--- Routing step 1.5 (trvux/elc-temp#68): 11 old URLs that Googlebot still asks for and nginx answers
+-- Routing step 1.5 (u-huey/elc-temp#68): 11 old URLs that Googlebot still asks for and nginx answers
 -- with 410, although a new page replaces each of them. They become rows of `redirects` (308), so the
 -- crawler moves its index entry to the new page instead of dropping it.
 --

@@ -1,4 +1,4 @@
--- Routing step 1.1 (trvux/elc-go#49):
+-- Routing step 1.1 (u-huey/elc-go#49):
 --   * a path that was answering and no longer does becomes `gone` (410), no staff decision needed.
 --     `undecided` stays for paths staff have undone and paths that never answered;
 --   * a hand write cannot mark a published page `gone` or `redirect`.
