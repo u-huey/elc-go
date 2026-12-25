@@ -27,6 +27,7 @@ func (noAttrs) GetApplicableForCategory(context.Context, string) ([]*attributedo
 type revisionRepo struct {
 	*stubRepo
 	updated  int
+	saved    *domain.Product
 	open     map[string]*domain.Revision
 	rejected []domain.Rejection
 }
@@ -36,6 +37,7 @@ func newRevisionRepo(base *stubRepo) *revisionRepo {
 }
 
 func (s *revisionRepo) Update(_ context.Context, p *domain.Product, _ *[]domain.ProductOptionInput, _ *[]domain.ProductVariantInput, _ *[]domain.ProductAttributeValueInput) (*domain.Product, error) {
+	s.saved = p
 	s.updated++
 	return p, nil
 }
@@ -288,3 +290,26 @@ func TestRestore_OnlyWhoCanDelete(t *testing.T) {
 }
 
 func (s *revisionRepo) Restore(context.Context, string) error { return nil }
+
+func TestUpdate_ProductLineNullClearsAbsentKeeps(t *testing.T) {
+	line := "0b8c6a52-7a53-4a53-9a59-1f1f3c2b9d10"
+	for body, want := range map[string]*string{
+		`{"product_line_id":null}`: nil,
+		`{"name":"Tên mới"}`:       &line,
+	} {
+		base, by := fixture(t)
+		pub := by[domain.ProductStatusPublished]
+		pub.UpdateProductLineID(&line)
+		repo := newRevisionRepo(base)
+		h := revisionRouter(repo)
+
+		rec := do(t, h, "PUT", "/products/"+pub.ID(), body, "admin")
+		if rec.Code != http.StatusOK {
+			t.Fatalf("%s: want 200, got %d %s", body, rec.Code, rec.Body.String())
+		}
+		got := repo.saved.ProductLineID()
+		if (got == nil) != (want == nil) || (got != nil && *got != *want) {
+			t.Errorf("%s: saved product line = %v, want %v", body, got, want)
+		}
+	}
+}
