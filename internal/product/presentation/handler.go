@@ -330,21 +330,8 @@ func (h *ProductHandler) Create(w http.ResponseWriter, r *http.Request) {
 	httpserver.WriteJSON(w, http.StatusCreated, toPlainProductResponse(p))
 }
 
-// reviewOptInHeader turns on review for this save. The old admin does not send
-// it and has no review screen, so without it PUT behaves as it did before #95.
-// Temporary: remove once every admin client has the review screen (elc-temp#171).
-const reviewOptInHeader = "X-ELC-Review"
-
-// Update is PUT /products/{id}. With reviewOptInHeader, an employee (no
-// content:publish) editing a published or archived product gets 202 with a
-// revision waiting for review — the live product is unchanged (#95). Everyone
-// else gets 200 and the edit is live at once.
 func (h *ProductHandler) Update(w http.ResponseWriter, r *http.Request) {
 	id := chi.URLParam(r, "id")
-	if r.Header.Get(reviewOptInHeader) != "1" {
-		h.updateDirect(w, r, id)
-		return
-	}
 
 	raw, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxUpdateBodyBytes))
 	if err != nil {
@@ -379,61 +366,43 @@ func (h *ProductHandler) Update(w http.ResponseWriter, r *http.Request) {
 	httpserver.WriteJSON(w, http.StatusOK, toPlainProductResponse(p))
 }
 
-func (h *ProductHandler) updateDirect(w http.ResponseWriter, r *http.Request, id string) {
-	var raw json.RawMessage
-	if err := json.NewDecoder(r.Body).Decode(&raw); err != nil {
-		httpserver.WriteError(w, apperr.NewValidationError("invalid JSON body", nil))
-		return
-	}
-	input, err := decodeUpdatePayload(id, raw)
-	if err != nil {
-		httpserver.WriteError(w, apperr.NewValidationError("invalid JSON body", nil))
-		return
-	}
-
-	p, err := application.UpdateProduct(r.Context(), h.repo, h.attributeRepo, input)
-	if err != nil {
-		httpserver.WriteError(w, err)
-		return
-	}
-	httpserver.WriteJSON(w, http.StatusOK, toPlainProductResponse(p))
-}
-
-// maxUpdateBodyBytes caps a reviewed PUT body — it may be stored whole as a revision.
 const maxUpdateBodyBytes = 2 << 20
 
-// updateRequestKeys are updateProductRequest's JSON names, exactly as spelled.
-var updateRequestKeys = func() map[string]bool {
-	keys := map[string]bool{}
+var updateRequestFields = func() map[string]reflect.Type {
+	fields := map[string]reflect.Type{}
 	t := reflect.TypeOf(updateProductRequest{})
 	for i := 0; i < t.NumField(); i++ {
 		if name, _, _ := strings.Cut(t.Field(i).Tag.Get("json"), ","); name != "" && name != "-" {
-			keys[name] = true
+			fields[name] = t.Field(i).Type
 		}
 	}
-	return keys
+	return fields
 }()
 
-// canonicalUpdatePayload keeps only the PUT body's known keys, spelled
-// exactly. Go matches JSON keys case-insensitively but jsonb does not, so a
-// raw body like {"Slug":"x"} would be applied while an admin UI reading
-// payload.slug shows nothing — the revision stored, reviewed and applied must
-// be the same bytes. Values are kept as sent, so absent stays "leave as is".
 func canonicalUpdatePayload(raw []byte) (json.RawMessage, error) {
 	var fields map[string]json.RawMessage
 	if err := json.Unmarshal(raw, &fields); err != nil || fields == nil {
 		return nil, errors.New("body must be a JSON object")
 	}
-	for k := range fields {
-		if !updateRequestKeys[k] {
-			delete(fields, k)
+	for name, value := range fields {
+		fieldType, known := updateRequestFields[name]
+		if !known {
+			delete(fields, name)
+			continue
 		}
+		typed := reflect.New(fieldType)
+		if err := json.Unmarshal(value, typed.Interface()); err != nil {
+			return nil, err
+		}
+		canonical, err := json.Marshal(typed.Elem().Interface())
+		if err != nil {
+			return nil, err
+		}
+		fields[name] = canonical
 	}
 	return json.Marshal(fields)
 }
 
-// decodeUpdatePayload reads a PUT body — sent now, or stored in a revision
-// and replayed on approve — into an update input.
 func decodeUpdatePayload(id string, payload json.RawMessage) (domain.UpdateProductInput, error) {
 	var req updateProductRequest
 	if err := json.Unmarshal(payload, &req); err != nil {

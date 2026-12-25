@@ -88,7 +88,7 @@ Code chia theo **module nghiệp vụ** (`internal/<module>`), mỗi module có 
 
 **Cảnh báo hệ thống.** Go tự báo khi định tuyến hỏng (Next không nghe, Next giữ bảng cũ, Go không đọc được bảng); watchdog báo khi chính Go chết. Người nhận do `domain.CanReceiveAlerts` quyết; xem ai đang nhận ở `GET /admin/alerts/recipients`. Chi tiết: `../alerts.md`.
 
-**Sản phẩm chờ duyệt.** Nhân viên sửa sản phẩm đang hiện thì bản sửa nằm ở `product_revisions` chờ quản trị duyệt (chỉ khi giao diện mới gửi header `X-ELC-Review`). Chi tiết: `../product-workflow.md`.
+**Sản phẩm chờ duyệt.** Nhân viên sửa sản phẩm đang hiện thì bản sửa nằm ở `product_revisions` chờ quản trị duyệt. Chi tiết: `../product-workflow.md`.
 
 ## 6. Triển khai và vận hành
 
