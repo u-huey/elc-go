@@ -15,6 +15,7 @@ type userResponse struct {
 	AvatarURL   string     `json:"avatar_url"`
 	Role        string     `json:"role"`
 	Status      string     `json:"status"`
+	CanApprove  bool       `json:"can_approve"`
 	LastLoginAt *time.Time `json:"last_login_at"`
 	CreatedAt   time.Time  `json:"created_at"`
 }
@@ -29,6 +30,7 @@ func toUserResponse(u *domain.User) userResponse {
 		AvatarURL:   u.AvatarURL(),
 		Role:        string(u.Role()),
 		Status:      string(u.Status()),
+		CanApprove:  u.CanApprove(),
 		LastLoginAt: u.LastLoginAt(),
 		CreatedAt:   u.CreatedAt(),
 	}
@@ -86,6 +88,10 @@ type verifyMagicLinkRequest struct {
 type updateUserRequest struct {
 	Role   *string `json:"role"`
 	Status *string `json:"status"`
+}
+
+type setApproverRequest struct {
+	CanApprove *bool `json:"can_approve"`
 }
 
 // updateProfileRequest fields are pointers for the same "not provided" vs

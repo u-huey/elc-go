@@ -21,6 +21,7 @@ type User struct {
 	googleSub    *string
 	role         Role
 	status       UserStatus
+	canApprove   bool
 	lastLoginAt  *time.Time
 	createdAt    time.Time
 	updatedAt    time.Time
@@ -162,6 +163,14 @@ func (u *User) CanManageUser(target *User) bool {
 		return false
 	}
 	return roleRank[u.role] >= roleRank[target.role]
+}
+
+func (u *User) CanApprove() bool {
+	return u.canApprove && u.IsActive() && u.role.HasPermission(PermissionContentWrite)
+}
+
+func (u *User) SetCanApprove(v bool) {
+	u.canApprove = v
 }
 
 func (u *User) SetPasswordHash(hash string) {

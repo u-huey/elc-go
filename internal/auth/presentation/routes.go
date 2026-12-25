@@ -35,5 +35,6 @@ func RegisterRoutes(r chi.Router, h *AuthHandler, verifier httpserver.TokenVerif
 		r.Use(httpserver.RequirePermission(domain.CanManageAccounts))
 		r.Get("/", h.ListUsers)
 		r.Patch("/{id}", h.UpdateUser)
+		r.Put("/{id}/approver", h.SetApprover)
 	})
 }

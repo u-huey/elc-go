@@ -328,6 +328,21 @@ func (h *AuthHandler) UpdateUser(w http.ResponseWriter, r *http.Request) {
 	httpserver.WriteJSON(w, http.StatusOK, toUserResponse(updated))
 }
 
+func (h *AuthHandler) SetApprover(w http.ResponseWriter, r *http.Request) {
+	actorID, _ := httpserver.UserIDFromContext(r.Context())
+	var req setApproverRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.CanApprove == nil {
+		httpserver.WriteError(w, apperr.NewValidationError("cần can_approve là true hoặc false", nil))
+		return
+	}
+	updated, err := application.SetApprover(r.Context(), h.userRepo, actorID, chi.URLParam(r, "id"), *req.CanApprove)
+	if err != nil {
+		httpserver.WriteError(w, err)
+		return
+	}
+	httpserver.WriteJSON(w, http.StatusOK, toUserResponse(updated))
+}
+
 func (h *AuthHandler) setRefreshCookie(w http.ResponseWriter, rawToken string) {
 	http.SetCookie(w, &http.Cookie{
 		Name:     refreshCookieName,

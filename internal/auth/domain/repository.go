@@ -14,6 +14,7 @@ type UserRepository interface {
 	// GetAll backs the admin-panel user management screen — the account list
 	// is small (a handful of staff/members), so no pagination is needed yet.
 	GetAll(ctx context.Context) ([]*User, error)
+	SetCanApprove(ctx context.Context, id string, canApprove bool) (*User, error)
 }
 
 type VerificationTokenRepository interface {

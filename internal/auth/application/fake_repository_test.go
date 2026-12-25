@@ -63,6 +63,11 @@ func (r *fakeUserRepository) GetAll(ctx context.Context) ([]*domain.User, error)
 	return result, nil
 }
 
+func (r *fakeUserRepository) SetCanApprove(ctx context.Context, id string, canApprove bool) (*domain.User, error) {
+	r.users[id].SetCanApprove(canApprove)
+	return r.users[id], nil
+}
+
 // fakeTokenRepository is an in-memory stand-in for the verification_tokens
 // pgx repository.
 type fakeTokenRepository struct {
