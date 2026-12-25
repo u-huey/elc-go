@@ -7,6 +7,8 @@ import (
 	"testing"
 
 	"github.com/jackc/pgx/v5/pgconn"
+
+	"github.com/u-huey/elc-go/internal/platform/apperr"
 )
 
 func writeErr(err error) *httptest.ResponseRecorder {
@@ -35,5 +37,19 @@ func TestWriteErrorLeavesNamedConstraintsAlone(t *testing.T) {
 	w := writeErr(&pgconn.PgError{Code: "23505", ConstraintName: "users_email_key", Message: "duplicate key"})
 	if w.Code != 500 {
 		t.Fatalf("status %d, want 500", w.Code)
+	}
+}
+
+func TestWriteErrorNamesTheInvalidFields(t *testing.T) {
+	for _, tc := range []struct{ message, want string }{
+		{"validation failed", "Mô tả quá dài. Tiêu đề quá dài"},
+		{"thông báo riêng", "thông báo riêng"},
+	} {
+		w := writeErr(apperr.NewValidationError(tc.message, map[string][]string{"metaTitle": {"Tiêu đề quá dài"}, "metaDescription": {"Mô tả quá dài"}}))
+		var body struct{ Message string }
+		_ = json.Unmarshal(w.Body.Bytes(), &body)
+		if body.Message != tc.want {
+			t.Errorf("message %q, want %q", body.Message, tc.want)
+		}
 	}
 }
