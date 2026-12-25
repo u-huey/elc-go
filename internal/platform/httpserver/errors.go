@@ -3,7 +3,10 @@ package httpserver
 import (
 	"encoding/json"
 	"errors"
+	"maps"
 	"net/http"
+	"slices"
+	"strings"
 
 	"github.com/jackc/pgx/v5/pgconn"
 	"go.uber.org/zap"
@@ -49,9 +52,20 @@ func WriteError(w http.ResponseWriter, err error) {
 
 	WriteJSON(w, appErr.Status, errorResponse{
 		Code:    appErr.Code,
-		Message: appErr.Message,
+		Message: readableMessage(appErr),
 		Fields:  appErr.Fields,
 	})
+}
+
+func readableMessage(appErr *apperr.AppError) string {
+	if appErr.Message != "validation failed" || len(appErr.Fields) == 0 {
+		return appErr.Message
+	}
+	var messages []string
+	for _, field := range slices.Sorted(maps.Keys(appErr.Fields)) {
+		messages = append(messages, appErr.Fields[field]...)
+	}
+	return strings.Join(messages, ". ")
 }
 
 func WriteJSON(w http.ResponseWriter, status int, body any) {

@@ -3,7 +3,9 @@ package application
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/u-huey/elc-go/internal/news/domain"
 	"github.com/u-huey/elc-go/internal/platform/apperr"
@@ -154,5 +156,21 @@ func TestUpdateNews_InvalidTitleAlign(t *testing.T) {
 	var appErr *apperr.AppError
 	if !errors.As(err, &appErr) || appErr.Code != "VALIDATION_ERROR" {
 		t.Fatalf("expected VALIDATION_ERROR, got %v", err)
+	}
+}
+
+func TestUpdateNews_KeepsUnchangedOverlongSEO(t *testing.T) {
+	repo := newFakeNewsRepository()
+	title, description := strings.Repeat("a", 70), strings.Repeat("b", 170)
+	repo.items["cu"] = domain.RehydrateNews("cu", "Tin cu", "center", "tin-cu", nil, nil, "", nil, true, &title, &description, 1, time.Now(), time.Now(), nil)
+
+	_, err := UpdateNews(context.Background(), repo, domain.UpdateNewsInput{ID: "cu", MetaTitle: &title, MetaDescription: &description})
+	if err != nil {
+		t.Fatalf("unchanged SEO must not block the save: %v", err)
+	}
+
+	longer := title + "a"
+	if _, err := UpdateNews(context.Background(), repo, domain.UpdateNewsInput{ID: "cu", MetaTitle: &longer}); err == nil {
+		t.Fatal("a changed overlong title must be rejected")
 	}
 }
