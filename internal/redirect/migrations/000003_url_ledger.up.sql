@@ -1,7 +1,7 @@
 -- URL ledger: one row per public path the site has ever had, with its current state.
 -- Rows are never deleted, so a path stays known after its content is gone.
 -- Nothing reads this table yet: nginx is still built from the content tables and
--- `redirects` (elc-temp scripts/nginx-live/live.py). See trvux/elc-temp#40.
+-- `redirects` (elc-temp scripts/nginx-live/live.py). See u-huey/elc-temp#40.
 --
 -- status: live      published content answers this path
 --         redirect  an active row in `redirects` starts here

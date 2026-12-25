@@ -1,4 +1,4 @@
--- Routing 1.7 (trvux/elc-temp#70): hand edits to redirects go to a draft and take
+-- Routing 1.7 (u-huey/elc-temp#70): hand edits to redirects go to a draft and take
 -- effect only when published; each publish is a numbered version; every change to
 -- `redirects` (publish, slug change, SQL by hand) is kept with who made it.
 -- Slug-change redirects (migration 000002) still take effect at once.

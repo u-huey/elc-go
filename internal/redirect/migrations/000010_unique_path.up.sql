@@ -1,4 +1,4 @@
--- Routing 1.8 (trvux/elc-temp#71): the database refuses a second content row on a path.
+-- Routing 1.8 (u-huey/elc-temp#71): the database refuses a second content row on a path.
 -- `urls` has one row per path, so the rule lives in the one function that writes it,
 -- which every content trigger already calls. slug_registry stayed until 1.9 (it still blocked
 -- the same slug under different prefixes); this adds the rule that outlives it.
@@ -67,7 +67,7 @@ BEGIN
     -- whatever the other transaction wrote instead of overwriting it.
     PERFORM pg_advisory_xact_lock(hashtext('elc_url'), hashtext(p));
 
-    -- One path, one content row (routing 1.8, trvux/elc-temp#71). Drafts hold a path too;
+    -- One path, one content row (routing 1.8, u-huey/elc-temp#71). Drafts hold a path too;
     -- deleted rows, redirects, gone and undecided do not. Raised inside the writer's own
     -- transaction, so the content change that caused it is rolled back.
     SELECT count(*), string_agg(elc_content_label(u.entity_table, u.entity_id), ', ' ORDER BY u.entity_table)
