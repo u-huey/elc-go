@@ -1,11 +1,10 @@
 Closes #
 
-## Thứ tự đọc
+## Problem
 
-## Trước / sau / vì sao
+## Change
 
-## Đã kiểm
-<!-- Lệnh đã chạy và kết quả. -->
+## Scope
 
-## Rủi ro
-<!-- Chỉ thứ không thể kiểm trước merge: vì sao, ai kiểm bằng cách nào. Không có thì ghi "Không". -->
+## Verification
+<!-- Kiểm bằng cách nào, thấy gì. Dán kết quả lệnh vào khối code, fail trước rồi pass sau. -->
