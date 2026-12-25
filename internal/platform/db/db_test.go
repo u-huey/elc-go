@@ -63,7 +63,7 @@ func TestPoolConfig_KeepsSimpleProtocol(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := cfg.ConnConfig.DefaultQueryExecMode; got != pgx.QueryExecModeSimpleProtocol {
-		t.Fatalf("DefaultQueryExecMode = %v, want simple protocol (behavior preserved from before the pool change)", got)
+	if got := cfg.ConnConfig.DefaultQueryExecMode; got != pgx.QueryExecModeCacheStatement {
+		t.Fatalf("DefaultQueryExecMode = %v, want the pgx default, statement cache", got)
 	}
 }

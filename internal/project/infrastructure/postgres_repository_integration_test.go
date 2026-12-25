@@ -260,9 +260,6 @@ func TestPostgresProjectRepository_GetBySlug(t *testing.T) {
 	}
 }
 
-// Facts must round-trip through the real driver (simple protocol: numeric,
-// text[] and nullable ints are the risky ones), and a resurrected soft-deleted
-// row must NOT inherit the old row's facts.
 func TestPostgresProjectRepository_FactsRoundTripAndResurrect(t *testing.T) {
 	ctx := context.Background()
 	pool, err := db.New(ctx, os.Getenv("DATABASE_URL"))
