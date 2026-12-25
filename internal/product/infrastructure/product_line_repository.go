@@ -6,8 +6,8 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/u-huey/elc-go/internal/platform/db"
 	"github.com/u-huey/elc-go/internal/product/domain"
 )
 
@@ -16,13 +16,13 @@ import (
 // as brand/category's own repositories, not something that needs to share
 // PostgresProductRepository's transaction/variant-tree machinery.
 type PostgresProductLineRepository struct {
-	pool *pgxpool.Pool
+	q db.Querier
 }
 
 var _ domain.ProductLineRepository = (*PostgresProductLineRepository)(nil)
 
-func NewPostgresProductLineRepository(pool *pgxpool.Pool) *PostgresProductLineRepository {
-	return &PostgresProductLineRepository{pool: pool}
+func NewPostgresProductLineRepository(q db.Querier) *PostgresProductLineRepository {
+	return &PostgresProductLineRepository{q: q}
 }
 
 const productLineColumns = `id, brand_id, category_id, code, name, tier_rank, description, mpn_prefixes, created_at, updated_at, deleted_at`
@@ -49,7 +49,7 @@ func (r *PostgresProductLineRepository) List(ctx context.Context, brandID *strin
 	}
 	query += " ORDER BY tier_rank ASC, name ASC"
 
-	rows, err := r.pool.Query(ctx, query, args...)
+	rows, err := r.q.Query(ctx, query, args...)
 	if err != nil {
 		return nil, fmt.Errorf("product line repository list: %w", err)
 	}
@@ -67,7 +67,7 @@ func (r *PostgresProductLineRepository) List(ctx context.Context, brandID *strin
 }
 
 func (r *PostgresProductLineRepository) GetByID(ctx context.Context, id string) (*domain.ProductLine, error) {
-	row := r.pool.QueryRow(ctx, "SELECT "+productLineColumns+" FROM product_lines WHERE id = $1 AND deleted_at IS NULL", id)
+	row := r.q.QueryRow(ctx, "SELECT "+productLineColumns+" FROM product_lines WHERE id = $1 AND deleted_at IS NULL", id)
 	l, err := scanProductLine(row)
 	if err != nil {
 		if err == pgx.ErrNoRows {
@@ -78,12 +78,23 @@ func (r *PostgresProductLineRepository) GetByID(ctx context.Context, id string) 
 	return l, nil
 }
 
+func (r *PostgresProductLineRepository) Lock(ctx context.Context, id string) (*domain.ProductLine, error) {
+	l, err := scanProductLine(r.q.QueryRow(ctx, "SELECT "+productLineColumns+" FROM product_lines WHERE id = $1 FOR UPDATE", id))
+	if err == pgx.ErrNoRows {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("product line repository lock: %w", err)
+	}
+	return l, nil
+}
+
 func (r *PostgresProductLineRepository) Create(ctx context.Context, line *domain.ProductLine) (*domain.ProductLine, error) {
-	row := r.pool.QueryRow(ctx, `
-		INSERT INTO product_lines (brand_id, category_id, code, name, tier_rank, description, mpn_prefixes)
-		VALUES ($1,$2,$3,$4,$5,$6,$7)
+	row := r.q.QueryRow(ctx, `
+		INSERT INTO product_lines (brand_id, category_id, code, name, tier_rank, description, mpn_prefixes, id)
+		VALUES ($1,$2,$3,$4,$5,$6,$7, COALESCE(NULLIF($8, '')::uuid, gen_random_uuid()))
 		RETURNING `+productLineColumns,
-		line.BrandID(), line.CategoryID(), line.Code(), line.Name(), line.TierRank(), line.Description(), orEmptyStrings(line.MpnPrefixes()),
+		line.BrandID(), line.CategoryID(), line.Code(), line.Name(), line.TierRank(), line.Description(), orEmptyStrings(line.MpnPrefixes()), line.ID(),
 	)
 	created, err := scanProductLine(row)
 	if err != nil {
@@ -93,7 +104,7 @@ func (r *PostgresProductLineRepository) Create(ctx context.Context, line *domain
 }
 
 func (r *PostgresProductLineRepository) Update(ctx context.Context, line *domain.ProductLine) (*domain.ProductLine, error) {
-	row := r.pool.QueryRow(ctx, `
+	row := r.q.QueryRow(ctx, `
 		UPDATE product_lines
 		SET category_id = $1, name = $2, tier_rank = $3, description = $4, mpn_prefixes = $5, updated_at = $6
 		WHERE id = $7
@@ -108,7 +119,7 @@ func (r *PostgresProductLineRepository) Update(ctx context.Context, line *domain
 }
 
 func (r *PostgresProductLineRepository) SoftDelete(ctx context.Context, id string) error {
-	_, err := r.pool.Exec(ctx, "UPDATE product_lines SET deleted_at = $1 WHERE id = $2", time.Now(), id)
+	_, err := r.q.Exec(ctx, "UPDATE product_lines SET deleted_at = $1 WHERE id = $2", time.Now(), id)
 	if err != nil {
 		return fmt.Errorf("product line repository softDelete: %w", err)
 	}
@@ -116,7 +127,7 @@ func (r *PostgresProductLineRepository) SoftDelete(ctx context.Context, id strin
 }
 
 func (r *PostgresProductLineRepository) Restore(ctx context.Context, id string) error {
-	_, err := r.pool.Exec(ctx, "UPDATE product_lines SET deleted_at = NULL WHERE id = $1", id)
+	_, err := r.q.Exec(ctx, "UPDATE product_lines SET deleted_at = NULL WHERE id = $1", id)
 	if err != nil {
 		return fmt.Errorf("product line repository restore: %w", err)
 	}

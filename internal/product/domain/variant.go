@@ -85,6 +85,7 @@ func (l *ProductLine) DeletedAt() *time.Time { return l.deletedAt }
 func (l *ProductLine) IsDeleted() bool       { return l.deletedAt != nil }
 
 func (l *ProductLine) MarkDeleted(deletedAt time.Time) { l.deletedAt = &deletedAt }
+func (l *ProductLine) AssignID(id string)              { l.id = id }
 func (l *ProductLine) Restore()                        { l.deletedAt = nil; l.updatedAt = time.Now() }
 
 func (l *ProductLine) Update(categoryID *string, name string, tierRank int, description *string, mpnPrefixes []string) error {
@@ -101,6 +102,7 @@ func (l *ProductLine) Update(categoryID *string, name string, tierRank int, desc
 }
 
 type CreateProductLineInput struct {
+	ID          string
 	BrandID     string
 	CategoryID  *string
 	Code        string

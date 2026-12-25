@@ -35,21 +35,3 @@ func toProductLineResponseList(lines []*domain.ProductLine) []productLineRespons
 	}
 	return result
 }
-
-type createProductLineRequest struct {
-	BrandID     string   `json:"brand_id"`
-	CategoryID  *string  `json:"category_id,omitempty"`
-	Code        string   `json:"code"`
-	Name        string   `json:"name"`
-	TierRank    int      `json:"tier_rank"`
-	Description *string  `json:"description,omitempty"`
-	MpnPrefixes []string `json:"mpn_prefixes,omitempty"`
-}
-
-type updateProductLineRequest struct {
-	CategoryID  *string  `json:"category_id"`
-	Name        string   `json:"name"`
-	TierRank    int      `json:"tier_rank"`
-	Description *string  `json:"description"`
-	MpnPrefixes []string `json:"mpn_prefixes"`
-}
