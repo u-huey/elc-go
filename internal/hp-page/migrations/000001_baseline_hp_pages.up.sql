@@ -1,10 +1,3 @@
--- Genuinely new table (unlike brand/category/group, which pre-existed in
--- Supabase before Go migrations existed) — this migration is the first
--- real DDL for hp_pages, its trigger, AND the shared check_slug_conflict()
--- function ever committed to a migration file (previously only lived in
--- the live DB / pg_dump backups, see backups/elc_public.sql). Handle with
--- care: check_slug_conflict is shared, multi-entity infrastructure.
-
 CREATE EXTENSION IF NOT EXISTS "pgcrypto";
 
 CREATE TABLE IF NOT EXISTS hp_pages (
@@ -28,15 +21,6 @@ CREATE TABLE IF NOT EXISTS hp_pages (
 
 CREATE UNIQUE INDEX IF NOT EXISTS hp_pages_slug_unique_active ON hp_pages (slug) WHERE deleted_at IS NULL;
 
--- CRITICAL: slug_registry_entity_type_check currently allow-lists
--- ('page','product','category','categories','group','brand','project',
--- 'project_type','service_group','service','news_category','news') and does
--- NOT include 'hp_page' (confirmed via backups/elc_public.sql:1099). Without
--- this ALTER, every INSERT into hp_pages fails identically to the bug
--- fixed in internal/project-type/migrations/000002_drop_broken_legacy_slug_trigger.up.sql.
--- Since elc-go#19 this runs on an empty database too, where slug_registry (a Supabase-era table
--- no migration creates, dropped later by redirect/000011) does not exist: then there is nothing
--- to allow-list. The statements are the same on a database that has the table.
 DO $slug_registry$
 BEGIN
   IF to_regclass('public.slug_registry') IS NOT NULL THEN

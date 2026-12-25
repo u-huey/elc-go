@@ -1,5 +1,3 @@
--- Baseline for branches table that already exists in Supabase.
--- Using IF NOT EXISTS so this is a no-op against the real database.
 CREATE TABLE IF NOT EXISTS branches (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     name TEXT NOT NULL,

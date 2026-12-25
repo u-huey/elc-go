@@ -1,7 +1,3 @@
--- New table (does not pre-exist in Supabase, confirmed via `\dt` before
--- writing this). product_id/project_id/service_id reference products(id),
--- projects(id), services(id) — all UUID PKs, confirmed via `\d products` /
--- `\d projects` / `\d services` against the live DB.
 CREATE TABLE IF NOT EXISTS inquiries (
     id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     name          VARCHAR(255) NOT NULL,

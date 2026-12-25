@@ -178,12 +178,6 @@ func TestPostgresProjectRepository_ResurrectOnSlugReuse(t *testing.T) {
 	}
 }
 
-// TestPostgresProjectRepository_CreateRollsBackOnBadRelation verifies Create
-// is atomic: an invalid category id in the relations payload must roll back
-// the projects row insert too, not leave an orphaned project with no
-// matching project_category rows. The old TS create() ran these as separate
-// un-transactioned Supabase calls, so a failure here used to leave exactly
-// that kind of half-applied state — see docs/project.md.
 func TestPostgresProjectRepository_CreateRollsBackOnBadRelation(t *testing.T) {
 	ctx := context.Background()
 

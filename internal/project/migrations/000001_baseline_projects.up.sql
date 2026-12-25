@@ -1,25 +1,3 @@
--- Baseline for tables that already exist in Supabase — IF NOT EXISTS so this
--- is a no-op against the real DB. Only useful for spinning up a fresh
--- scratch Postgres for local testing. Column types/defaults/constraints
--- confirmed against the live DB via `\d projects` / `\d project_category` /
--- `\d project_service` before writing this migration.
---
--- projects.slug is a PLAIN UNIQUE constraint (`projects_slug_key`) — unlike
--- brand/group/category's partial "unique among non-deleted rows" index, this
--- one applies even to soft-deleted rows. That's why Create() must resurrect
--- a soft-deleted row on slug reuse rather than plain-INSERT — the constraint
--- itself would reject the insert otherwise. See docs/project.md.
---
--- project_category's PK is composite (project_id, category_id, condition):
--- the same project can be attached to the same category twice, once per
--- condition (new/used). product_condition enum already created by
--- catalog's baseline; DO block here is a harmless no-op if it already exists
--- (matches internal/catalog/migrations' own guard).
---
--- The triggers `trg_sync_project_slug` (syncs into the shared slug_registry
--- table) and `update_projects_modtime` (sets updated_at on every UPDATE)
--- already exist on the live DB and are intentionally NOT recreated here —
--- see docs/project.md.
 CREATE EXTENSION IF NOT EXISTS "pgcrypto";
 
 DO $$ BEGIN

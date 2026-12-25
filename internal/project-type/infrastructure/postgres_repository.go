@@ -254,14 +254,6 @@ func derefInt(i *int) int {
 	return *i
 }
 
-// Create resurrects a soft-deleted row sharing the same slug rather than
-// plain-INSERTing — project_type.slug is a plain UNIQUE constraint (see
-// migrations/000001_baseline_project_type.up.sql), so a plain INSERT would
-// fail the constraint outright on slug reuse. Both the resurrect-or-insert
-// step and the relation writes run in one transaction — the old TS create()
-// ran the equivalent as several sequential, un-transactioned Supabase calls
-// (find-existing, insert/update, delete old relations, insert new
-// relations). See docs/project-type.md.
 func (r *PostgresProjectTypeRepository) Create(ctx context.Context, pt *domain.ProjectType, categoryIDs []string) (*domain.ProjectType, error) {
 	tx, err := r.pool.Begin(ctx)
 	if err != nil {

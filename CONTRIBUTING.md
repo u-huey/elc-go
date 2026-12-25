@@ -98,4 +98,4 @@ Chỉ chạy tay khi đã đọc hết những gì sắp lên server.
 
 ## Rollback
 
-Revert PR bằng một PR mới rồi merge. Migration phải tương thích ngược để bản cũ chạy được trên schema mới.
+Revert PR bằng một PR mới rồi merge. Migration phải tương thích ngược để bản cũ chạy được trên schema mới. `migrate down` tới baseline sẽ xoá bảng thật: không chạy trên production. Đổi tên thư mục module làm mất lịch sử migration (bảng `schema_migrations_<tên>`): chép `(version, dirty)` sang bảng mới ở cả dev và production trước khi deploy.

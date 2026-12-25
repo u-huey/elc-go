@@ -126,8 +126,6 @@ func (h *UploadHandler) uploadCropVariants(ctx context.Context, file multipart.F
 	return urls
 }
 
-// generateFilename mirrors the old Supabase client's `${Date.now()}-${random}.ext`
-// naming so object keys stay readable/sortable in the bucket browser.
 func generateFilename(contentType string) (string, error) {
 	ext := "webp"
 	if parts := strings.SplitN(contentType, "/", 2); len(parts) == 2 && parts[1] != "" {
