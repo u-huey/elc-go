@@ -24,7 +24,7 @@ func NewPostgresUserRepository(pool *pgxpool.Pool) *PostgresUserRepository {
 	return &PostgresUserRepository{pool: pool}
 }
 
-const userColumns = "id, username, email, password_hash, name, phone, avatar_url, google_sub, role, status, last_login_at, created_at, updated_at"
+const userColumns = "id, username, email, password_hash, name, phone, avatar_url, google_sub, role, status, last_login_at, created_at, updated_at, can_approve"
 
 func (r *PostgresUserRepository) Create(ctx context.Context, user *domain.User) (*domain.User, error) {
 	query := `
@@ -106,6 +106,15 @@ func (r *PostgresUserRepository) GetByGoogleSub(ctx context.Context, sub string)
 	return user, nil
 }
 
+func (r *PostgresUserRepository) SetCanApprove(ctx context.Context, id string, canApprove bool) (*domain.User, error) {
+	row := r.pool.QueryRow(ctx, "UPDATE users SET can_approve = $2, updated_at = now() WHERE id = $1 RETURNING "+userColumns, id, canApprove)
+	user, err := scanUser(row)
+	if err != nil {
+		return nil, fmt.Errorf("user repository setCanApprove: %w", err)
+	}
+	return user, nil
+}
+
 func (r *PostgresUserRepository) GetAll(ctx context.Context) ([]*domain.User, error) {
 	rows, err := r.pool.Query(ctx, "SELECT "+userColumns+" FROM users ORDER BY created_at ASC")
 	if err != nil {
@@ -139,11 +148,14 @@ func scanUser(row rowScanner) (*domain.User, error) {
 		googleSub                             *string
 		lastLoginAt                           *time.Time
 		createdAt, updatedAt                  time.Time
+		canApprove                            bool
 	)
 
-	if err := row.Scan(&id, &username, &email, &passwordHash, &name, &phone, &avatarURL, &googleSub, &role, &status, &lastLoginAt, &createdAt, &updatedAt); err != nil {
+	if err := row.Scan(&id, &username, &email, &passwordHash, &name, &phone, &avatarURL, &googleSub, &role, &status, &lastLoginAt, &createdAt, &updatedAt, &canApprove); err != nil {
 		return nil, err
 	}
 
-	return domain.RehydrateUser(id, deref(username), email, passwordHash, deref(name), deref(phone), deref(avatarURL), googleSub, domain.Role(role), domain.UserStatus(status), lastLoginAt, createdAt, updatedAt), nil
+	user := domain.RehydrateUser(id, deref(username), email, passwordHash, deref(name), deref(phone), deref(avatarURL), googleSub, domain.Role(role), domain.UserStatus(status), lastLoginAt, createdAt, updatedAt)
+	user.SetCanApprove(canApprove)
+	return user, nil
 }

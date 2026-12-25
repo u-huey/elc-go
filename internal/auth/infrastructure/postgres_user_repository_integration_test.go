@@ -56,6 +56,24 @@ func TestPostgresUserRepository_CRUD(t *testing.T) {
 		t.Errorf("expected name to round-trip, got name=%q", byID.Name())
 	}
 
+	if created.CanApprove() {
+		t.Error("new account must not be an approver")
+	}
+	staff := *created
+	staff.SetRole(domain.RoleAdmin)
+	if _, err := repo.Update(ctx, &staff); err != nil {
+		t.Fatalf("Update failed: %v", err)
+	}
+	if _, err := repo.SetCanApprove(ctx, created.ID(), true); err != nil {
+		t.Fatalf("SetCanApprove failed: %v", err)
+	}
+	if _, err := repo.Update(ctx, &staff); err != nil {
+		t.Fatalf("Update failed: %v", err)
+	}
+	if got, err := repo.GetByID(ctx, created.ID()); err != nil || !got.CanApprove() {
+		t.Errorf("a stale Update must not drop can_approve: %v", err)
+	}
+
 	byEmail, err := repo.GetByEmail(ctx, created.Email())
 	if err != nil {
 		t.Fatalf("GetByEmail failed: %v", err)
