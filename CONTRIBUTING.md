@@ -37,7 +37,7 @@ Dùng chung cho `elc-go` và `elc-temp`. Mỗi issue có **một type**, **ít n
 | `area:leads` | inquiry, event, adsconversion, recently-viewed |
 | `area:seo` | redirect, urls; cả sitemap, llms.txt, `platform/seo` |
 | `area:auth` | auth, admin-users |
-| `area:platform` | platform, upload, settings, dashboard (code dùng chung) |
+| `area:platform` | changes, platform, upload, settings, dashboard (code dùng chung) |
 | `area:ops` | CI, VPS, quy trình |
 | `area:ui` | design system, component dùng chung |
 

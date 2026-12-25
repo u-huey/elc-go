@@ -1,0 +1,20 @@
+# ADR-0004: thay đổi nội dung đi qua pool chờ duyệt
+
+Trạng thái: chủ dự án duyệt đợt 1 (#174), 12/2026. Thay luật "admin lưu thẳng" cho các module đã chuyển.
+
+## Bối cảnh
+Lưu trong admin là web đổi ngay, không ai xem lại.
+
+## Quyết định
+- Tạo, sửa, xoá, khôi phục ghi vào `content_changes`. Bảng thật chỉ đổi khi người khác duyệt.
+- Quyền duyệt là cột `users.can_approve`, chỉ super_admin cấp, đọc từ database mỗi lần duyệt.
+- Không ai duyệt hay trả về yêu cầu mình đã viết hoặc sửa. Use case chặn và database chặn (`content_changes_no_self_approval`).
+- Module nối vào bằng hai hàm: `Snapshot` và `Apply`, đều nhận `db.Querier`. `Apply` và đánh dấu `applied` chung một transaction.
+- Kiểm dữ liệu lúc gửi là chạy `Apply` rồi huỷ transaction, không viết bộ kiểm thứ hai.
+- Bản gốc đổi: so `Snapshot` hiện tại với bản lưu lúc gửi (`before`).
+
+## Hệ quả
+- `Apply` chỉ được ghi vào database qua `db.Querier` được đưa: gọi ra ngoài (mail, R2) sẽ chạy cả lúc kiểm thử.
+- Script SQL chạy tay vẫn ghi thẳng, không qua pool.
+- Ai giữ super_admin tạo được tài khoản thứ hai rồi tự duyệt. Chấp nhận khi chỉ chủ dự án giữ super_admin.
+- Module chưa chuyển vẫn lưu thẳng.
