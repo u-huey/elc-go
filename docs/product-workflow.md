@@ -35,7 +35,7 @@ stateDiagram-v2
 | Ngừng bán `published → archived` | `POST /{id}/archive` | `content:publish` | admin, super_admin | routes.go:39; types.go:393 |
 | Bán lại `archived → published` | `POST /{id}/unarchive` | `content:publish` | admin, super_admin | routes.go:40; types.go:407 |
 | Xoá mềm | `DELETE /{id}` | `content:delete` | admin, super_admin | routes.go:44-46; postgres_repository.go:624 |
-| Khôi phục | `POST /{id}/restore` | `content:write` | user, admin, super_admin | routes.go:30; postgres_repository.go:632 |
+| Khôi phục | `POST /{id}/restore` | `content:delete` | admin, super_admin | routes.go; postgres_repository.go:632 |
 
 Vai và quyền: `user` chỉ có `content:write`; `admin` có write, delete, publish; `super_admin` có mọi quyền; `member` không có quyền nội dung (permission.go:43-53, `HasPermission` trả true cho super_admin). Mỗi chuyển trạng thái sai nguồn trả lỗi validation (types.go:352-415).
 

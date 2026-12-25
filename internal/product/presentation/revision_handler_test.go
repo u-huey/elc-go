@@ -273,3 +273,18 @@ func TestUpdate_StoresCanonicalNestedKeys(t *testing.T) {
 		t.Errorf("stored payload must hold exactly what gets applied, got %s", repo.open[id].Payload)
 	}
 }
+
+func TestRestore_OnlyWhoCanDelete(t *testing.T) {
+	base, by := fixture(t)
+	h := revisionRouter(newRevisionRepo(base))
+	path := "/products/" + by[domain.ProductStatusPublished].ID() + "/restore"
+
+	if rec := do(t, h, "POST", path, "", "staff"); rec.Code != http.StatusForbidden {
+		t.Errorf("staff restore: want 403, got %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := do(t, h, "POST", path, "", "admin"); rec.Code != http.StatusNoContent {
+		t.Errorf("admin restore: want 204, got %d %s", rec.Code, rec.Body.String())
+	}
+}
+
+func (s *revisionRepo) Restore(context.Context, string) error { return nil }

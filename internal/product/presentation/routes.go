@@ -27,7 +27,6 @@ func RegisterRoutes(r chi.Router, h *ProductHandler, verifier httpserver.TokenVe
 			r.Use(httpserver.RequirePermission(authdomain.CanWriteContent))
 			r.Post("/", h.Create)
 			r.Put("/{id}", h.Update)
-			r.Post("/{id}/restore", h.Restore)
 			r.Post("/{id}/submit", h.SubmitForReview)
 			r.Get("/{id}/rejections", h.Rejections)
 			r.Get("/{id}/revision", h.GetRevision)
@@ -49,6 +48,7 @@ func RegisterRoutes(r chi.Router, h *ProductHandler, verifier httpserver.TokenVe
 			r.Use(httpserver.RequireAuth(verifier))
 			r.Use(httpserver.RequirePermission(authdomain.CanDeleteContent))
 			r.Delete("/{id}", h.Delete)
+			r.Post("/{id}/restore", h.Restore)
 		})
 	})
 }
