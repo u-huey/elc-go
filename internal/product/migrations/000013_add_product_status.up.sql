@@ -11,13 +11,6 @@ ALTER TABLE products ADD COLUMN rejection_reason text;
 
 UPDATE products SET status = (CASE WHEN is_published THEN 'published' ELSE 'draft' END)::product_status;
 
--- "Public read" is a leftover Supabase-era RLS policy gating on
--- is_published alone; it's dead weight, not load-bearing — Postgres OR's
--- permissive policies for the same command together, and the other
--- existing policy (public_read, deleted_at IS NULL only) already permits
--- every row this one does, so dropping it changes no actual visibility. It
--- must go before is_published can be dropped (Postgres blocks dropping a
--- column an active policy still references).
 DROP POLICY IF EXISTS "Public read" ON products;
 
 ALTER TABLE products DROP COLUMN is_published;

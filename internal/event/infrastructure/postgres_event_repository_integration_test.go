@@ -12,9 +12,6 @@ import (
 	"github.com/u-huey/elc-go/internal/platform/db"
 )
 
-// Run explicitly with: go test -tags=integration ./internal/event/infrastructure/...
-// Not part of the normal `go test ./...` run — hits the real Supabase
-// Postgres (see ARCHITECTURE.md section 10/17).
 func TestPostgresEventRepository_CreateAndTopViewed(t *testing.T) {
 	ctx := context.Background()
 

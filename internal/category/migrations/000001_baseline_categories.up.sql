@@ -1,7 +1,3 @@
--- Baseline for categories table that already exists in Supabase.
--- Using IF NOT EXISTS so this is a no-op against the real database. Column
--- types/defaults/constraints below were confirmed against the live DB via
--- `\d categories` before writing this migration.
 CREATE TABLE IF NOT EXISTS categories (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     name TEXT NOT NULL,

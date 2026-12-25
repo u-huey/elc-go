@@ -1,14 +1,3 @@
--- Product v2 core model (see docs/product-v2-design.md). Unlike 000001-000004,
--- none of these tables pre-exist in Supabase — this is genuinely new schema,
--- not an IF-NOT-EXISTS no-op against legacy data. Still written idempotently
--- (IF NOT EXISTS / DO-block-guarded ADD CONSTRAINT) for safe re-runs, same
--- style as every other migration in this project.
---
--- Nothing here removes or renames any existing `products` column — sku,
--- original_price, sale_price, discount_percent, stock_status, mpn, gtin,
--- specs, normalized_specs all stay exactly as-is so elc-tem (still reading
--- them directly) keeps working unmodified through this migration.
-
 DO $$ BEGIN
     CREATE TYPE product_variant_stock_status AS ENUM ('in_stock', 'order_from_supplier', 'discontinued');
 EXCEPTION

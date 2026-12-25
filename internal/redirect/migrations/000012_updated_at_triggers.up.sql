@@ -1,8 +1,3 @@
--- elc-go#19: the function and triggers below come from the Supabase era and no earlier migration
--- creates them, but the code relies on them (ApplyRevision detects concurrent edits through
--- products.updated_at). Production already has all of them, so each piece is created only when
--- missing: there this migration changes nothing. It lives here because redirect is the last
--- module in scripts/migrate-order.txt, after every table named below exists.
 DO $$
 DECLARE
     t RECORD;

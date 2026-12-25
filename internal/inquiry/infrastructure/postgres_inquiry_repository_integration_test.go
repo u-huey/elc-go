@@ -12,9 +12,6 @@ import (
 	"github.com/u-huey/elc-go/internal/platform/db"
 )
 
-// Run explicitly with: go test -tags=integration ./internal/inquiry/infrastructure/...
-// Not part of the normal `go test ./...` run — this hits the real Supabase
-// Postgres, so it must never run implicitly (see ARCHITECTURE.md section 10/17).
 func TestPostgresInquiryRepository_CRUD(t *testing.T) {
 	ctx := context.Background()
 

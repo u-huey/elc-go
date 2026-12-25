@@ -1,9 +1,3 @@
--- Baseline for a table that already exists in Supabase — IF NOT EXISTS so
--- this is a no-op against the real DB. Only useful for spinning up a fresh
--- scratch Postgres for local testing.
---
--- `trigger_sync_service_slug` (shared slug_registry sync) already exists on
--- the live DB and is intentionally not recreated here — see contact/service-group.
 CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
 
 CREATE TABLE IF NOT EXISTS services (

@@ -1,7 +1,3 @@
--- New tables — unlike other modules, nothing here already exists in
--- Supabase. Supabase's built-in auth.users stays untouched and unused by
--- this module; this is a fresh, Go-owned schema from the start.
-
 CREATE TYPE auth_role AS ENUM ('admin', 'super_admin');
 CREATE TYPE auth_user_status AS ENUM ('active', 'disabled');
 CREATE TYPE auth_token_purpose AS ENUM ('invite', 'password_reset');

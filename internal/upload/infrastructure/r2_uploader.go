@@ -12,10 +12,6 @@ import (
 	"github.com/u-huey/elc-go/internal/upload/domain"
 )
 
-// R2Uploader stores files in a Cloudflare R2 bucket via its S3-compatible
-// API — chosen over Supabase Storage for zero egress fees, and over the
-// VPS's own disk so image serving doesn't depend on that one box's uptime
-// or storage capacity.
 type R2Uploader struct {
 	client    *s3.Client
 	bucket    string

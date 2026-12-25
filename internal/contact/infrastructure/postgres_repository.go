@@ -11,9 +11,6 @@ import (
 	"github.com/u-huey/elc-go/internal/contact/domain"
 )
 
-// PostgresContactRepository implements domain.ContactRepository against the
-// contacts table, whether that table lives on Supabase's Postgres (today) or
-// a self-hosted one later — nothing here is Supabase-specific.
 type PostgresContactRepository struct {
 	pool *pgxpool.Pool
 }

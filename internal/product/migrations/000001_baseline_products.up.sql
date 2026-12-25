@@ -1,20 +1,3 @@
--- Baseline for a table that already exists in Supabase — IF NOT EXISTS so
--- the CREATE TABLE itself is a no-op against the real DB. Only useful for
--- spinning up a fresh scratch Postgres for local testing. The two NEW
--- columns (search_vector, normalized_specs) and their indexes below DO need
--- to actually run against the real DB — this migration's real job.
---
--- pg_trgm and unaccent are already enabled on the live DB (confirmed via
--- `SELECT extname FROM pg_extension` before writing this) — CREATE EXTENSION
--- IF NOT EXISTS is harmless but not required there; included so a fresh
--- scratch DB also gets them.
---
--- The triggers `trg_product_slug_registry` (syncs into the shared
--- slug_registry table — same shared platform infrastructure as
--- trg_brand_slug_registry/trigger_sync_service_slug) and
--- `update_products_modtime` (sets updated_at on every UPDATE) already exist
--- on the live DB and are intentionally NOT recreated here — see
--- docs/catalog.md.
 CREATE EXTENSION IF NOT EXISTS "pgcrypto";
 CREATE EXTENSION IF NOT EXISTS "pg_trgm";
 CREATE EXTENSION IF NOT EXISTS "unaccent";

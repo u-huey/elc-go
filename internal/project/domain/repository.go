@@ -2,14 +2,6 @@ package domain
 
 import "context"
 
-// ProjectRepository — GetAll/GetByID/GetBySlug return *ProjectWithRelations
-// (joined with project_type/categories/services) so the HTTP response can
-// carry nested objects without extra round trips; Create/Update take a plain
-// *Project plus the join-table payloads (categories with condition, service
-// ids) as separate parameters, and are responsible for writing all of it
-// atomically — see internal/project/infrastructure/postgres_repository.go
-// for why this needs a transaction (the old TS ran the equivalent writes as
-// several sequential, un-transactioned Supabase calls).
 type ProjectRepository interface {
 	GetAll(ctx context.Context, filter ProjectFilter) ([]*ProjectWithRelations, error)
 	Count(ctx context.Context, filter ProjectFilter) (int, error)

@@ -479,16 +479,6 @@ func (r *PostgresProjectRepository) fetchServicesForProjects(ctx context.Context
 	return result, nil
 }
 
-// Create resurrects a soft-deleted row sharing the same slug rather than
-// plain-INSERTing — projects.slug is a plain UNIQUE constraint (unlike
-// brand/group/category's partial "unique among non-deleted" index), so a
-// plain INSERT would fail the constraint outright on slug reuse. Both the
-// resurrect-or-insert step and the relation writes run in one transaction:
-// the old TS create() ran the equivalent as several sequential,
-// un-transactioned Supabase calls (find-existing, insert/update, delete old
-// relations, insert new relations) — a real partial-failure risk this fixes,
-// same spirit as service-group/group's transactional SoftDelete. See
-// docs/project.md.
 func (r *PostgresProjectRepository) Create(ctx context.Context, project *domain.Project, categories []domain.CategoryCondition, serviceIDs []string) (*domain.Project, error) {
 	tx, err := r.pool.Begin(ctx)
 	if err != nil {
