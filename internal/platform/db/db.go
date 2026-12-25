@@ -7,7 +7,6 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -63,8 +62,6 @@ func poolConfig(dsn string, getenv func(string) string) (*pgxpool.Config, error)
 		}
 		config.MaxConns = maxConns
 	}
-
-	config.ConnConfig.DefaultQueryExecMode = pgx.QueryExecModeSimpleProtocol
 
 	return config, nil
 }

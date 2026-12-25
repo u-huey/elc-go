@@ -29,13 +29,6 @@ type ImageAsset struct {
 	CropVariants map[string]string `json:"cropVariants,omitempty"`
 }
 
-// MarshalImages/UnmarshalImages hand-roll the jsonb <-> []ImageAsset
-// conversion — every module's shared pool runs pgx.QueryExecModeSimpleProtocol
-// (PgBouncer fix), which can't infer an OID for an arbitrary struct slice;
-// the marshaled result must be json.RawMessage specifically (not a bare
-// []byte — pgx encodes a bare []byte as bytea, which Postgres then rejects
-// casting to jsonb). Same pattern as catalog's marshalSpecs/brand's
-// marshalFAQ, just centralized since every module needs the identical logic.
 func MarshalImages(images []ImageAsset) (json.RawMessage, error) {
 	if images == nil {
 		images = []ImageAsset{}

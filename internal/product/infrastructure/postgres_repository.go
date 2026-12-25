@@ -461,13 +461,6 @@ func (r *PostgresProductRepository) GetByIDs(ctx context.Context, ids []string) 
 	return products, nil
 }
 
-// Create/Update marshal images by hand for the same reason brand's
-// marshalFAQ/unmarshalFAQ do (see docs/brand.md and docs/catalog.md): the
-// shared pool runs pgx.QueryExecModeSimpleProtocol (PgBouncer transaction
-// pooler fix), which can't infer an OID for an arbitrary struct/slice —
-// it must be marshaled to json.RawMessage by hand first. images is a plain
-// text[]-backed column pgx encodes/decodes natively from/to []string with
-// no special handling.
 func (r *PostgresProductRepository) Create(ctx context.Context, product *domain.Product, options []domain.ProductOptionInput, variants []domain.ProductVariantInput, attributeValues []domain.ProductAttributeValueInput) (*domain.Product, error) {
 	tx, err := r.pool.Begin(ctx)
 	if err != nil {
