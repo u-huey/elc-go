@@ -43,7 +43,7 @@ flowchart TD
 ## Quyết định cho một request
 1. Trang tĩnh, file `public/`, route metadata (lấy từ bản build) và đường dẫn hạ tầng: đi tiếp.
 2. Redirect trong bảng: 308 (đã gộp chuỗi, bỏ vòng và đích chết, giữ query).
-3. Dòng `gone`, hoặc `draft` còn `keep_gone`: 410; client xin Markdown thì 410 Markdown.
+3. Dòng `gone`, hoặc `draft` còn `keep_gone`: 410. Bản Markdown đã gỡ (elc-temp#84): `.md` là đường dẫn như mọi đường khác.
 4. Mẫu dò quét: 404 ngắn, không dựng trang.
 5. Còn lại: đi tiếp, Next trả 404.
 
