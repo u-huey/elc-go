@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/jackc/pgx/v5/pgconn"
@@ -51,5 +52,12 @@ func TestWriteErrorNamesTheInvalidFields(t *testing.T) {
 		if body.Message != tc.want {
 			t.Errorf("message %q, want %q", body.Message, tc.want)
 		}
+	}
+}
+
+func TestWriteErrorMapsMalformedValueTo400(t *testing.T) {
+	w := writeErr(fmt.Errorf("get: %w", &pgconn.PgError{Code: "22P02", Message: `invalid input syntax for type uuid: "abc"`}))
+	if w.Code != 400 || strings.Contains(w.Body.String(), "uuid") || !strings.Contains(w.Body.String(), "VALIDATION_ERROR") {
+		t.Fatalf("want a 400 that does not echo the database message, got %d %s", w.Code, w.Body.String())
 	}
 }

@@ -37,12 +37,14 @@ func WriteError(w http.ResponseWriter, err error) {
 	var appErr *apperr.AppError
 	if !errors.As(err, &appErr) {
 		appErr = apperr.NewInternalError(err)
-		// A trigger's own unique_violation (no constraint name) carries a message written for
-		// staff, e.g. the one-path-one-content rule (routing 1.8). Real constraints stay the
-		// module's job to map.
 		var pgErr *pgconn.PgError
-		if errors.As(err, &pgErr) && pgErr.Code == "23505" && pgErr.ConstraintName == "" {
+		switch {
+		case !errors.As(err, &pgErr):
+		case pgErr.Code == "23505" && pgErr.ConstraintName == "":
 			appErr = apperr.NewConflictError(pgErr.Message)
+		case pgErr.Code == "22P02":
+			logger.Warn("malformed value", zap.String("database_message", pgErr.Message))
+			appErr = apperr.NewValidationError("giá trị sai định dạng", nil)
 		}
 	}
 
