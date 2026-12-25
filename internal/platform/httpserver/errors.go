@@ -43,6 +43,7 @@ func WriteError(w http.ResponseWriter, err error) {
 		case pgErr.Code == "23505" && pgErr.ConstraintName == "":
 			appErr = apperr.NewConflictError(pgErr.Message)
 		case pgErr.Code == "22P02":
+			logger.Warn("malformed value", zap.String("database_message", pgErr.Message))
 			appErr = apperr.NewValidationError("giá trị sai định dạng", nil)
 		}
 	}
