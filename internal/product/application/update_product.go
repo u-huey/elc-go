@@ -89,7 +89,11 @@ func prepareUpdate(ctx context.Context, attributeRepo attributedomain.AttributeD
 		}
 	}
 	if input.ProductLineID != nil {
-		product.UpdateProductLineID(input.ProductLineID)
+		lineID := input.ProductLineID
+		if *lineID == "" {
+			lineID = nil
+		}
+		product.UpdateProductLineID(lineID)
 	}
 	if input.Highlights != nil {
 		product.UpdateHighlights(input.Highlights)

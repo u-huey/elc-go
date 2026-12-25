@@ -408,6 +408,13 @@ func decodeUpdatePayload(id string, payload json.RawMessage) (domain.UpdateProdu
 	if err := json.Unmarshal(payload, &req); err != nil {
 		return domain.UpdateProductInput{}, err
 	}
+	var sent map[string]json.RawMessage
+	if err := json.Unmarshal(payload, &sent); err != nil {
+		return domain.UpdateProductInput{}, err
+	}
+	if string(sent["product_line_id"]) == "null" {
+		req.ProductLineID = new(string)
+	}
 	return domain.UpdateProductInput{
 		ID:         id,
 		CategoryID: req.CategoryID, BrandID: req.BrandID,
