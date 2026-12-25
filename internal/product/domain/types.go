@@ -65,13 +65,6 @@ type ProductWithRelations struct {
 	CapacitySiblings []CapacitySibling
 }
 
-// ProductStatus is the publish lifecycle: employees submit a draft for
-// review, an owner/admin approves it to published or rejects it back to
-// draft (with a reason), and a published product can later be archived
-// (discontinued but its URL kept alive for existing backlinks/SEO rather
-// than 404ing). There is no separate "rejected" terminal state — a
-// rejection's only actionable next step is revise-and-resubmit, so it folds
-// back into draft plus RejectionReason.
 type ProductStatus string
 
 const (
@@ -111,7 +104,6 @@ type Product struct {
 	images          []ImageAsset
 	isFeatured      bool
 	status          ProductStatus
-	rejectionReason *string
 	orderIndex      int
 	metaTitle       *string
 	metaDescription *string
@@ -208,8 +200,6 @@ func NewProduct(
 	}, nil
 }
 
-// RehydrateProduct reconstructs from a trusted DB row — no validation. Only
-// the infrastructure layer should call this.
 func RehydrateProduct(
 	id, categoryID, brandID, name string,
 	nameAlign string,
@@ -218,7 +208,6 @@ func RehydrateProduct(
 	images []ImageAsset,
 	isFeatured bool,
 	status ProductStatus,
-	rejectionReason *string,
 	orderIndex int,
 	metaTitle, metaDescription *string,
 	productLineID *string,
@@ -236,7 +225,7 @@ func RehydrateProduct(
 		name: name, nameAlign: nameAlign, slug: slug,
 		description: description,
 		images:      images,
-		isFeatured:  isFeatured, status: status, rejectionReason: rejectionReason,
+		isFeatured:  isFeatured, status: status,
 		orderIndex: orderIndex,
 		metaTitle:  metaTitle, metaDescription: metaDescription,
 		productLineID: productLineID, highlights: highlights,
@@ -257,7 +246,6 @@ func (p *Product) Description() json.RawMessage { return p.description }
 func (p *Product) Images() []ImageAsset         { return p.images }
 func (p *Product) IsFeatured() bool             { return p.isFeatured }
 func (p *Product) Status() ProductStatus        { return p.status }
-func (p *Product) RejectionReason() *string     { return p.rejectionReason }
 func (p *Product) OrderIndex() int              { return p.orderIndex }
 func (p *Product) MetaTitle() *string           { return p.metaTitle }
 func (p *Product) MetaDescription() *string     { return p.metaDescription }
@@ -360,7 +348,6 @@ func (p *Product) SubmitForReview() error {
 	return nil
 }
 
-// Approve publishes a proposed product, clearing any earlier rejection note.
 func (p *Product) Approve() error {
 	if p.status != ProductStatusProposed {
 		return apperr.NewValidationError("validation failed", map[string][]string{
@@ -368,22 +355,17 @@ func (p *Product) Approve() error {
 		})
 	}
 	p.status = ProductStatusPublished
-	p.rejectionReason = nil
 	p.updatedAt = time.Now()
 	return nil
 }
 
-// Reject sends a proposed product back to draft with a reason so the
-// submitting employee knows what to fix — there is no separate "rejected"
-// state, the only actionable next step is revise-and-resubmit.
-func (p *Product) Reject(reason string) error {
+func (p *Product) Reject() error {
 	if p.status != ProductStatusProposed {
 		return apperr.NewValidationError("validation failed", map[string][]string{
 			"status": {"only a proposed product can be rejected"},
 		})
 	}
 	p.status = ProductStatusDraft
-	p.rejectionReason = &reason
 	p.updatedAt = time.Now()
 	return nil
 }

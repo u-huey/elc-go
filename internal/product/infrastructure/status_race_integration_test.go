@@ -11,8 +11,6 @@ import (
 	"github.com/u-huey/elc-go/internal/product/domain"
 )
 
-// #99: a PUT that read the product while it was proposed must not drag it back
-// to proposed after an admin approved it in between.
 func TestUpdateDoesNotRevertStatus(t *testing.T) {
 	ctx := context.Background()
 	pool, err := db.New(ctx, os.Getenv("DATABASE_URL"))
@@ -22,23 +20,22 @@ func TestUpdateDoesNotRevertStatus(t *testing.T) {
 	defer pool.Close()
 
 	var id, status string
-	var reason *string
-	if err := pool.QueryRow(ctx, "SELECT id, status, rejection_reason FROM products WHERE deleted_at IS NULL LIMIT 1").Scan(&id, &status, &reason); err != nil {
+	if err := pool.QueryRow(ctx, "SELECT id, status FROM products WHERE deleted_at IS NULL LIMIT 1").Scan(&id, &status); err != nil {
 		t.Skipf("no product row to test against: %v", err)
 	}
 	defer func() {
-		_, _ = pool.Exec(ctx, "UPDATE products SET status = $1, rejection_reason = $2 WHERE id = $3", status, reason, id)
+		_, _ = pool.Exec(ctx, "UPDATE products SET status = $1 WHERE id = $2", status, id)
 	}()
-	if _, err := pool.Exec(ctx, "UPDATE products SET status = 'proposed', rejection_reason = NULL WHERE id = $1", id); err != nil {
+	if _, err := pool.Exec(ctx, "UPDATE products SET status = 'proposed' WHERE id = $1", id); err != nil {
 		t.Fatal(err)
 	}
 
 	repo := NewPostgresProductRepository(pool)
-	stale, err := repo.GetByID(ctx, id) // the PUT's read: proposed
+	stale, err := repo.GetByID(ctx, id)
 	if err != nil || stale == nil {
 		t.Fatalf("GetByID: %v", err)
 	}
-	fresh, err := repo.GetByID(ctx, id) // the admin's read
+	fresh, err := repo.GetByID(ctx, id)
 	if err != nil || fresh == nil {
 		t.Fatalf("GetByID: %v", err)
 	}

@@ -87,7 +87,7 @@ func (fakeVerifier) Verify(token string) (httpserver.Claims, error) {
 func productIn(t *testing.T, slug string, status domain.ProductStatus) *domain.ProductWithRelations {
 	t.Helper()
 	p := domain.RehydrateProduct("id-"+slug, "cat", "brand", "Name "+slug, "", slug, nil, nil, false,
-		status, nil, 0, nil, nil, nil, nil, nil, nil, nil, nil, nil, "", time.Now(), time.Now(), nil)
+		status, 0, nil, nil, nil, nil, nil, nil, nil, nil, nil, "", time.Now(), time.Now(), nil)
 	return &domain.ProductWithRelations{Product: p}
 }
 

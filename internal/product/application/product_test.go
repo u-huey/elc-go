@@ -103,7 +103,7 @@ func TestUpdateProduct_ResendingPreExistingOverLongMetaTitle_NoError(t *testing.
 	legacy := domain.RehydrateProduct(
 		"legacy-1", "cat-1", "brand-1", "Legacy Product", "", "legacy-product",
 		nil, nil,
-		false, domain.ProductStatusPublished, nil, 0,
+		false, domain.ProductStatusPublished, 0,
 		&overLongTitle, nil,
 		nil, nil,
 		nil, nil, nil, nil, nil, "",

@@ -22,7 +22,7 @@ func RejectProduct(ctx context.Context, repo domain.ProductRepository, id string
 	}
 	product := existing.Product
 
-	if err := product.Reject(reason); err != nil {
+	if err := product.Reject(); err != nil {
 		return nil, err
 	}
 
