@@ -6,10 +6,14 @@ import (
 
 	attributedomain "github.com/u-huey/elc-go/internal/attribute/domain"
 	"github.com/u-huey/elc-go/internal/platform/apperr"
+	"github.com/u-huey/elc-go/internal/platform/richtext"
 	"github.com/u-huey/elc-go/internal/product/domain"
 )
 
 func CreateProduct(ctx context.Context, repo domain.ProductRepository, attributeRepo attributedomain.AttributeDefinitionRepository, input domain.CreateProductInput) (*domain.Product, error) {
+	if err := richtext.Validate("description", input.Description); err != nil {
+		return nil, err
+	}
 	product, err := domain.NewProduct(
 		input.CategoryID, input.BrandID, input.Name,
 		input.NameAlign,

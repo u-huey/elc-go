@@ -4,9 +4,13 @@ import (
 	"context"
 
 	"github.com/u-huey/elc-go/internal/news/domain"
+	"github.com/u-huey/elc-go/internal/platform/richtext"
 )
 
 func CreateNews(ctx context.Context, repo domain.NewsRepository, input domain.CreateNewsInput) (*domain.News, error) {
+	if err := richtext.Validate("content", input.Content); err != nil {
+		return nil, err
+	}
 	news, err := domain.NewNews(
 		input.Title,
 		input.Slug,

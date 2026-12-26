@@ -5,10 +5,14 @@ import (
 
 	"github.com/u-huey/elc-go/internal/category/domain"
 	"github.com/u-huey/elc-go/internal/platform/apperr"
+	"github.com/u-huey/elc-go/internal/platform/richtext"
 	"github.com/u-huey/elc-go/internal/platform/seo"
 )
 
 func UpdateCategory(ctx context.Context, repo domain.CategoryRepository, input domain.UpdateCategoryInput) (*domain.Category, error) {
+	if err := richtext.Validate("content", input.Content); err != nil {
+		return nil, err
+	}
 	withRelations, err := repo.GetByID(ctx, input.ID)
 	if err != nil {
 		return nil, err

@@ -5,10 +5,14 @@ import (
 
 	"github.com/u-huey/elc-go/internal/hp-page/domain"
 	"github.com/u-huey/elc-go/internal/platform/apperr"
+	"github.com/u-huey/elc-go/internal/platform/richtext"
 	"github.com/u-huey/elc-go/internal/platform/seo"
 )
 
 func UpdateHpPage(ctx context.Context, repo domain.HpPageRepository, input domain.UpdateHpPageInput) (*domain.HpPage, error) {
+	if err := richtext.Validate("content", input.Content); err != nil {
+		return nil, err
+	}
 	page, err := repo.GetByID(ctx, input.ID)
 	if err != nil {
 		return nil, err

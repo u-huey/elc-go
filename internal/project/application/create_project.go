@@ -4,10 +4,14 @@ import (
 	"context"
 
 	"github.com/u-huey/elc-go/internal/platform/apperr"
+	"github.com/u-huey/elc-go/internal/platform/richtext"
 	"github.com/u-huey/elc-go/internal/project/domain"
 )
 
 func CreateProject(ctx context.Context, repo domain.ProjectRepository, input domain.CreateProjectInput) (*domain.Project, error) {
+	if err := richtext.Validate("description", input.Description); err != nil {
+		return nil, err
+	}
 	project, err := domain.NewProject(
 		input.Title,
 		input.Slug,

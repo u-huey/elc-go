@@ -3,10 +3,14 @@ package application
 import (
 	"context"
 
+	"github.com/u-huey/elc-go/internal/platform/richtext"
 	"github.com/u-huey/elc-go/internal/service/domain"
 )
 
 func CreateService(ctx context.Context, repo domain.ServiceRepository, input domain.CreateServiceInput) (*domain.Service, error) {
+	if err := richtext.Validate("content", input.Content); err != nil {
+		return nil, err
+	}
 	service, err := domain.NewService(
 		input.Title, input.Slug,
 		input.TitleAlign,
