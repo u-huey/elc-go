@@ -115,18 +115,7 @@ func (h *CategoryHandler) Create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	input := domain.CreateCategoryInput{
-		Name:            req.Name,
-		Slug:            req.Slug,
-		GroupID:         req.GroupID,
-		ImageURL:        req.ImageURL,
-		MetaTitle:       req.MetaTitle,
-		MetaDescription: req.MetaDescription,
-		IsFeatured:      req.IsFeatured,
-		IsHidden:        req.IsHidden,
-		OrderIndex:      req.OrderIndex,
-		Content:         req.Content,
-	}
+	input := toCreateCategoryInput(req)
 
 	c, err := application.CreateCategory(r.Context(), h.repo, input)
 	if err != nil {
@@ -146,19 +135,7 @@ func (h *CategoryHandler) Update(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	input := domain.UpdateCategoryInput{
-		ID:              id,
-		Name:            req.Name,
-		Slug:            req.Slug,
-		GroupID:         req.GroupID,
-		ImageURL:        req.ImageURL,
-		MetaTitle:       req.MetaTitle,
-		MetaDescription: req.MetaDescription,
-		IsFeatured:      req.IsFeatured,
-		IsHidden:        req.IsHidden,
-		OrderIndex:      req.OrderIndex,
-		Content:         req.Content,
-	}
+	input := toUpdateCategoryInput(id, req)
 
 	c, err := application.UpdateCategory(r.Context(), h.repo, input)
 	if err != nil {
@@ -189,4 +166,35 @@ func (h *CategoryHandler) Restore(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.WriteHeader(http.StatusNoContent)
+}
+
+func toCreateCategoryInput(req createCategoryRequest) domain.CreateCategoryInput {
+	return domain.CreateCategoryInput{
+		Name:            req.Name,
+		Slug:            req.Slug,
+		GroupID:         req.GroupID,
+		ImageURL:        req.ImageURL,
+		MetaTitle:       req.MetaTitle,
+		MetaDescription: req.MetaDescription,
+		IsFeatured:      req.IsFeatured,
+		IsHidden:        req.IsHidden,
+		OrderIndex:      req.OrderIndex,
+		Content:         req.Content,
+	}
+}
+
+func toUpdateCategoryInput(id string, req updateCategoryRequest) domain.UpdateCategoryInput {
+	return domain.UpdateCategoryInput{
+		ID:              id,
+		Name:            req.Name,
+		Slug:            req.Slug,
+		GroupID:         req.GroupID,
+		ImageURL:        req.ImageURL,
+		MetaTitle:       req.MetaTitle,
+		MetaDescription: req.MetaDescription,
+		IsFeatured:      req.IsFeatured,
+		IsHidden:        req.IsHidden,
+		OrderIndex:      req.OrderIndex,
+		Content:         req.Content,
+	}
 }

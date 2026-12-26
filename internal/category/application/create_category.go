@@ -23,5 +23,6 @@ func CreateCategory(ctx context.Context, repo domain.CategoryRepository, input d
 		return nil, err
 	}
 
+	c.AssignID(input.ID)
 	return repo.Create(ctx, c)
 }

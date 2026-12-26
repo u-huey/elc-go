@@ -100,6 +100,8 @@ func RehydrateGroup(
 	}
 }
 
+func (g *Group) AssignID(id string) { g.id = id }
+
 func (g *Group) ID() string               { return g.id }
 func (g *Group) Name() string             { return g.name }
 func (g *Group) Slug() string             { return g.slug }
@@ -209,6 +211,7 @@ func validateSlug(slug string) []string {
 }
 
 type CreateGroupInput struct {
+	ID              string
 	Name            string
 	Slug            string
 	ImageURL        *string
@@ -231,6 +234,12 @@ type UpdateGroupInput struct {
 	IsHidden        *bool
 	OrderIndex      *int
 	Content         json.RawMessage
+}
+
+type ChildCategory struct {
+	ID             string   `json:"id"`
+	Name           string   `json:"name"`
+	ProjectTypeIDs []string `json:"project_type_ids"`
 }
 
 type GroupFilter struct {

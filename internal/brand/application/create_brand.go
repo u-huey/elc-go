@@ -22,5 +22,6 @@ func CreateBrand(ctx context.Context, repo domain.BrandRepository, input domain.
 		return nil, err
 	}
 
+	brand.AssignID(input.ID)
 	return repo.Create(ctx, brand)
 }

@@ -3,23 +3,24 @@ package infrastructure
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/u-huey/elc-go/internal/category/domain"
+	"github.com/u-huey/elc-go/internal/platform/db"
 )
 
 type PostgresCategoryRepository struct {
-	pool *pgxpool.Pool
+	pool db.Querier
 }
 
 var _ domain.CategoryRepository = (*PostgresCategoryRepository)(nil)
 
-func NewPostgresCategoryRepository(pool *pgxpool.Pool) *PostgresCategoryRepository {
+func NewPostgresCategoryRepository(pool db.Querier) *PostgresCategoryRepository {
 	return &PostgresCategoryRepository{pool: pool}
 }
 
@@ -162,8 +163,8 @@ func (r *PostgresCategoryRepository) Create(ctx context.Context, category *domai
 	// blocks here instead of racing this check against the UPDATE below.
 	var existingID string
 	err = tx.QueryRow(ctx,
-		"SELECT id FROM categories WHERE slug = $1 AND deleted_at IS NOT NULL FOR UPDATE",
-		category.Slug(),
+		"SELECT id FROM categories WHERE slug = $1 AND deleted_at IS NOT NULL AND ($2 = '' OR id::text = $2) ORDER BY deleted_at DESC, id LIMIT 1 FOR UPDATE",
+		category.Slug(), category.ID(),
 	).Scan(&existingID)
 
 	if err != nil && err != pgx.ErrNoRows {
@@ -193,13 +194,13 @@ func (r *PostgresCategoryRepository) Create(ctx context.Context, category *domai
 		result = resurrected
 	} else {
 		query := `
-			INSERT INTO categories (name, slug, group_id, image_url, meta_title, meta_description, is_featured, is_hidden, order_index, content)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+			INSERT INTO categories (name, slug, group_id, image_url, meta_title, meta_description, is_featured, is_hidden, order_index, content, id)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, COALESCE(NULLIF($11, '')::uuid, gen_random_uuid()))
 			RETURNING ` + categoryColumns
 
 		row := tx.QueryRow(ctx, query,
 			category.Name(), category.Slug(), category.GroupID(), category.ImageURL(), category.MetaTitle(), category.MetaDescription(),
-			category.IsFeatured(), category.IsHidden(), category.OrderIndex(), category.Content(),
+			category.IsFeatured(), category.IsHidden(), category.OrderIndex(), category.Content(), category.ID(),
 		)
 		created, err := scanCategory(row)
 		if err != nil {
@@ -278,6 +279,37 @@ func (r *PostgresCategoryRepository) Restore(ctx context.Context, id string) err
 		return fmt.Errorf("category repository restore: %w", err)
 	}
 	return nil
+}
+
+func (r *PostgresCategoryRepository) Lock(ctx context.Context, id string) (*domain.Category, error) {
+	found, err := scanCategory(r.pool.QueryRow(ctx, "SELECT "+categoryColumns+" FROM categories WHERE id = $1 FOR UPDATE", id))
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("category repository lock: %w", err)
+	}
+	return found, nil
+}
+
+func (r *PostgresCategoryRepository) ProjectTypeIDs(ctx context.Context, id string) ([]string, error) {
+	rows, err := r.pool.Query(ctx, "SELECT project_type_id FROM project_type_category WHERE category_id = $1 ORDER BY project_type_id", id)
+	if err != nil {
+		return nil, fmt.Errorf("category repository projectTypeIDs: %w", err)
+	}
+	return pgx.CollectRows(rows, pgx.RowTo[string])
+}
+
+func (r *PostgresCategoryRepository) DeletedIDBySlug(ctx context.Context, slug string) (string, error) {
+	var id string
+	err := r.pool.QueryRow(ctx, "SELECT id FROM categories WHERE slug = $1 AND deleted_at IS NOT NULL ORDER BY deleted_at DESC, id LIMIT 1", slug).Scan(&id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", nil
+	}
+	if err != nil {
+		return "", fmt.Errorf("category repository deletedIDBySlug: %w", err)
+	}
+	return id, nil
 }
 
 type rowScanner interface {
