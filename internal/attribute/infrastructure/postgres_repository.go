@@ -7,18 +7,18 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/u-huey/elc-go/internal/attribute/domain"
+	"github.com/u-huey/elc-go/internal/platform/db"
 )
 
 type PostgresAttributeDefinitionRepository struct {
-	pool *pgxpool.Pool
+	pool db.Querier
 }
 
 var _ domain.AttributeDefinitionRepository = (*PostgresAttributeDefinitionRepository)(nil)
 
-func NewPostgresAttributeDefinitionRepository(pool *pgxpool.Pool) *PostgresAttributeDefinitionRepository {
+func NewPostgresAttributeDefinitionRepository(pool db.Querier) *PostgresAttributeDefinitionRepository {
 	return &PostgresAttributeDefinitionRepository{pool: pool}
 }
 

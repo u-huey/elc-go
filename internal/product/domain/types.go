@@ -420,6 +420,11 @@ func (p *Product) UpdateProductLineID(productLineID *string) {
 	p.updatedAt = time.Now()
 }
 
+func (p *Product) PublishAs(id string) {
+	p.id = id
+	p.status = ProductStatusPublished
+}
+
 func (p *Product) MarkDeleted(deletedAt time.Time) {
 	p.deletedAt = &deletedAt
 }
@@ -468,6 +473,7 @@ func validateBrandID(brandID string) []string {
 // advances through the dedicated submit/approve/reject/archive endpoints
 // (see ProductStatus doc comment), never through create/update payloads.
 type CreateProductInput struct {
+	ApprovedID      string
 	CategoryID      string
 	BrandID         string
 	Name            string

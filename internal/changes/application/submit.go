@@ -57,7 +57,7 @@ func (s *Service) Edit(ctx context.Context, id, actor string, version int, paylo
 	if !current.Open() {
 		return nil, domain.ErrNotPending
 	}
-	if current.Action == domain.ActionDelete || current.Action == domain.ActionRestore {
+	if current.Action != domain.ActionCreate && current.Action != domain.ActionUpdate {
 		payload = nil
 	}
 	before, title, err := s.dryRun(ctx, current.EntityType, current.Action, current.EntityID, payload)

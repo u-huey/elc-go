@@ -11,7 +11,10 @@ import (
 	"github.com/u-huey/elc-go/internal/product/domain"
 )
 
-const ProductLineEntity = "product_line"
+const (
+	ProductEntity     = "product"
+	ProductLineEntity = "product_line"
+)
 
 type ProductLineCreate struct {
 	BrandID     string   `json:"brand_id"`

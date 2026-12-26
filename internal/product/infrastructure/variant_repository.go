@@ -3,14 +3,15 @@ package infrastructure
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/u-huey/elc-go/internal/platform/apperr"
+	"github.com/u-huey/elc-go/internal/platform/db"
 	"github.com/u-huey/elc-go/internal/product/domain"
 )
 
@@ -21,13 +22,13 @@ import (
 // performance section and productJoin's doc comment. Separate queries per
 // child collection (not one big JOIN) for the same row-multiplication reason
 // the category/brand JOIN is kept separate from child collections.
-func fetchOptionsForProduct(ctx context.Context, pool *pgxpool.Pool, productID string) ([]domain.ProductOption, error) {
+func fetchOptionsForProduct(ctx context.Context, pool db.Querier, productID string) ([]domain.ProductOption, error) {
 	rows, err := pool.Query(ctx, `
 		SELECT po.id, po.name, po.order_index, pov.id, pov.value, pov.order_index
 		FROM product_options po
 		LEFT JOIN product_option_values pov ON pov.option_id = po.id
 		WHERE po.product_id = $1
-		ORDER BY po.order_index, pov.order_index`, productID)
+		ORDER BY po.order_index, po.id, pov.order_index, pov.id`, productID)
 	if err != nil {
 		return nil, fmt.Errorf("product repository fetchOptions: %w", err)
 	}
@@ -66,14 +67,14 @@ func fetchOptionsForProduct(ctx context.Context, pool *pgxpool.Pool, productID s
 	return result, nil
 }
 
-func fetchVariantsForProduct(ctx context.Context, pool *pgxpool.Pool, productID string) ([]*domain.ProductVariant, error) {
+func fetchVariantsForProduct(ctx context.Context, pool db.Querier, productID string) ([]*domain.ProductVariant, error) {
 	rows, err := pool.Query(ctx, `
 		SELECT id, mpn, sku, gtin, is_default, is_standalone, stock_status::text, cost_price,
 		       original_price, sale_price, discount_percent, weight, is_active, order_index,
 		       created_at, updated_at, deleted_at
 		FROM product_variants
 		WHERE product_id = $1 AND deleted_at IS NULL
-		ORDER BY order_index`, productID)
+		ORDER BY order_index, id`, productID)
 	if err != nil {
 		return nil, fmt.Errorf("product repository fetchVariants: %w", err)
 	}
@@ -122,7 +123,7 @@ func fetchVariantsForProduct(ctx context.Context, pool *pgxpool.Pool, productID 
 	return variants, nil
 }
 
-func fetchVariantOptionValueIDs(ctx context.Context, pool *pgxpool.Pool, variantIDs []string) (map[string][]string, error) {
+func fetchVariantOptionValueIDs(ctx context.Context, pool db.Querier, variantIDs []string) (map[string][]string, error) {
 	rows, err := pool.Query(ctx, "SELECT variant_id, option_value_id FROM product_variant_option_values WHERE variant_id = ANY($1)", variantIDs)
 	if err != nil {
 		return nil, fmt.Errorf("product repository fetchVariantOptionValueIDs: %w", err)
@@ -140,13 +141,13 @@ func fetchVariantOptionValueIDs(ctx context.Context, pool *pgxpool.Pool, variant
 	return result, rows.Err()
 }
 
-func fetchVariantComponents(ctx context.Context, pool *pgxpool.Pool, variantIDs []string) (map[string][]domain.ProductVariantComponent, error) {
+func fetchVariantComponents(ctx context.Context, pool db.Querier, variantIDs []string) (map[string][]domain.ProductVariantComponent, error) {
 	rows, err := pool.Query(ctx, `
 		SELECT pvc.id, pvc.parent_variant_id, pvc.quantity, pvc.role, cv.id, cv.mpn, cv.sku
 		FROM product_variant_components pvc
 		JOIN product_variants cv ON cv.id = pvc.component_variant_id
 		WHERE pvc.parent_variant_id = ANY($1)
-		ORDER BY pvc.role NULLS LAST`, variantIDs)
+		ORDER BY pvc.role NULLS LAST, pvc.id`, variantIDs)
 	if err != nil {
 		return nil, fmt.Errorf("product repository fetchVariantComponents: %w", err)
 	}
@@ -196,7 +197,7 @@ type scannedVariant struct {
 // not a join and not N+1. Products with no default_variant_id (shouldn't
 // happen — every product has >=1 variant, see resolveDefaultVariant in the
 // application layer) are simply left with a nil Variants slice.
-func attachDefaultVariants(ctx context.Context, pool *pgxpool.Pool, products []*domain.ProductWithRelations) error {
+func attachDefaultVariants(ctx context.Context, pool db.Querier, products []*domain.ProductWithRelations) error {
 	ids := make([]string, 0, len(products))
 	for _, p := range products {
 		if p.DefaultVariantID() != nil {
@@ -281,6 +282,29 @@ func clearProductVariantTree(ctx context.Context, tx pgx.Tx, productID string) e
 		return fmt.Errorf("product repository clearVariantTree (variants): %w", err)
 	}
 	return nil
+}
+
+func keepCostPrices(ctx context.Context, tx pgx.Tx, productID string, variants []domain.ProductVariantInput) ([]domain.ProductVariantInput, error) {
+	rows, err := tx.Query(ctx, "SELECT mpn, cost_price FROM product_variants WHERE product_id = $1 AND deleted_at IS NULL FOR UPDATE", productID)
+	if err != nil {
+		return nil, fmt.Errorf("product repository keepCostPrices: %w", err)
+	}
+	current := map[string]*int64{}
+	var mpn string
+	var cost *int64
+	if _, err := pgx.ForEachRow(rows, []any{&mpn, &cost}, func() error {
+		current[mpn] = cost
+		return nil
+	}); err != nil {
+		return nil, fmt.Errorf("product repository keepCostPrices: %w", err)
+	}
+	out := slices.Clone(variants)
+	for i := range out {
+		if out[i].KeepCostPrice {
+			out[i].CostPrice = current[out[i].MPN]
+		}
+	}
+	return out, nil
 }
 
 // writeProductVariantTree inserts options+values, then variants, then
