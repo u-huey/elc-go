@@ -22,6 +22,7 @@ import (
 	"github.com/u-huey/elc-go/internal/platform/httpserver"
 	productinfra "github.com/u-huey/elc-go/internal/product/infrastructure"
 	productpresentation "github.com/u-huey/elc-go/internal/product/presentation"
+	projecttypepresentation "github.com/u-huey/elc-go/internal/project-type/presentation"
 	servicepresentation "github.com/u-huey/elc-go/internal/service/presentation"
 )
 
@@ -40,6 +41,7 @@ func TestPublicReadsNeedPermission(t *testing.T) {
 			"DELETE FROM services WHERE slug LIKE $1",
 			"DELETE FROM branches WHERE slug LIKE $1",
 			"DELETE FROM hp_pages WHERE slug LIKE $1",
+			"DELETE FROM project_type WHERE slug LIKE $1",
 		} {
 			_, _ = q.Exec(context.Background(), query, p.slug+"%")
 		}
@@ -57,6 +59,8 @@ func TestPublicReadsNeedPermission(t *testing.T) {
 	attributepresentation.RegisterRoutes(router, attributepresentation.NewAttributeDefinitionHandler(attributepresentation.NewAttributeStore(q), p.svc), auth)
 	hppagepresentation.RegisterRoutes(router, hppagepresentation.NewHpPageHandler(hppagepresentation.NewHpPageStore(q), p.svc), auth)
 	productpresentation.RegisterProductLineRoutes(router, productpresentation.NewProductLineHandler(productinfra.NewPostgresProductLineRepository(q), p.svc), auth)
+
+	projecttypepresentation.RegisterRoutes(router, projecttypepresentation.NewProjectTypeHandler(projecttypepresentation.NewProjectTypeStore(q), p.svc), auth)
 
 	get := func(role, path string) (int, string) {
 		req := httptest.NewRequest(http.MethodGet, path, nil)
@@ -80,6 +84,7 @@ func TestPublicReadsNeedPermission(t *testing.T) {
 		{"/news", "INSERT INTO news (title, slug, is_published, deleted_at) VALUES ($1, $1, true, now())", nil, true},
 		{"/pages", "INSERT INTO pages (title, slug, is_published, deleted_at) VALUES ($1, $1, true, now())", nil, true},
 		{"/services", "INSERT INTO services (title, slug, is_published, deleted_at) VALUES ($1, $1, true, now())", nil, true},
+		{"/project-types", "INSERT INTO project_type (name, slug, deleted_at) VALUES ($1::text, $1::text, now())", nil, true},
 		{"/brands", "INSERT INTO brands (name, slug, deleted_at) VALUES ($1, $1, now())", nil, false},
 		{"/categories", "INSERT INTO categories (name, slug, deleted_at) VALUES ($1, $1, now())", nil, true},
 		{"/groups", "INSERT INTO group_categories (name, slug, deleted_at) VALUES ($1, $1, now())", nil, false},
