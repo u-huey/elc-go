@@ -5,6 +5,7 @@ import (
 
 	"github.com/u-huey/elc-go/internal/news/domain"
 	"github.com/u-huey/elc-go/internal/platform/apperr"
+	"github.com/u-huey/elc-go/internal/platform/blank"
 	"github.com/u-huey/elc-go/internal/platform/richtext"
 	"github.com/u-huey/elc-go/internal/platform/seo"
 )
@@ -46,7 +47,7 @@ func UpdateNews(ctx context.Context, repo domain.NewsRepository, input domain.Up
 		news.UpdateExcerpt(*input.Excerpt)
 	}
 	if input.CategoryID != nil {
-		news.UpdateCategoryID(input.CategoryID)
+		news.UpdateCategoryID(blank.ToNil(input.CategoryID))
 	}
 	if input.IsPublished != nil {
 		news.SetPublished(*input.IsPublished)

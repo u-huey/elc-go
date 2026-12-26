@@ -60,6 +60,8 @@ func toProjectSnapshot(p *domain.ProjectWithRelations) projectSnapshot {
 	return projectSnapshot{projectResponse: toPlainProjectResponse(p.Project), ServiceIDs: serviceIDs, Categories: categories}
 }
 
+var projectClearable = []string{"project_type_id", "completed_at"}
+
 func (c ProjectChanges) Snapshot(ctx context.Context, q db.Querier, id string) (*changes.Snapshot, error) {
 	project, err := c.Repo(q).Lock(ctx, id)
 	if err != nil || project == nil {
@@ -69,7 +71,7 @@ func (c ProjectChanges) Snapshot(ctx context.Context, q db.Querier, id string) (
 }
 
 func (c ProjectChanges) Normalize(action changes.Action, payload json.RawMessage) (json.RawMessage, error) {
-	out, err := changes.CanonicalRequest(action, payload, projectCreateFields, projectUpdateFields)
+	out, err := changes.CanonicalRequest(action, payload, projectCreateFields, projectUpdateFields, projectClearable...)
 	if err != nil {
 		return nil, err
 	}
@@ -113,11 +115,18 @@ func (c ProjectChanges) Apply(ctx context.Context, q db.Querier, action changes.
 	}
 	switch action {
 	case changes.ActionUpdate:
+		clearCompletedAt := changes.IsNull(payload, "completed_at")
+		payload, err := changes.BlankNulls(payload, "project_type_id")
+		if err != nil {
+			return err
+		}
 		var req updateProjectRequest
 		if err := changes.Decode(payload, &req); err != nil {
 			return err
 		}
-		_, err := application.UpdateProject(ctx, repo, toUpdateProjectInput(id, req))
+		input := toUpdateProjectInput(id, req)
+		input.ClearCompletedAt = clearCompletedAt
+		_, err = application.UpdateProject(ctx, repo, input)
 		return err
 	case changes.ActionDelete:
 		return application.DeleteProject(ctx, repo, id)

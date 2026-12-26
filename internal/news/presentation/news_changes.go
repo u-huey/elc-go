@@ -32,6 +32,8 @@ var (
 	newsUpdateFields = changes.JSONFields(reflect.TypeOf(updateNewsRequest{}))
 )
 
+var newsClearable = []string{"category_id"}
+
 func (c NewsChanges) Snapshot(ctx context.Context, q db.Querier, id string) (*changes.Snapshot, error) {
 	news, err := c.Repo(q).Lock(ctx, id)
 	if err != nil || news == nil {
@@ -41,7 +43,7 @@ func (c NewsChanges) Snapshot(ctx context.Context, q db.Querier, id string) (*ch
 }
 
 func (c NewsChanges) Normalize(action changes.Action, payload json.RawMessage) (json.RawMessage, error) {
-	out, err := changes.CanonicalRequest(action, payload, newsCreateFields, newsUpdateFields)
+	out, err := changes.CanonicalRequest(action, payload, newsCreateFields, newsUpdateFields, newsClearable...)
 	if err != nil {
 		return nil, err
 	}
@@ -85,11 +87,15 @@ func (c NewsChanges) Apply(ctx context.Context, q db.Querier, action changes.Act
 	}
 	switch action {
 	case changes.ActionUpdate:
+		payload, err := changes.BlankNulls(payload, newsClearable...)
+		if err != nil {
+			return err
+		}
 		var req updateNewsRequest
 		if err := changes.Decode(payload, &req); err != nil {
 			return err
 		}
-		_, err := application.UpdateNews(ctx, repo, toUpdateNewsInput(id, req))
+		_, err = application.UpdateNews(ctx, repo, toUpdateNewsInput(id, req))
 		return err
 	case changes.ActionDelete:
 		return application.DeleteNews(ctx, repo, id)

@@ -5,6 +5,7 @@ import (
 
 	"github.com/u-huey/elc-go/internal/category/domain"
 	"github.com/u-huey/elc-go/internal/platform/apperr"
+	"github.com/u-huey/elc-go/internal/platform/blank"
 	"github.com/u-huey/elc-go/internal/platform/richtext"
 	"github.com/u-huey/elc-go/internal/platform/seo"
 )
@@ -33,18 +34,18 @@ func UpdateCategory(ctx context.Context, repo domain.CategoryRepository, input d
 		}
 	}
 	if input.GroupID != nil {
-		c.UpdateGroupID(input.GroupID)
+		c.UpdateGroupID(blank.ToNil(input.GroupID))
 	}
 	if input.ImageURL != nil {
-		c.UpdateImageURL(input.ImageURL)
+		c.UpdateImageURL(blank.ToNil(input.ImageURL))
 	}
 	if input.MetaTitle != nil && !seo.Unchanged(c.MetaTitle(), input.MetaTitle) {
-		if err := c.UpdateMetaTitle(input.MetaTitle); err != nil {
+		if err := c.UpdateMetaTitle(blank.ToNil(input.MetaTitle)); err != nil {
 			return nil, err
 		}
 	}
 	if input.MetaDescription != nil && !seo.Unchanged(c.MetaDescription(), input.MetaDescription) {
-		if err := c.UpdateMetaDescription(input.MetaDescription); err != nil {
+		if err := c.UpdateMetaDescription(blank.ToNil(input.MetaDescription)); err != nil {
 			return nil, err
 		}
 	}
