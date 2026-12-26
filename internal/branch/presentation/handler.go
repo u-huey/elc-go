@@ -3,6 +3,7 @@ package presentation
 import (
 	"context"
 	"encoding/json"
+	authdomain "github.com/u-huey/elc-go/internal/auth/domain"
 	"net/http"
 	"strconv"
 
@@ -94,7 +95,7 @@ func (h *BranchHandler) GetByID(w http.ResponseWriter, r *http.Request) {
 		httpserver.WriteError(w, err)
 		return
 	}
-	if b == nil {
+	if b == nil || (!b.IsPublished() && !httpserver.HasRole(r, authdomain.CanWriteContent)) {
 		httpserver.WriteError(w, apperr.NewNotFoundError("branch"))
 		return
 	}
@@ -110,7 +111,7 @@ func (h *BranchHandler) GetBySlug(w http.ResponseWriter, r *http.Request) {
 		httpserver.WriteError(w, err)
 		return
 	}
-	if b == nil {
+	if b == nil || (!b.IsPublished() && !httpserver.HasRole(r, authdomain.CanWriteContent)) {
 		httpserver.WriteError(w, apperr.NewNotFoundError("branch"))
 		return
 	}

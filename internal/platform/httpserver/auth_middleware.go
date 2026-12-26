@@ -108,3 +108,25 @@ func RoleFromContext(ctx context.Context) (string, bool) {
 	v, ok := ctx.Value(ctxKeyRole).(string)
 	return v, ok
 }
+
+func HasRole(r *http.Request, check func(role string) bool) bool {
+	role, _ := RoleFromContext(r.Context())
+	return check(role)
+}
+
+func PublicReads(verifier TokenVerifier, staff func(role string) bool, publishedOnly bool) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		return OptionalAuth(verifier)(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if !HasRole(r, staff) {
+				r = r.Clone(r.Context())
+				query := r.URL.Query()
+				query.Del("include_deleted")
+				if publishedOnly {
+					query.Set("is_published", "true")
+				}
+				r.URL.RawQuery = query.Encode()
+			}
+			next.ServeHTTP(w, r)
+		}))
+	}
+}

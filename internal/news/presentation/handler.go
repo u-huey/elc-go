@@ -1,6 +1,7 @@
 package presentation
 
 import (
+	authdomain "github.com/u-huey/elc-go/internal/auth/domain"
 	changesapplication "github.com/u-huey/elc-go/internal/changes/application"
 	changes "github.com/u-huey/elc-go/internal/changes/domain"
 	changespresentation "github.com/u-huey/elc-go/internal/changes/presentation"
@@ -91,7 +92,7 @@ func (h *NewsHandler) GetByID(w http.ResponseWriter, r *http.Request) {
 		httpserver.WriteError(w, err)
 		return
 	}
-	if n == nil {
+	if n == nil || (!n.IsPublished() && !httpserver.HasRole(r, authdomain.CanWriteContent)) {
 		httpserver.WriteError(w, apperr.NewNotFoundError("news"))
 		return
 	}
@@ -107,7 +108,7 @@ func (h *NewsHandler) GetBySlug(w http.ResponseWriter, r *http.Request) {
 		httpserver.WriteError(w, err)
 		return
 	}
-	if n == nil {
+	if n == nil || (!n.IsPublished() && !httpserver.HasRole(r, authdomain.CanWriteContent)) {
 		httpserver.WriteError(w, apperr.NewNotFoundError("news"))
 		return
 	}

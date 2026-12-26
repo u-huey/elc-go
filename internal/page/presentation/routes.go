@@ -9,10 +9,13 @@ import (
 
 func RegisterRoutes(r chi.Router, h *PageHandler, verifier httpserver.TokenVerifier) {
 	r.Route("/pages", func(r chi.Router) {
-		r.Get("/", h.List)
-		r.Get("/count", h.Count)
-		r.Get("/{id}", h.GetByID)
-		r.Get("/slug/{slug}", h.GetBySlug)
+		r.Group(func(r chi.Router) {
+			r.Use(httpserver.PublicReads(verifier, authdomain.CanWriteContent, true))
+			r.Get("/", h.List)
+			r.Get("/count", h.Count)
+			r.Get("/{id}", h.GetByID)
+			r.Get("/slug/{slug}", h.GetBySlug)
+		})
 
 		r.Group(func(r chi.Router) {
 			r.Use(httpserver.RequireAuth(verifier))

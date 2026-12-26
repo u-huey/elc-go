@@ -9,8 +9,11 @@ import (
 
 func RegisterRoutes(r chi.Router, h *AttributeDefinitionHandler, verifier httpserver.TokenVerifier) {
 	r.Route("/attribute-definitions", func(r chi.Router) {
-		r.Get("/", h.List)
-		r.Get("/{id}", h.GetByID)
+		r.Group(func(r chi.Router) {
+			r.Use(httpserver.PublicReads(verifier, authdomain.CanWriteContent, false))
+			r.Get("/", h.List)
+			r.Get("/{id}", h.GetByID)
+		})
 
 		r.Group(func(r chi.Router) {
 			r.Use(httpserver.RequireAuth(verifier))
