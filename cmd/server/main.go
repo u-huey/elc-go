@@ -364,7 +364,7 @@ func main() {
 	attributepresentation.RegisterRoutes(router, attributeDefinitionHandler, tokenIssuer)
 
 	productRepo := productInfra.NewPostgresProductRepository(pool)
-	productHandler := productPresentation.NewProductHandler(productRepo, attributeDefinitionRepo)
+	productHandler := productPresentation.NewProductHandler(productRepo, changeService)
 	productPresentation.RegisterRoutes(router, productHandler, tokenIssuer)
 	changeService.Register(productApplication.ProductEntity, productPresentation.ProductChanges{
 		Repo: func(q db.Querier) productDomain.ProductRepository {

@@ -7,9 +7,6 @@ import (
 	"github.com/u-huey/elc-go/internal/product/domain"
 )
 
-// UnarchiveProduct re-lists a discontinued product back to published
-// without re-review — see domain.Product.Unarchive. Callers must gate this
-// behind authdomain.CanPublishContent, same as ApproveProduct.
 func UnarchiveProduct(ctx context.Context, repo domain.ProductRepository, id string) (*domain.Product, error) {
 	existing, err := repo.GetByID(ctx, id)
 	if err != nil {

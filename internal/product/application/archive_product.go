@@ -8,8 +8,7 @@ import (
 )
 
 // ArchiveProduct discontinues a published product while keeping its row/URL
-// alive — see domain.Product.Archive. Callers must gate this behind
-// authdomain.CanPublishContent, same as ApproveProduct.
+// alive — see domain.Product.Archive.
 func ArchiveProduct(ctx context.Context, repo domain.ProductRepository, id string) (*domain.Product, error) {
 	existing, err := repo.GetByID(ctx, id)
 	if err != nil {

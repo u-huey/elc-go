@@ -3,6 +3,7 @@ package presentation
 import (
 	"context"
 	"encoding/json"
+	"reflect"
 
 	attributedomain "github.com/u-huey/elc-go/internal/attribute/domain"
 	changes "github.com/u-huey/elc-go/internal/changes/domain"
@@ -27,6 +28,23 @@ func (p ProductChanges) Snapshot(ctx context.Context, q db.Querier, id string) (
 		return nil, err
 	}
 	return &changes.Snapshot{Title: product.Name(), Data: data}, nil
+}
+
+func (p ProductChanges) Normalize(action changes.Action, payload json.RawMessage) (json.RawMessage, error) {
+	var known map[string]reflect.Type
+	switch action {
+	case changes.ActionCreate:
+		known = createRequestFields
+	case changes.ActionUpdate:
+		known = updateRequestFields
+	default:
+		return nil, nil
+	}
+	out, err := canonicalPayload(payload, known)
+	if err != nil {
+		return nil, apperr.NewValidationError("invalid JSON body", nil)
+	}
+	return out, nil
 }
 
 func (p ProductChanges) Apply(ctx context.Context, q db.Querier, action changes.Action, id string, payload json.RawMessage) error {

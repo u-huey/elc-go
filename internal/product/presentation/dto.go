@@ -87,8 +87,6 @@ type productResponse struct {
 	Variants           []productVariantResponse  `json:"variants,omitempty"`
 	AttributeValues    []attributeValueResponse  `json:"attribute_values,omitempty"`
 	CapacitySiblings   []capacitySiblingResponse `json:"capacity_siblings,omitempty"`
-	// HasPendingRevision is set for staff only (#95); omitted for visitors.
-	HasPendingRevision *bool `json:"has_pending_revision,omitempty"`
 }
 
 func toProductResponse(p *domain.ProductWithRelations) productResponse {
@@ -510,9 +508,6 @@ func toCapacitySiblingResponseList(siblings []domain.CapacitySibling) []capacity
 	return result
 }
 
-// createProductRequest deliberately carries no status field — a created
-// product always starts as draft, see domain.CreateProductInput's doc
-// comment.
 type createProductRequest struct {
 	CategoryID      string                    `json:"category_id"`
 	BrandID         string                    `json:"brand_id"`
@@ -563,40 +558,4 @@ type updateProductRequest struct {
 
 type byIDsRequest struct {
 	IDs []string `json:"ids"`
-}
-
-type rejectionResponse struct {
-	ID         string    `json:"id"`
-	ProductID  string    `json:"product_id"`
-	RevisionID *string   `json:"revision_id"`
-	Reason     string    `json:"reason"`
-	RejectedBy *string   `json:"rejected_by"`
-	RejectedAt time.Time `json:"rejected_at"`
-}
-
-func toRejectionResponse(r domain.Rejection) rejectionResponse {
-	return rejectionResponse{
-		ID: r.ID, ProductID: r.ProductID, RevisionID: r.RevisionID,
-		Reason: r.Reason, RejectedBy: r.RejectedBy, RejectedAt: r.RejectedAt,
-	}
-}
-
-// revisionResponse: payload is the PUT body as the employee sent it.
-type revisionResponse struct {
-	ID        string          `json:"id"`
-	ProductID string          `json:"product_id"`
-	Status    string          `json:"status"`
-	Version   int             `json:"version"`
-	Payload   json.RawMessage `json:"payload"`
-	CreatedBy *string         `json:"created_by"`
-	CreatedAt time.Time       `json:"created_at"`
-	DecidedBy *string         `json:"decided_by"`
-	DecidedAt *time.Time      `json:"decided_at"`
-}
-
-func toRevisionResponse(r *domain.Revision) revisionResponse {
-	return revisionResponse{
-		ID: r.ID, ProductID: r.ProductID, Status: string(r.Status), Version: r.Version, Payload: r.Payload,
-		CreatedBy: r.CreatedBy, CreatedAt: r.CreatedAt, DecidedBy: r.DecidedBy, DecidedAt: r.DecidedAt,
-	}
 }

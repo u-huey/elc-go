@@ -26,7 +26,7 @@ func TestUpdateDoesNotRevertStatus(t *testing.T) {
 	defer func() {
 		_, _ = pool.Exec(ctx, "UPDATE products SET status = $1 WHERE id = $2", status, id)
 	}()
-	if _, err := pool.Exec(ctx, "UPDATE products SET status = 'proposed' WHERE id = $1", id); err != nil {
+	if _, err := pool.Exec(ctx, "UPDATE products SET status = 'published' WHERE id = $1", id); err != nil {
 		t.Fatal(err)
 	}
 
@@ -39,7 +39,7 @@ func TestUpdateDoesNotRevertStatus(t *testing.T) {
 	if err != nil || fresh == nil {
 		t.Fatalf("GetByID: %v", err)
 	}
-	if err := fresh.Product.Approve(); err != nil {
+	if err := fresh.Product.Archive(); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := repo.SaveStatus(ctx, fresh.Product); err != nil {
@@ -53,7 +53,7 @@ func TestUpdateDoesNotRevertStatus(t *testing.T) {
 	if err != nil || got == nil {
 		t.Fatalf("GetByID: %v", err)
 	}
-	if got.Product.Status() != domain.ProductStatusPublished {
-		t.Errorf("status = %s after the stale PUT, want published", got.Product.Status())
+	if got.Product.Status() != domain.ProductStatusArchived {
+		t.Errorf("status = %s after the stale PUT, want archived", got.Product.Status())
 	}
 }

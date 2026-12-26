@@ -18,6 +18,10 @@ type Module interface {
 	Apply(ctx context.Context, q db.Querier, action Action, entityID string, payload json.RawMessage) error
 }
 
+type Normalizer interface {
+	Normalize(action Action, payload json.RawMessage) (json.RawMessage, error)
+}
+
 type Event struct {
 	Name      string
 	Actor     string

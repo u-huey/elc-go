@@ -132,12 +132,6 @@ type Product struct {
 	deletedAt          *time.Time
 }
 
-// NewProduct validates and creates a new entity from user input.
-// NewProduct always starts a product as ProductStatusDraft — status only
-// ever advances through the explicit transition methods below
-// (SubmitForReview/Approve/Reject/Archive/Unarchive), never as a
-// caller-supplied value, so the approval workflow can't be bypassed by
-// passing status straight into create/update.
 func NewProduct(
 	categoryID, brandID, name string,
 	nameAlign string,
@@ -335,41 +329,6 @@ func (p *Product) Reorder(orderIndex int) {
 	p.updatedAt = time.Now()
 }
 
-// SubmitForReview moves a draft (freshly created, or sent back by a
-// rejection) into proposed, awaiting an owner/admin's Approve or Reject.
-func (p *Product) SubmitForReview() error {
-	if p.status != ProductStatusDraft {
-		return apperr.NewValidationError("validation failed", map[string][]string{
-			"status": {"only a draft product can be submitted for review"},
-		})
-	}
-	p.status = ProductStatusProposed
-	p.updatedAt = time.Now()
-	return nil
-}
-
-func (p *Product) Approve() error {
-	if p.status != ProductStatusProposed {
-		return apperr.NewValidationError("validation failed", map[string][]string{
-			"status": {"only a proposed product can be approved"},
-		})
-	}
-	p.status = ProductStatusPublished
-	p.updatedAt = time.Now()
-	return nil
-}
-
-func (p *Product) Reject() error {
-	if p.status != ProductStatusProposed {
-		return apperr.NewValidationError("validation failed", map[string][]string{
-			"status": {"only a proposed product can be rejected"},
-		})
-	}
-	p.status = ProductStatusDraft
-	p.updatedAt = time.Now()
-	return nil
-}
-
 // Archive discontinues a published product while keeping its URL/row alive
 // (existing backlinks/SEO), rather than deleting it.
 func (p *Product) Archive() error {
@@ -383,9 +342,6 @@ func (p *Product) Archive() error {
 	return nil
 }
 
-// Unarchive re-lists a discontinued product directly back to published —
-// it was already approved once, so it doesn't need to go through review
-// again.
 func (p *Product) Unarchive() error {
 	if p.status != ProductStatusArchived {
 		return apperr.NewValidationError("validation failed", map[string][]string{
@@ -468,10 +424,6 @@ func validateBrandID(brandID string) []string {
 	return nil
 }
 
-// CreateProductInput deliberately carries no status field — NewProduct
-// always starts a product as ProductStatusDraft, and status only ever
-// advances through the dedicated submit/approve/reject/archive endpoints
-// (see ProductStatus doc comment), never through create/update payloads.
 type CreateProductInput struct {
 	ApprovedID      string
 	CategoryID      string
@@ -567,9 +519,6 @@ type ProductFilter struct {
 	Limit          int
 	Offset         int
 	IncludeDeleted bool
-	// PendingRevision keeps only products with an edit waiting for review
-	// (#95, the admin "Chờ duyệt" list).
-	PendingRevision bool
 
 	// Search matches against product name + variant MPNs (search_vector),
 	// with a trigram similarity fallback for typos/partial matches.
