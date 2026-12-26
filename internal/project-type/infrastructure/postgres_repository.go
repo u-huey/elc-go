@@ -183,7 +183,7 @@ func (r *PostgresProjectTypeRepository) fetchCategoriesForProjectTypes(ctx conte
 		SELECT ptc.project_type_id,
 			c.id, c.name, c.group_id, c.slug, c.image_url, c.meta_title, c.meta_description,
 			c.is_featured, c.order_index, c.created_at, c.updated_at, c.deleted_at,
-			gc.id, gc.name, gc.slug, gc.image_url, gc.meta_title, gc.meta_description, gc.is_featured, gc.order_index
+			gc.id, gc.name, gc.slug, gc.image_url, gc.meta_title, gc.meta_description, gc.is_featured, gc.order_index, gc.deleted_at IS NOT NULL
 		FROM project_type_category ptc
 		JOIN categories c ON c.id = ptc.category_id AND c.deleted_at IS NULL
 		LEFT JOIN group_categories gc ON gc.id = c.group_id
@@ -211,11 +211,12 @@ func (r *PostgresProjectTypeRepository) fetchCategoriesForProjectTypes(ctx conte
 			gImageURL, gMetaTitle, gMetaDescription *string
 			gIsFeatured                             *bool
 			gOrderIndex                             *int
+			gDeleted                                bool
 		)
 		if err := rows.Scan(
 			&projectTypeID, &catID, &catName, &groupID, &catSlug, &catImageURL, &catMetaTitle, &catMetaDescription,
 			&catIsFeatured, &catOrderIndex, &catCreatedAt, &catUpdatedAt, &catDeletedAt,
-			&gID, &gName, &gSlug, &gImageURL, &gMetaTitle, &gMetaDescription, &gIsFeatured, &gOrderIndex,
+			&gID, &gName, &gSlug, &gImageURL, &gMetaTitle, &gMetaDescription, &gIsFeatured, &gOrderIndex, &gDeleted,
 		); err != nil {
 			return nil, fmt.Errorf("project type repository fetchCategories scan: %w", err)
 		}
@@ -231,6 +232,7 @@ func (r *PostgresProjectTypeRepository) fetchCategoriesForProjectTypes(ctx conte
 				MetaDescription: gMetaDescription,
 				IsFeatured:      gIsFeatured != nil && *gIsFeatured,
 				OrderIndex:      derefInt(gOrderIndex),
+				Deleted:         gDeleted,
 			}
 		}
 

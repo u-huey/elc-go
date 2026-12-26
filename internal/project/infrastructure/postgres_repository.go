@@ -134,6 +134,7 @@ func scanProjectWithType(row rowScanner) (*domain.Project, *domain.ProjectTypeRe
 		testimonialQuote, testimonialAuthor string
 		facts                               domain.ProjectFacts
 		ptID, ptName, ptSlug                *string
+		ptHidden                            bool
 	)
 
 	dest := []any{
@@ -143,7 +144,7 @@ func scanProjectWithType(row rowScanner) (*domain.Project, *domain.ProjectTypeRe
 		&clientName, &location, &completedAt, &testimonialQuote, &testimonialAuthor,
 	}
 	dest = append(dest, factsDest(&facts)...)
-	if err := row.Scan(append(dest, &ptID, &ptName, &ptSlug)...); err != nil {
+	if err := row.Scan(append(dest, &ptID, &ptName, &ptSlug, &ptHidden)...); err != nil {
 		return nil, nil, err
 	}
 
@@ -163,7 +164,7 @@ func scanProjectWithType(row rowScanner) (*domain.Project, *domain.ProjectTypeRe
 
 	var pt *domain.ProjectTypeRef
 	if ptID != nil {
-		pt = &domain.ProjectTypeRef{ID: *ptID, Name: derefStr(ptName), Slug: derefStr(ptSlug)}
+		pt = &domain.ProjectTypeRef{ID: *ptID, Name: derefStr(ptName), Slug: derefStr(ptSlug), Hidden: ptHidden}
 	}
 
 	return project, pt, nil
@@ -259,7 +260,7 @@ func orderByClause(filter domain.ProjectFilter) string {
 func (r *PostgresProjectRepository) GetAll(ctx context.Context, filter domain.ProjectFilter) ([]*domain.ProjectWithRelations, error) {
 	conditions, args := buildProjectConditions(filter)
 
-	query := "SELECT " + projectColumns + `, pt.id, pt.name, pt.slug
+	query := "SELECT " + projectColumns + `, pt.id, pt.name, pt.slug, pt.deleted_at IS NOT NULL
 		FROM projects p
 		LEFT JOIN project_type pt ON pt.id = p.project_type_id`
 	if len(conditions) > 0 {
@@ -334,7 +335,7 @@ func (r *PostgresProjectRepository) Count(ctx context.Context, filter domain.Pro
 }
 
 func (r *PostgresProjectRepository) GetByID(ctx context.Context, id string) (*domain.ProjectWithRelations, error) {
-	query := "SELECT " + projectColumns + `, pt.id, pt.name, pt.slug
+	query := "SELECT " + projectColumns + `, pt.id, pt.name, pt.slug, pt.deleted_at IS NOT NULL
 		FROM projects p
 		LEFT JOIN project_type pt ON pt.id = p.project_type_id
 		WHERE p.id = $1 AND p.deleted_at IS NULL`
@@ -352,7 +353,7 @@ func (r *PostgresProjectRepository) GetByID(ctx context.Context, id string) (*do
 }
 
 func (r *PostgresProjectRepository) GetBySlug(ctx context.Context, slug string) (*domain.ProjectWithRelations, error) {
-	query := "SELECT " + projectColumns + `, pt.id, pt.name, pt.slug
+	query := "SELECT " + projectColumns + `, pt.id, pt.name, pt.slug, pt.deleted_at IS NOT NULL
 		FROM projects p
 		LEFT JOIN project_type pt ON pt.id = p.project_type_id
 		WHERE p.slug = $1 AND p.deleted_at IS NULL`
@@ -370,7 +371,7 @@ func (r *PostgresProjectRepository) GetBySlug(ctx context.Context, slug string) 
 }
 
 func (r *PostgresProjectRepository) Lock(ctx context.Context, id string) (*domain.ProjectWithRelations, error) {
-	p, pt, err := scanProjectWithType(r.pool.QueryRow(ctx, "SELECT "+projectColumns+`, pt.id, pt.name, pt.slug
+	p, pt, err := scanProjectWithType(r.pool.QueryRow(ctx, "SELECT "+projectColumns+`, pt.id, pt.name, pt.slug, pt.deleted_at IS NOT NULL
 		FROM projects p
 		LEFT JOIN project_type pt ON pt.id = p.project_type_id
 		WHERE p.id = $1 FOR UPDATE OF p`, id))
@@ -423,7 +424,8 @@ func (r *PostgresProjectRepository) fetchCategoriesForProjects(ctx context.Conte
 	}
 
 	query := `
-		SELECT pc.project_id, pc.condition, c.id, c.name, c.slug, c.group_id, gc.id, gc.name
+		SELECT pc.project_id, pc.condition, c.id, c.name, c.slug, c.group_id, gc.id, gc.name,
+			c.deleted_at IS NOT NULL, gc.deleted_at IS NOT NULL
 		FROM project_category pc
 		JOIN categories c ON c.id = pc.category_id
 		LEFT JOIN group_categories gc ON gc.id = c.group_id
@@ -442,21 +444,23 @@ func (r *PostgresProjectRepository) fetchCategoriesForProjects(ctx context.Conte
 			catSlug                              *string
 			groupID                              *string
 			groupCatID, groupCatName             *string
+			catHidden, groupHidden               bool
 		)
 		if err := rows.Scan(
 			&projectID, &condition, &catID, &catName, &catSlug, &groupID, &groupCatID, &groupCatName,
+			&catHidden, &groupHidden,
 		); err != nil {
 			return nil, fmt.Errorf("project repository fetchCategories scan: %w", err)
 		}
 
 		var group *domain.CategoryGroupRef
 		if groupCatID != nil {
-			group = &domain.CategoryGroupRef{ID: *groupCatID, Name: derefStr(groupCatName)}
+			group = &domain.CategoryGroupRef{ID: *groupCatID, Name: derefStr(groupCatName), Hidden: groupHidden}
 		}
 
 		result[projectID] = append(result[projectID], domain.ProjectCategory{
 			ID: catID, Name: catName, Slug: derefStr(catSlug), GroupID: groupID, Condition: condition,
-			Group: group,
+			Group: group, Hidden: catHidden,
 		})
 	}
 	if err := rows.Err(); err != nil {

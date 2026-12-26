@@ -200,7 +200,7 @@ func (h *ProductHandler) List(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	httpserver.WriteJSON(w, http.StatusOK, toProductListResponse(result))
+	httpserver.WriteJSON(w, http.StatusOK, toProductListResponse(result, isStaff(r)))
 }
 
 func (h *ProductHandler) Count(w http.ResponseWriter, r *http.Request) {
@@ -236,7 +236,7 @@ func (h *ProductHandler) GetByID(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	httpserver.WriteJSON(w, http.StatusOK, toProductResponse(p))
+	httpserver.WriteJSON(w, http.StatusOK, toProductResponse(p, isStaff(r)))
 }
 
 func (h *ProductHandler) GetBySlug(w http.ResponseWriter, r *http.Request) {
@@ -252,7 +252,7 @@ func (h *ProductHandler) GetBySlug(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	httpserver.WriteJSON(w, http.StatusOK, toProductResponse(p))
+	httpserver.WriteJSON(w, http.StatusOK, toProductResponse(p, isStaff(r)))
 }
 
 func (h *ProductHandler) GetByIDsBatch(w http.ResponseWriter, r *http.Request) {
@@ -278,7 +278,7 @@ func (h *ProductHandler) GetByIDsBatch(w http.ResponseWriter, r *http.Request) {
 		products = visible
 	}
 
-	httpserver.WriteJSON(w, http.StatusOK, toProductResponseList(products))
+	httpserver.WriteJSON(w, http.StatusOK, toProductResponseList(products, isStaff(r)))
 }
 
 func (h *ProductHandler) Create(w http.ResponseWriter, r *http.Request) {

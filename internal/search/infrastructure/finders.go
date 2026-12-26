@@ -99,7 +99,7 @@ SELECT x.id::text, x.title,
 FROM projects x
 JOIN LATERAL (SELECT path FROM urls WHERE entity_table = 'projects' AND entity_id = x.id AND status = 'live'
            ORDER BY path LIMIT 1) u ON true
-LEFT JOIN project_type pt ON pt.id = x.project_type_id
+LEFT JOIN project_type pt ON pt.id = x.project_type_id AND pt.deleted_at IS NULL
 WHERE x.deleted_at IS NULL AND x.is_published IS NOT FALSE AND ` + titleMatch + `
 ORDER BY x.is_featured DESC NULLS LAST, x.title, x.id
 LIMIT $2`}

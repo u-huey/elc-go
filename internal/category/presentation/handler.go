@@ -6,6 +6,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
+	authdomain "github.com/u-huey/elc-go/internal/auth/domain"
 	"github.com/u-huey/elc-go/internal/category/application"
 	"github.com/u-huey/elc-go/internal/category/domain"
 	changesapplication "github.com/u-huey/elc-go/internal/changes/application"
@@ -60,7 +61,7 @@ func (h *CategoryHandler) List(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	httpserver.WriteJSON(w, http.StatusOK, toCategoryResponseList(categories))
+	httpserver.WriteJSON(w, http.StatusOK, toCategoryResponseList(categories, httpserver.HasRole(r, authdomain.CanWriteContent)))
 }
 
 func (h *CategoryHandler) Count(w http.ResponseWriter, r *http.Request) {
@@ -92,7 +93,7 @@ func (h *CategoryHandler) GetByID(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	httpserver.WriteJSON(w, http.StatusOK, toCategoryResponse(c))
+	httpserver.WriteJSON(w, http.StatusOK, toCategoryResponse(c, httpserver.HasRole(r, authdomain.CanWriteContent)))
 }
 
 func (h *CategoryHandler) GetBySlug(w http.ResponseWriter, r *http.Request) {
@@ -108,7 +109,7 @@ func (h *CategoryHandler) GetBySlug(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	httpserver.WriteJSON(w, http.StatusOK, toCategoryResponse(c))
+	httpserver.WriteJSON(w, http.StatusOK, toCategoryResponse(c, httpserver.HasRole(r, authdomain.CanWriteContent)))
 }
 
 func (h *CategoryHandler) Create(w http.ResponseWriter, r *http.Request) {

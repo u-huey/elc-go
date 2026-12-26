@@ -35,7 +35,7 @@ const categoryColumnsAliased = `c.id, c.name, c.slug, c.group_id, c.image_url, c
 	c.is_featured, c.is_hidden, c.order_index, c.content, c.created_at, c.updated_at, c.deleted_at`
 
 const categoryJoin = `SELECT ` + categoryColumnsAliased + `,
-	g.id, g.name, g.slug, g.image_url, g.meta_title, g.meta_description, g.is_featured, g.is_hidden, g.order_index
+	g.id, g.name, g.slug, g.image_url, g.meta_title, g.meta_description, g.is_featured, g.is_hidden, g.order_index, g.deleted_at IS NOT NULL
 	FROM categories c LEFT JOIN group_categories g ON g.id = c.group_id`
 
 func (r *PostgresCategoryRepository) GetAll(ctx context.Context, filter domain.CategoryFilter) ([]*domain.CategoryWithRelations, error) {
@@ -363,12 +363,13 @@ func scanCategoryWithRelations(row rowScanner) (*domain.CategoryWithRelations, e
 		gIsFeatured                             *bool
 		gIsHidden                               *bool
 		gOrderIndex                             *int
+		gDeleted                                bool
 	)
 
 	if err := row.Scan(
 		&id, &name, &slug, &groupID, &imageUrl, &metaTitle, &metaDescription,
 		&isFeatured, &isHidden, &orderIndex, &content, &createdAt, &updatedAt, &deletedAt,
-		&gID, &gName, &gSlug, &gImageUrl, &gMetaTitle, &gMetaDescription, &gIsFeatured, &gIsHidden, &gOrderIndex,
+		&gID, &gName, &gSlug, &gImageUrl, &gMetaTitle, &gMetaDescription, &gIsFeatured, &gIsHidden, &gOrderIndex, &gDeleted,
 	); err != nil {
 		return nil, err
 	}
@@ -390,6 +391,7 @@ func scanCategoryWithRelations(row rowScanner) (*domain.CategoryWithRelations, e
 			IsFeatured:      gIsFeatured != nil && *gIsFeatured,
 			IsHidden:        gIsHidden != nil && *gIsHidden,
 			OrderIndex:      derefInt(gOrderIndex),
+			Deleted:         gDeleted,
 		}
 	}
 

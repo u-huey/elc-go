@@ -52,13 +52,13 @@ func RecomputeFacetTokens(ctx context.Context, tx pgx.Tx, productID string) erro
 // excluding the filter's own brand dimension.
 func (r *PostgresProductRepository) computeBrandFacets(ctx context.Context, filter domain.ProductFilter) ([]domain.BrandFacet, error) {
 	conditions, args := buildFilterConditions(filter, facetExclude{Brand: true})
-	query := `SELECT br.id, br.name, br.slug, br.logo_url, COUNT(*)
+	query := `SELECT br.id, br.name, br.slug, br.logo_url, COUNT(*), br.deleted_at IS NOT NULL
 		FROM products p
 		LEFT JOIN brands br ON br.id = p.brand_id`
 	if len(conditions) > 0 {
 		query += " WHERE " + strings.Join(conditions, " AND ")
 	}
-	query += " GROUP BY br.id, br.name, br.slug, br.logo_url ORDER BY br.name"
+	query += " GROUP BY br.id, br.name, br.slug, br.logo_url, br.deleted_at ORDER BY br.name"
 
 	rows, err := r.pool.Query(ctx, query, args...)
 	if err != nil {
@@ -69,7 +69,7 @@ func (r *PostgresProductRepository) computeBrandFacets(ctx context.Context, filt
 	var facets []domain.BrandFacet
 	for rows.Next() {
 		var f domain.BrandFacet
-		if err := rows.Scan(&f.ID, &f.Name, &f.Slug, &f.LogoURL, &f.Count); err != nil {
+		if err := rows.Scan(&f.ID, &f.Name, &f.Slug, &f.LogoURL, &f.Count, &f.Deleted); err != nil {
 			return nil, fmt.Errorf("product repository computeBrandFacets scan: %w", err)
 		}
 		facets = append(facets, f)
@@ -91,13 +91,13 @@ func (r *PostgresProductRepository) computeCategoryFacets(ctx context.Context, f
 		return nil, nil
 	}
 	conditions, args := buildFilterConditions(filter, facetExclude{})
-	query := `SELECT c.id, c.name, c.slug, COUNT(*)
+	query := `SELECT c.id, c.name, c.slug, COUNT(*), c.deleted_at IS NOT NULL
 		FROM products p
 		JOIN categories c ON c.id = p.category_id`
 	if len(conditions) > 0 {
 		query += " WHERE " + strings.Join(conditions, " AND ")
 	}
-	query += " GROUP BY c.id, c.name, c.slug ORDER BY c.name"
+	query += " GROUP BY c.id, c.name, c.slug, c.deleted_at ORDER BY c.name"
 
 	rows, err := r.pool.Query(ctx, query, args...)
 	if err != nil {
@@ -108,7 +108,7 @@ func (r *PostgresProductRepository) computeCategoryFacets(ctx context.Context, f
 	var facets []domain.CategoryFacet
 	for rows.Next() {
 		var f domain.CategoryFacet
-		if err := rows.Scan(&f.ID, &f.Name, &f.Slug, &f.Count); err != nil {
+		if err := rows.Scan(&f.ID, &f.Name, &f.Slug, &f.Count, &f.Deleted); err != nil {
 			return nil, fmt.Errorf("product repository computeCategoryFacets scan: %w", err)
 		}
 		facets = append(facets, f)

@@ -37,6 +37,7 @@ type CategoryGroupRef struct {
 	MetaDescription *string
 	IsFeatured      bool
 	OrderIndex      int
+	Deleted         bool
 }
 
 // CategoryRef is one category attached to a project type via the

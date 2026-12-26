@@ -49,7 +49,8 @@ const productColumns = `p.id, p.category_id, p.brand_id, p.name, p.name_align, p
 	p.default_variant_id, p.display_price, p.display_stock_status, p.price_min, p.price_max, p.variant_mpns,
 	p.created_at, p.updated_at, p.deleted_at,
 	c.id, c.name, c.slug, c.meta_title, c.meta_description,
-	br.id, br.name, br.slug, br.logo_url, br.meta_title, br.meta_description, br.is_featured, br.order_index`
+	br.id, br.name, br.slug, br.logo_url, br.meta_title, br.meta_description, br.is_featured, br.order_index,
+	c.deleted_at IS NOT NULL, br.deleted_at IS NOT NULL`
 
 // productJoin only ever joins the cheap, always-useful category/brand refs —
 // deliberately NEVER joined to product_variants/product_options here. List/
@@ -732,6 +733,7 @@ func scanProductWithRelationsRow(row rowScanner) (*domain.ProductWithRelations, 
 		brID, brName, brSlug, brLogoURL, brMetaTitle, brMetaDescription *string
 		brIsFeatured                                                    *bool
 		brOrderIndex                                                    *int
+		catDeleted, brDeleted                                           bool
 	)
 
 	dest := []any{
@@ -745,6 +747,7 @@ func scanProductWithRelationsRow(row rowScanner) (*domain.ProductWithRelations, 
 		&createdAt, &updatedAt, &deletedAt,
 		&catID, &catName, &catSlug, &catMetaTitle, &catMetaDescription,
 		&brID, &brName, &brSlug, &brLogoURL, &brMetaTitle, &brMetaDescription, &brIsFeatured, &brOrderIndex,
+		&catDeleted, &brDeleted,
 	}
 
 	if err := row.Scan(dest...); err != nil {
@@ -771,7 +774,7 @@ func scanProductWithRelationsRow(row rowScanner) (*domain.ProductWithRelations, 
 	if catID != nil {
 		result.Category = &domain.CategoryRef{
 			ID: *catID, Name: derefStr(catName), Slug: derefStr(catSlug),
-			MetaTitle: catMetaTitle, MetaDescription: catMetaDescription,
+			MetaTitle: catMetaTitle, MetaDescription: catMetaDescription, Deleted: catDeleted,
 		}
 	}
 	if brID != nil {
@@ -780,6 +783,7 @@ func scanProductWithRelationsRow(row rowScanner) (*domain.ProductWithRelations, 
 			MetaTitle: brMetaTitle, MetaDescription: brMetaDescription,
 			IsFeatured: brIsFeatured != nil && *brIsFeatured,
 			OrderIndex: derefInt(brOrderIndex),
+			Deleted:    brDeleted,
 		}
 	}
 

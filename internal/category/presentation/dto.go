@@ -37,9 +37,9 @@ type categoryResponse struct {
 	DeletedAt       *time.Time        `json:"deleted_at"`
 }
 
-func toCategoryResponse(c *domain.CategoryWithRelations) categoryResponse {
+func toCategoryResponse(c *domain.CategoryWithRelations, staff bool) categoryResponse {
 	var group *groupRefResponse
-	if c.Group != nil {
+	if c.Group != nil && (staff || !c.Group.Deleted) {
 		group = &groupRefResponse{
 			ID:              c.Group.ID,
 			Name:            c.Group.Name,
@@ -72,10 +72,10 @@ func toCategoryResponse(c *domain.CategoryWithRelations) categoryResponse {
 	}
 }
 
-func toCategoryResponseList(categories []*domain.CategoryWithRelations) []categoryResponse {
+func toCategoryResponseList(categories []*domain.CategoryWithRelations, staff bool) []categoryResponse {
 	result := make([]categoryResponse, len(categories))
 	for i, c := range categories {
-		result[i] = toCategoryResponse(c)
+		result[i] = toCategoryResponse(c, staff)
 	}
 	return result
 }
@@ -83,7 +83,7 @@ func toCategoryResponseList(categories []*domain.CategoryWithRelations) []catego
 // toBareCategoryResponse renders a plain *domain.Category (no group join) —
 // used by Create/Update, which don't re-fetch the joined shape.
 func toBareCategoryResponse(c *domain.Category) categoryResponse {
-	return toCategoryResponse(&domain.CategoryWithRelations{Category: c})
+	return toCategoryResponse(&domain.CategoryWithRelations{Category: c}, true)
 }
 
 type createCategoryRequest struct {
