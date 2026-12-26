@@ -5,9 +5,13 @@ import (
 
 	"github.com/u-huey/elc-go/internal/branch/domain"
 	"github.com/u-huey/elc-go/internal/platform/apperr"
+	"github.com/u-huey/elc-go/internal/platform/richtext"
 )
 
 func UpdateBranch(ctx context.Context, repo domain.BranchRepository, input domain.UpdateBranchInput) (*domain.Branch, error) {
+	if err := richtext.Validate("description", input.Description); err != nil {
+		return nil, err
+	}
 	b, err := repo.GetByID(ctx, input.ID)
 	if err != nil {
 		return nil, err

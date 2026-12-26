@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"testing"
 
+	branchapp "github.com/u-huey/elc-go/internal/branch/application"
+	branch "github.com/u-huey/elc-go/internal/branch/domain"
 	brandapp "github.com/u-huey/elc-go/internal/brand/application"
 	brand "github.com/u-huey/elc-go/internal/brand/domain"
 	categoryapp "github.com/u-huey/elc-go/internal/category/application"
@@ -46,6 +48,14 @@ func TestEveryWriteRejectsStringBody(t *testing.T) {
 	ctx := context.Background()
 	body := json.RawMessage(`"<p>x</p>"`)
 	writes := map[string]func() error{
+		"create branch": func() error {
+			_, err := branchapp.CreateBranch(ctx, nil, branch.CreateBranchInput{Description: body})
+			return err
+		},
+		"update branch": func() error {
+			_, err := branchapp.UpdateBranch(ctx, nil, branch.UpdateBranchInput{Description: body})
+			return err
+		},
 		"create news": func() error { _, err := newsapp.CreateNews(ctx, nil, news.CreateNewsInput{Content: body}); return err },
 		"update news": func() error { _, err := newsapp.UpdateNews(ctx, nil, news.UpdateNewsInput{Content: body}); return err },
 		"create page": func() error { _, err := pageapp.CreatePage(ctx, nil, page.CreatePageInput{Content: body}); return err },
