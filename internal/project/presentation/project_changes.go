@@ -73,7 +73,11 @@ func (c ProjectChanges) Normalize(action changes.Action, payload json.RawMessage
 	if err != nil {
 		return nil, err
 	}
-	return changes.DropNulls(out, "description", "images", "service_ids", "categories")
+	out, err = changes.DropNulls(out, "description", "images", "service_ids", "categories")
+	if err != nil || action != changes.ActionCreate {
+		return out, err
+	}
+	return changes.Complete(out, projectCreateFields)
 }
 
 func (c ProjectChanges) Revives(ctx context.Context, q db.Querier, payload json.RawMessage) (string, error) {
@@ -90,6 +94,9 @@ func (c ProjectChanges) Apply(ctx context.Context, q db.Querier, action changes.
 		var req createProjectRequest
 		if err := changes.Decode(payload, &req); err != nil {
 			return err
+		}
+		if string(req.Description) == "null" {
+			req.Description = nil
 		}
 		input := toCreateProjectInput(req)
 		input.ID = id
