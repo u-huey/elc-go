@@ -87,6 +87,28 @@ func listURLs(ctx context.Context, q querier, f domain.URLFilter) (*domain.URLPa
 	return page, nil
 }
 
+func (r *PostgresRepository) LockURL(ctx context.Context, id string) (*domain.URL, error) {
+	var path string
+	err := r.db.QueryRow(ctx, "SELECT path FROM urls WHERE md5(path)::uuid = $1", id).Scan(&path)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("url repository find: %w", err)
+	}
+	if _, err := r.db.Exec(ctx, "SELECT pg_advisory_xact_lock(hashtext('elc_url'), hashtext($1))", path); err != nil {
+		return nil, fmt.Errorf("url repository lock: %w", err)
+	}
+	u, err := scanURL(r.db.QueryRow(ctx, "SELECT "+urlColumns+" FROM urls WHERE path = $1 FOR UPDATE", path))
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("url repository lock read: %w", err)
+	}
+	return u, nil
+}
+
 func (r *PostgresRepository) Decide(ctx context.Context, path string, d domain.Decision, note string) (*domain.URL, error) {
 	tx, err := r.pool.Begin(ctx)
 	if err != nil {

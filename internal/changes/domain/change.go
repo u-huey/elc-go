@@ -68,10 +68,16 @@ func (c *Change) HasAuthor(userID string) bool {
 	return slices.Contains(c.Authors, userID)
 }
 
-func (c *Change) Submit(actor string) {
-	if !c.HasAuthor(actor) {
-		c.Authors = append(c.Authors, actor)
+func (c *Change) AddAuthors(ids ...string) {
+	for _, id := range ids {
+		if !c.HasAuthor(id) {
+			c.Authors = append(c.Authors, id)
+		}
 	}
+}
+
+func (c *Change) Submit(actor string) {
+	c.AddAuthors(actor)
 	c.Status, c.DecidedBy, c.Reason = StatusPending, nil, ""
 	c.Version++
 }

@@ -26,6 +26,21 @@ type Reviver interface {
 	Revives(ctx context.Context, q db.Querier, payload json.RawMessage) (entityID string, err error)
 }
 
+type Contributor interface {
+	Contributors(ctx context.Context, q db.Querier, entityID string) ([]string, error)
+}
+
+type actorKey struct{}
+
+func WithActor(ctx context.Context, actor string) context.Context {
+	return context.WithValue(ctx, actorKey{}, actor)
+}
+
+func ActorFrom(ctx context.Context) string {
+	actor, _ := ctx.Value(actorKey{}).(string)
+	return actor
+}
+
 type Event struct {
 	Name      string
 	Actor     string

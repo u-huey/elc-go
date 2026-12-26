@@ -320,6 +320,8 @@ func main() {
 	faqpresentation.RegisterRoutes(router, faqHandler, tokenIssuer)
 
 	redirectRepo := redirectinfra.NewPostgresRepository(pool)
+	changeService.Register(redirectpresentation.ReleaseEntity, redirectpresentation.ReleaseChanges{Repo: redirectpresentation.NewReleaseStore})
+	changeService.Register(redirectpresentation.URLDecisionEntity, redirectpresentation.URLDecisionChanges{Repo: redirectpresentation.NewURLStore})
 	redirectHandler := redirectpresentation.NewHandler(redirectRepo)
 	redirectpresentation.RegisterRoutes(router, redirectHandler, tokenIssuer)
 	redirectpresentation.RegisterURLRoutes(router, redirectpresentation.NewURLHandler(redirectRepo), tokenIssuer)
