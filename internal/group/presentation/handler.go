@@ -91,17 +91,7 @@ func (h *GroupHandler) Create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	input := domain.CreateGroupInput{
-		Name:            req.Name,
-		Slug:            req.Slug,
-		ImageURL:        req.ImageURL,
-		MetaTitle:       req.MetaTitle,
-		MetaDescription: req.MetaDescription,
-		IsFeatured:      req.IsFeatured,
-		IsHidden:        req.IsHidden,
-		OrderIndex:      req.OrderIndex,
-		Content:         req.Content,
-	}
+	input := toCreateGroupInput(req)
 
 	g, err := application.CreateGroup(r.Context(), h.repo, input)
 	if err != nil {
@@ -121,18 +111,7 @@ func (h *GroupHandler) Update(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	input := domain.UpdateGroupInput{
-		ID:              id,
-		Name:            req.Name,
-		Slug:            req.Slug,
-		ImageURL:        req.ImageURL,
-		MetaTitle:       req.MetaTitle,
-		MetaDescription: req.MetaDescription,
-		IsFeatured:      req.IsFeatured,
-		IsHidden:        req.IsHidden,
-		OrderIndex:      req.OrderIndex,
-		Content:         req.Content,
-	}
+	input := toUpdateGroupInput(id, req)
 
 	g, err := application.UpdateGroup(r.Context(), h.repo, input)
 	if err != nil {
@@ -163,4 +142,33 @@ func (h *GroupHandler) Restore(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.WriteHeader(http.StatusNoContent)
+}
+
+func toCreateGroupInput(req createGroupRequest) domain.CreateGroupInput {
+	return domain.CreateGroupInput{
+		Name:            req.Name,
+		Slug:            req.Slug,
+		ImageURL:        req.ImageURL,
+		MetaTitle:       req.MetaTitle,
+		MetaDescription: req.MetaDescription,
+		IsFeatured:      req.IsFeatured,
+		IsHidden:        req.IsHidden,
+		OrderIndex:      req.OrderIndex,
+		Content:         req.Content,
+	}
+}
+
+func toUpdateGroupInput(id string, req updateGroupRequest) domain.UpdateGroupInput {
+	return domain.UpdateGroupInput{
+		ID:              id,
+		Name:            req.Name,
+		Slug:            req.Slug,
+		ImageURL:        req.ImageURL,
+		MetaTitle:       req.MetaTitle,
+		MetaDescription: req.MetaDescription,
+		IsFeatured:      req.IsFeatured,
+		IsHidden:        req.IsHidden,
+		OrderIndex:      req.OrderIndex,
+		Content:         req.Content,
+	}
 }

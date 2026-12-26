@@ -1,0 +1,87 @@
+package domain
+
+import (
+	"encoding/json"
+	"reflect"
+	"strings"
+
+	"github.com/u-huey/elc-go/internal/platform/apperr"
+)
+
+func JSONFields(t reflect.Type) map[string]reflect.Type {
+	fields := map[string]reflect.Type{}
+	for i := 0; i < t.NumField(); i++ {
+		if name, _, _ := strings.Cut(t.Field(i).Tag.Get("json"), ","); name != "" && name != "-" {
+			fields[name] = t.Field(i).Type
+		}
+	}
+	return fields
+}
+
+func Canonical(raw []byte, known map[string]reflect.Type) (json.RawMessage, error) {
+	invalid := apperr.NewValidationError("invalid JSON body", nil)
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(raw, &fields); err != nil || fields == nil {
+		return nil, invalid
+	}
+	for name, value := range fields {
+		fieldType, ok := known[name]
+		if !ok {
+			delete(fields, name)
+			continue
+		}
+		typed := reflect.New(fieldType)
+		if err := json.Unmarshal(value, typed.Interface()); err != nil {
+			return nil, invalid
+		}
+		canonical, err := json.Marshal(typed.Elem().Interface())
+		if err != nil {
+			return nil, err
+		}
+		fields[name] = canonical
+	}
+	return json.Marshal(fields)
+}
+
+func CanonicalRequest(action Action, raw []byte, create, update map[string]reflect.Type) (json.RawMessage, error) {
+	switch action {
+	case ActionCreate:
+		return withoutNullPointers(raw, create)
+	case ActionUpdate:
+		return withoutNullPointers(raw, update)
+	default:
+		return nil, nil
+	}
+}
+
+func withoutNullPointers(raw []byte, known map[string]reflect.Type) (json.RawMessage, error) {
+	out, err := Canonical(raw, known)
+	if err != nil {
+		return nil, err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(out, &fields); err != nil {
+		return nil, err
+	}
+	for name, value := range fields {
+		if string(value) == "null" && known[name].Kind() == reflect.Pointer {
+			delete(fields, name)
+		}
+	}
+	return json.Marshal(fields)
+}
+
+func Decode(payload json.RawMessage, into any) error {
+	if err := json.Unmarshal(payload, into); err != nil {
+		return apperr.NewValidationError("dữ liệu yêu cầu sai định dạng", nil)
+	}
+	return nil
+}
+
+func Encode(title string, data any) (*Snapshot, error) {
+	raw, err := json.Marshal(data)
+	if err != nil {
+		return nil, err
+	}
+	return &Snapshot{Title: title, Data: raw}, nil
+}

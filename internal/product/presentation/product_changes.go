@@ -40,11 +40,7 @@ func (p ProductChanges) Normalize(action changes.Action, payload json.RawMessage
 	default:
 		return nil, nil
 	}
-	out, err := canonicalPayload(payload, known)
-	if err != nil {
-		return nil, apperr.NewValidationError("invalid JSON body", nil)
-	}
-	return out, nil
+	return changes.Canonical(payload, known)
 }
 
 func (p ProductChanges) Apply(ctx context.Context, q db.Querier, action changes.Action, id string, payload json.RawMessage) error {

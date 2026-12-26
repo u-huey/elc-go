@@ -2,51 +2,16 @@ package presentation
 
 import (
 	"encoding/json"
-	"errors"
 	"reflect"
-	"strings"
 
+	changes "github.com/u-huey/elc-go/internal/changes/domain"
 	"github.com/u-huey/elc-go/internal/product/domain"
 )
 
 var (
-	createRequestFields = jsonFields(reflect.TypeOf(createProductRequest{}))
-	updateRequestFields = jsonFields(reflect.TypeOf(updateProductRequest{}))
+	createRequestFields = changes.JSONFields(reflect.TypeOf(createProductRequest{}))
+	updateRequestFields = changes.JSONFields(reflect.TypeOf(updateProductRequest{}))
 )
-
-func jsonFields(t reflect.Type) map[string]reflect.Type {
-	fields := map[string]reflect.Type{}
-	for i := 0; i < t.NumField(); i++ {
-		if name, _, _ := strings.Cut(t.Field(i).Tag.Get("json"), ","); name != "" && name != "-" {
-			fields[name] = t.Field(i).Type
-		}
-	}
-	return fields
-}
-
-func canonicalPayload(raw []byte, known map[string]reflect.Type) (json.RawMessage, error) {
-	var fields map[string]json.RawMessage
-	if err := json.Unmarshal(raw, &fields); err != nil || fields == nil {
-		return nil, errors.New("body must be a JSON object")
-	}
-	for name, value := range fields {
-		fieldType, ok := known[name]
-		if !ok {
-			delete(fields, name)
-			continue
-		}
-		typed := reflect.New(fieldType)
-		if err := json.Unmarshal(value, typed.Interface()); err != nil {
-			return nil, err
-		}
-		canonical, err := json.Marshal(typed.Elem().Interface())
-		if err != nil {
-			return nil, err
-		}
-		fields[name] = canonical
-	}
-	return json.Marshal(fields)
-}
 
 func toCreateInput(req createProductRequest) domain.CreateProductInput {
 	return domain.CreateProductInput{

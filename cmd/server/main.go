@@ -354,6 +354,7 @@ func main() {
 	brandRepo := brandinfra.NewPostgresBrandRepository(pool)
 	brandHandler := brandpresentation.NewBrandHandler(brandRepo)
 	brandpresentation.RegisterRoutes(router, brandHandler, tokenIssuer)
+	changeService.Register(brandpresentation.BrandEntity, brandpresentation.BrandChanges{Repo: brandpresentation.NewBrandStore})
 
 	hpPageRepo := hppageinfra.NewPostgresHpPageRepository(pool)
 	hpPageHandler := hppagepresentation.NewHpPageHandler(hpPageRepo)
@@ -406,10 +407,12 @@ func main() {
 	groupRepo := groupinfra.NewPostgresGroupRepository(pool)
 	groupHandler := grouppresentation.NewGroupHandler(groupRepo)
 	grouppresentation.RegisterRoutes(router, groupHandler, tokenIssuer)
+	changeService.Register(grouppresentation.GroupEntity, grouppresentation.GroupChanges{Repo: grouppresentation.NewGroupStore})
 
 	categoryRepo := categoryinfra.NewPostgresCategoryRepository(pool)
 	categoryHandler := categorypresentation.NewCategoryHandler(categoryRepo)
 	categorypresentation.RegisterRoutes(router, categoryHandler, tokenIssuer)
+	changeService.Register(categorypresentation.CategoryEntity, categorypresentation.CategoryChanges{Repo: categorypresentation.NewCategoryStore})
 
 	contentVarResolver := contentvarApplication.NewResolver(productRepo, categoryRepo, groupRepo, brandRepo)
 	contentVarHandler := contentvarPresentation.NewContentVarHandler(contentVarResolver)

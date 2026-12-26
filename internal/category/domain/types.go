@@ -128,6 +128,8 @@ func RehydrateCategory(
 	}
 }
 
+func (c *Category) AssignID(id string) { c.id = id }
+
 func (c *Category) ID() string               { return c.id }
 func (c *Category) Name() string             { return c.name }
 func (c *Category) Slug() string             { return c.slug }
@@ -243,6 +245,7 @@ func validateSlug(slug string) []string {
 }
 
 type CreateCategoryInput struct {
+	ID              string
 	Name            string
 	Slug            string
 	GroupID         *string

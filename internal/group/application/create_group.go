@@ -22,5 +22,6 @@ func CreateGroup(ctx context.Context, repo domain.GroupRepository, input domain.
 		return nil, err
 	}
 
+	g.AssignID(input.ID)
 	return repo.Create(ctx, g)
 }

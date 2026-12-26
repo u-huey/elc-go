@@ -10,10 +10,10 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
-	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/u-huey/elc-go/internal/group/domain"
 	"github.com/u-huey/elc-go/internal/platform/apperr"
+	"github.com/u-huey/elc-go/internal/platform/db"
 )
 
 // mapSlugConflict turns a duplicate slug among active groups (unique index, SQLSTATE 23505)
@@ -28,12 +28,12 @@ func mapSlugConflict(err error) error {
 }
 
 type PostgresGroupRepository struct {
-	pool *pgxpool.Pool
+	pool db.Querier
 }
 
 var _ domain.GroupRepository = (*PostgresGroupRepository)(nil)
 
-func NewPostgresGroupRepository(pool *pgxpool.Pool) *PostgresGroupRepository {
+func NewPostgresGroupRepository(pool db.Querier) *PostgresGroupRepository {
 	return &PostgresGroupRepository{pool: pool}
 }
 
@@ -130,8 +130,8 @@ func (r *PostgresGroupRepository) Create(ctx context.Context, group *domain.Grou
 	// here instead of racing this check against the UPDATE below.
 	var existingID string
 	err = tx.QueryRow(ctx,
-		"SELECT id FROM group_categories WHERE slug = $1 AND deleted_at IS NOT NULL FOR UPDATE",
-		group.Slug(),
+		"SELECT id FROM group_categories WHERE slug = $1 AND deleted_at IS NOT NULL AND $2 = '' FOR UPDATE",
+		group.Slug(), group.ID(),
 	).Scan(&existingID)
 
 	if err != nil && err != pgx.ErrNoRows {
@@ -163,13 +163,13 @@ func (r *PostgresGroupRepository) Create(ctx context.Context, group *domain.Grou
 	} else {
 		// No soft-deleted row, insert as new
 		query := `
-			INSERT INTO group_categories (name, slug, image_url, meta_title, meta_description, is_featured, is_hidden, order_index, content)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+			INSERT INTO group_categories (name, slug, image_url, meta_title, meta_description, is_featured, is_hidden, order_index, content, id)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, COALESCE(NULLIF($10, '')::uuid, gen_random_uuid()))
 			RETURNING ` + groupColumns
 
 		row := tx.QueryRow(ctx, query,
 			group.Name(), group.Slug(), group.ImageURL(), group.MetaTitle(), group.MetaDescription(),
-			group.IsFeatured(), group.IsHidden(), group.OrderIndex(), group.Content(),
+			group.IsFeatured(), group.IsHidden(), group.OrderIndex(), group.Content(), group.ID(),
 		)
 		created, err := scanGroup(row)
 		if err != nil {
@@ -283,6 +283,27 @@ func (r *PostgresGroupRepository) Restore(ctx context.Context, id string) error 
 		return fmt.Errorf("group repository restore: %w", err)
 	}
 	return nil
+}
+
+func (r *PostgresGroupRepository) Lock(ctx context.Context, id string) (*domain.Group, error) {
+	found, err := scanGroup(r.pool.QueryRow(ctx, "SELECT "+groupColumns+" FROM group_categories WHERE id = $1 FOR UPDATE", id))
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("group repository lock: %w", err)
+	}
+	return found, nil
+}
+
+func (r *PostgresGroupRepository) ChildCategories(ctx context.Context, id string) ([]domain.ChildCategory, error) {
+	rows, err := r.pool.Query(ctx, `
+		SELECT c.id, c.name, ARRAY(SELECT p.project_type_id::text FROM project_type_category p WHERE p.category_id = c.id ORDER BY 1)
+		FROM categories c WHERE c.group_id = $1 AND c.deleted_at IS NULL ORDER BY c.id`, id)
+	if err != nil {
+		return nil, fmt.Errorf("group repository childCategories: %w", err)
+	}
+	return pgx.CollectRows(rows, pgx.RowToStructByPos[domain.ChildCategory])
 }
 
 type rowScanner interface {

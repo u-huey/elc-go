@@ -81,17 +81,7 @@ func (h *BrandHandler) Create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	input := domain.CreateBrandInput{
-		Name:            req.Name,
-		Slug:            req.Slug,
-		LogoURL:         req.LogoURL,
-		MetaTitle:       req.MetaTitle,
-		MetaDescription: req.MetaDescription,
-		IsFeatured:      req.IsFeatured,
-		OrderIndex:      req.OrderIndex,
-		Content:         req.Content,
-		WarrantyPolicy:  req.WarrantyPolicy,
-	}
+	input := toCreateBrandInput(req)
 
 	b, err := application.CreateBrand(r.Context(), h.repo, input)
 	if err != nil {
@@ -111,18 +101,7 @@ func (h *BrandHandler) Update(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	input := domain.UpdateBrandInput{
-		ID:              id,
-		Name:            req.Name,
-		Slug:            req.Slug,
-		LogoURL:         req.LogoURL,
-		MetaTitle:       req.MetaTitle,
-		MetaDescription: req.MetaDescription,
-		IsFeatured:      req.IsFeatured,
-		OrderIndex:      req.OrderIndex,
-		Content:         req.Content,
-		WarrantyPolicy:  req.WarrantyPolicy,
-	}
+	input := toUpdateBrandInput(id, req)
 
 	b, err := application.UpdateBrand(r.Context(), h.repo, input)
 	if err != nil {
@@ -153,4 +132,33 @@ func (h *BrandHandler) Restore(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.WriteHeader(http.StatusNoContent)
+}
+
+func toCreateBrandInput(req createBrandRequest) domain.CreateBrandInput {
+	return domain.CreateBrandInput{
+		Name:            req.Name,
+		Slug:            req.Slug,
+		LogoURL:         req.LogoURL,
+		MetaTitle:       req.MetaTitle,
+		MetaDescription: req.MetaDescription,
+		IsFeatured:      req.IsFeatured,
+		OrderIndex:      req.OrderIndex,
+		Content:         req.Content,
+		WarrantyPolicy:  req.WarrantyPolicy,
+	}
+}
+
+func toUpdateBrandInput(id string, req updateBrandRequest) domain.UpdateBrandInput {
+	return domain.UpdateBrandInput{
+		ID:              id,
+		Name:            req.Name,
+		Slug:            req.Slug,
+		LogoURL:         req.LogoURL,
+		MetaTitle:       req.MetaTitle,
+		MetaDescription: req.MetaDescription,
+		IsFeatured:      req.IsFeatured,
+		OrderIndex:      req.OrderIndex,
+		Content:         req.Content,
+		WarrantyPolicy:  req.WarrantyPolicy,
+	}
 }

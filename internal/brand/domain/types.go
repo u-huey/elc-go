@@ -102,6 +102,8 @@ func RehydrateBrand(
 	}
 }
 
+func (b *Brand) AssignID(id string) { b.id = id }
+
 func (b *Brand) ID() string               { return b.id }
 func (b *Brand) Name() string             { return b.name }
 func (b *Brand) Slug() string             { return b.slug }
@@ -205,6 +207,7 @@ func validateSlug(slug string) []string {
 }
 
 type CreateBrandInput struct {
+	ID              string
 	Name            string
 	Slug            string
 	LogoURL         string

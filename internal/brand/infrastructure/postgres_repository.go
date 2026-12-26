@@ -3,23 +3,24 @@ package infrastructure
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/u-huey/elc-go/internal/brand/domain"
+	"github.com/u-huey/elc-go/internal/platform/db"
 )
 
 type PostgresBrandRepository struct {
-	pool *pgxpool.Pool
+	pool db.Querier
 }
 
 var _ domain.BrandRepository = (*PostgresBrandRepository)(nil)
 
-func NewPostgresBrandRepository(pool *pgxpool.Pool) *PostgresBrandRepository {
+func NewPostgresBrandRepository(pool db.Querier) *PostgresBrandRepository {
 	return &PostgresBrandRepository{pool: pool}
 }
 
@@ -111,13 +112,13 @@ func (r *PostgresBrandRepository) GetBySlug(ctx context.Context, slug string) (*
 // over unchanged from the old TS behavior.
 func (r *PostgresBrandRepository) Create(ctx context.Context, brand *domain.Brand) (*domain.Brand, error) {
 	query := `
-		INSERT INTO brands (name, slug, logo_url, meta_title, meta_description, is_featured, order_index, content, warranty_policy)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+		INSERT INTO brands (name, slug, logo_url, meta_title, meta_description, is_featured, order_index, content, warranty_policy, id)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, COALESCE(NULLIF($10, '')::uuid, gen_random_uuid()))
 		RETURNING ` + brandColumns
 
 	row := r.pool.QueryRow(ctx, query,
 		brand.Name(), brand.Slug(), brand.LogoURL(), brand.MetaTitle(), brand.MetaDescription(),
-		brand.IsFeatured(), brand.OrderIndex(), brand.Content(), brand.WarrantyPolicy(),
+		brand.IsFeatured(), brand.OrderIndex(), brand.Content(), brand.WarrantyPolicy(), brand.ID(),
 	)
 	created, err := scanBrand(row)
 	if err != nil {
@@ -173,6 +174,17 @@ func (r *PostgresBrandRepository) Restore(ctx context.Context, id string) error 
 		return fmt.Errorf("brand repository restore: %w", err)
 	}
 	return nil
+}
+
+func (r *PostgresBrandRepository) Lock(ctx context.Context, id string) (*domain.Brand, error) {
+	found, err := scanBrand(r.pool.QueryRow(ctx, "SELECT "+brandColumns+" FROM brands WHERE id = $1 FOR UPDATE", id))
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("brand repository lock: %w", err)
+	}
+	return found, nil
 }
 
 type rowScanner interface {
