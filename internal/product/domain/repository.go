@@ -33,6 +33,7 @@ type ProductRepository interface {
 	// counts) when a caller only needs how many brands, not which ones.
 	BrandCount(ctx context.Context, filter ProductFilter) (int, error)
 	GetByID(ctx context.Context, id string) (*ProductWithRelations, error)
+	Lock(ctx context.Context, id string) (*ProductWithRelations, error)
 	GetBySlug(ctx context.Context, slug string) (*ProductWithRelations, error)
 	GetByIDs(ctx context.Context, ids []string) ([]*ProductWithRelations, error)
 	// options/variants: on Update nil = leave the variant tree untouched, a

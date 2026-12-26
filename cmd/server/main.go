@@ -15,6 +15,7 @@ import (
 
 	adsconversiondomain "github.com/u-huey/elc-go/internal/adsconversion/domain"
 	adsconversioninfra "github.com/u-huey/elc-go/internal/adsconversion/infrastructure"
+	attributedomain "github.com/u-huey/elc-go/internal/attribute/domain"
 	attributeinfra "github.com/u-huey/elc-go/internal/attribute/infrastructure"
 	attributepresentation "github.com/u-huey/elc-go/internal/attribute/presentation"
 	authapplication "github.com/u-huey/elc-go/internal/auth/application"
@@ -365,6 +366,14 @@ func main() {
 	productRepo := productInfra.NewPostgresProductRepository(pool)
 	productHandler := productPresentation.NewProductHandler(productRepo, attributeDefinitionRepo)
 	productPresentation.RegisterRoutes(router, productHandler, tokenIssuer)
+	changeService.Register(productApplication.ProductEntity, productPresentation.ProductChanges{
+		Repo: func(q db.Querier) productDomain.ProductRepository {
+			return productInfra.NewPostgresProductRepository(q)
+		},
+		Attributes: func(q db.Querier) attributedomain.AttributeDefinitionRepository {
+			return attributeinfra.NewPostgresAttributeDefinitionRepository(q)
+		},
+	})
 
 	// secureCookies gates the recently-viewed visitor_id cookie's
 	// Secure flag — same production-only rule as

@@ -115,6 +115,10 @@ func (r *fakeProductRepository) GetByID(ctx context.Context, id string) (*domain
 	return toWithRelations(&c), nil
 }
 
+func (r *fakeProductRepository) Lock(ctx context.Context, id string) (*domain.ProductWithRelations, error) {
+	return r.GetByID(ctx, id)
+}
+
 func (r *fakeProductRepository) GetBySlug(ctx context.Context, slug string) (*domain.ProductWithRelations, error) {
 	for _, p := range r.items {
 		if p.Slug() == slug && !p.IsDeleted() {

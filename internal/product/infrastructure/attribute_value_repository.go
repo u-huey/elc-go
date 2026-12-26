@@ -5,8 +5,8 @@ import (
 	"fmt"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/u-huey/elc-go/internal/platform/db"
 	"github.com/u-huey/elc-go/internal/product/domain"
 )
 
@@ -38,7 +38,7 @@ func insertProductAttributeValues(ctx context.Context, tx pgx.Tx, productID stri
 // attribute module) for the display fields — same cross-module SQL-join
 // pattern already used for CategoryRef/BrandRef, not a call into
 // attribute's Go code.
-func attachAttributeValuesToProducts(ctx context.Context, pool *pgxpool.Pool, products []*domain.ProductWithRelations) error {
+func attachAttributeValuesToProducts(ctx context.Context, pool db.Querier, products []*domain.ProductWithRelations) error {
 	ids := make([]string, len(products))
 	for i, p := range products {
 		ids[i] = p.ID()
@@ -50,7 +50,7 @@ func attachAttributeValuesToProducts(ctx context.Context, pool *pgxpool.Pool, pr
 		FROM product_attribute_values pav
 		JOIN attribute_definitions ad ON ad.id = pav.attribute_definition_id AND ad.deleted_at IS NULL
 		WHERE pav.product_id = ANY($1) AND pav.deleted_at IS NULL
-		ORDER BY ad.group_label NULLS FIRST, ad.order_index ASC`, ids)
+		ORDER BY ad.group_label NULLS FIRST, ad.order_index ASC, ad.id`, ids)
 	if err != nil {
 		return fmt.Errorf("product repository attachAttributeValues: %w", err)
 	}

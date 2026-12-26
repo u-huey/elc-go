@@ -9,21 +9,21 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgxpool"
 	"golang.org/x/sync/errgroup"
 
 	"github.com/u-huey/elc-go/internal/platform/apperr"
+	"github.com/u-huey/elc-go/internal/platform/db"
 	"github.com/u-huey/elc-go/internal/platform/media"
 	"github.com/u-huey/elc-go/internal/product/domain"
 )
 
 type PostgresProductRepository struct {
-	pool *pgxpool.Pool
+	pool db.Querier
 }
 
 var _ domain.ProductRepository = (*PostgresProductRepository)(nil)
 
-func NewPostgresProductRepository(pool *pgxpool.Pool) *PostgresProductRepository {
+func NewPostgresProductRepository(pool db.Querier) *PostgresProductRepository {
 	return &PostgresProductRepository{pool: pool}
 }
 
@@ -384,23 +384,32 @@ func (r *PostgresProductRepository) queryProducts(ctx context.Context, filter do
 }
 
 func (r *PostgresProductRepository) GetByID(ctx context.Context, id string) (*domain.ProductWithRelations, error) {
-	query := "SELECT " + productColumns + " " + productJoin + " WHERE p.id = $1 AND p.deleted_at IS NULL"
+	p, err := r.getWithTree(ctx, "WHERE p.id = $1 AND p.deleted_at IS NULL", id)
+	if err != nil || p == nil {
+		return nil, err
+	}
+	if err := attachCapacitySiblings(ctx, r.pool, p); err != nil {
+		return nil, err
+	}
+	return p, nil
+}
 
-	row := r.pool.QueryRow(ctx, query, id)
-	p, err := scanProductWithRelationsRow(row)
+func (r *PostgresProductRepository) Lock(ctx context.Context, id string) (*domain.ProductWithRelations, error) {
+	return r.getWithTree(ctx, "WHERE p.id = $1 FOR UPDATE OF p", id)
+}
+
+func (r *PostgresProductRepository) getWithTree(ctx context.Context, where, id string) (*domain.ProductWithRelations, error) {
+	p, err := scanProductWithRelationsRow(r.pool.QueryRow(ctx, "SELECT "+productColumns+" "+productJoin+" "+where, id))
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
 	if err != nil {
-		if err == pgx.ErrNoRows {
-			return nil, nil
-		}
 		return nil, fmt.Errorf("product repository getById: %w", err)
 	}
 	if err := r.attachVariantTree(ctx, p); err != nil {
 		return nil, err
 	}
 	if err := attachAttributeValuesToProducts(ctx, r.pool, []*domain.ProductWithRelations{p}); err != nil {
-		return nil, err
-	}
-	if err := attachCapacitySiblings(ctx, r.pool, p); err != nil {
 		return nil, err
 	}
 	return p, nil
@@ -472,9 +481,9 @@ func (r *PostgresProductRepository) Create(ctx context.Context, product *domain.
 			images,
 			is_featured, status, order_index,
 			meta_title, meta_description,
-			product_line_id, highlights
+			product_line_id, highlights, id
 		)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14, COALESCE(NULLIF($15, '')::uuid, gen_random_uuid()))
 		RETURNING ` + plainProductColumns
 
 	imagesJSON, err := media.MarshalImages(product.Images())
@@ -488,7 +497,7 @@ func (r *PostgresProductRepository) Create(ctx context.Context, product *domain.
 		imagesJSON,
 		product.IsFeatured(), string(product.Status()), product.OrderIndex(),
 		product.MetaTitle(), product.MetaDescription(),
-		product.ProductLineID(), product.Highlights(),
+		product.ProductLineID(), product.Highlights(), product.ID(),
 	)
 	created, err := scanProduct(row)
 	if err != nil {

@@ -25,6 +25,10 @@ func CreateProduct(ctx context.Context, repo domain.ProductRepository, attribute
 		return nil, err
 	}
 
+	if input.ApprovedID != "" {
+		product.PublishAs(input.ApprovedID)
+	}
+
 	variants, err := resolveDefaultVariant(input.Variants)
 	if err != nil {
 		return nil, err

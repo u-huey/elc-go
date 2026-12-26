@@ -1,0 +1,72 @@
+package presentation
+
+import (
+	"context"
+	"encoding/json"
+
+	attributedomain "github.com/u-huey/elc-go/internal/attribute/domain"
+	changes "github.com/u-huey/elc-go/internal/changes/domain"
+	"github.com/u-huey/elc-go/internal/platform/apperr"
+	"github.com/u-huey/elc-go/internal/platform/db"
+	"github.com/u-huey/elc-go/internal/product/application"
+	"github.com/u-huey/elc-go/internal/product/domain"
+)
+
+type ProductChanges struct {
+	Repo       func(db.Querier) domain.ProductRepository
+	Attributes func(db.Querier) attributedomain.AttributeDefinitionRepository
+}
+
+func (p ProductChanges) Snapshot(ctx context.Context, q db.Querier, id string) (*changes.Snapshot, error) {
+	product, err := p.Repo(q).Lock(ctx, id)
+	if err != nil || product == nil {
+		return nil, err
+	}
+	data, err := json.Marshal(toProductSnapshot(product))
+	if err != nil {
+		return nil, err
+	}
+	return &changes.Snapshot{Title: product.Name(), Data: data}, nil
+}
+
+func (p ProductChanges) Apply(ctx context.Context, q db.Querier, action changes.Action, id string, payload json.RawMessage) error {
+	repo := p.Repo(q)
+	if action == changes.ActionCreate {
+		input, err := decodeCreatePayload(payload)
+		if err != nil {
+			return apperr.NewValidationError("dữ liệu yêu cầu sai định dạng", nil)
+		}
+		input.ApprovedID = id
+		_, err = application.CreateProduct(ctx, repo, p.Attributes(q), input)
+		return err
+	}
+
+	existing, err := repo.Lock(ctx, id)
+	if err != nil {
+		return err
+	}
+	if existing == nil || existing.IsDeleted() != (action == changes.ActionRestore) {
+		return apperr.NewNotFoundError("product")
+	}
+	switch action {
+	case changes.ActionUpdate:
+		input, err := decodeUpdatePayload(id, payload)
+		if err != nil {
+			return apperr.NewValidationError("dữ liệu yêu cầu sai định dạng", nil)
+		}
+		_, err = application.UpdateProduct(ctx, repo, p.Attributes(q), input)
+		return err
+	case changes.ActionDelete:
+		return application.DeleteProduct(ctx, repo, id)
+	case changes.ActionRestore:
+		return application.RestoreProduct(ctx, repo, id)
+	case changes.ActionArchive:
+		_, err = application.ArchiveProduct(ctx, repo, id)
+		return err
+	case changes.ActionUnarchive:
+		_, err = application.UnarchiveProduct(ctx, repo, id)
+		return err
+	default:
+		return apperr.NewValidationError("thao tác không hỗ trợ: "+string(action), nil)
+	}
+}

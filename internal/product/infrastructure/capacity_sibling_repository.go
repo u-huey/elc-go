@@ -6,8 +6,7 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/jackc/pgx/v5/pgxpool"
-
+	"github.com/u-huey/elc-go/internal/platform/db"
 	"github.com/u-huey/elc-go/internal/product/domain"
 )
 
@@ -35,7 +34,7 @@ func capacityFamilyKey(mpn string) string {
 // off of. Leaves p.CapacitySiblings nil when the match set is just p itself
 // (no real siblings), same "don't render a length-1 selector" convention
 // the frontend already applies to the variant option switcher.
-func attachCapacitySiblings(ctx context.Context, pool *pgxpool.Pool, p *domain.ProductWithRelations) error {
+func attachCapacitySiblings(ctx context.Context, pool db.Querier, p *domain.ProductWithRelations) error {
 	mpns := p.VariantMpns()
 	if mpns == "" {
 		return nil

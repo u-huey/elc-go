@@ -307,21 +307,7 @@ func (h *ProductHandler) Create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	input := domain.CreateProductInput{
-		CategoryID: req.CategoryID, BrandID: req.BrandID,
-		Name: req.Name, NameAlign: req.NameAlign, Slug: req.Slug,
-		Description: req.Description,
-		Images:      toImageAssetDomainList(req.Images),
-		IsFeatured:  req.IsFeatured, OrderIndex: req.OrderIndex,
-		MetaTitle: req.MetaTitle, MetaDescription: req.MetaDescription,
-		ProductLineID:   req.ProductLineID,
-		Highlights:      req.Highlights,
-		Options:         toProductOptionInputList(req.Options),
-		Variants:        toProductVariantInputList(req.Variants),
-		AttributeValues: toAttributeValueInputList(req.AttributeValues),
-	}
-
-	p, err := application.CreateProduct(r.Context(), h.repo, h.attributeRepo, input)
+	p, err := application.CreateProduct(r.Context(), h.repo, h.attributeRepo, toCreateInput(req))
 	if err != nil {
 		httpserver.WriteError(w, err)
 		return
@@ -367,6 +353,30 @@ func (h *ProductHandler) Update(w http.ResponseWriter, r *http.Request) {
 }
 
 const maxUpdateBodyBytes = 2 << 20
+
+func toCreateInput(req createProductRequest) domain.CreateProductInput {
+	return domain.CreateProductInput{
+		CategoryID: req.CategoryID, BrandID: req.BrandID,
+		Name: req.Name, NameAlign: req.NameAlign, Slug: req.Slug,
+		Description: req.Description,
+		Images:      toImageAssetDomainList(req.Images),
+		IsFeatured:  req.IsFeatured, OrderIndex: req.OrderIndex,
+		MetaTitle: req.MetaTitle, MetaDescription: req.MetaDescription,
+		ProductLineID:   req.ProductLineID,
+		Highlights:      req.Highlights,
+		Options:         toProductOptionInputList(req.Options),
+		Variants:        toProductVariantInputList(req.Variants),
+		AttributeValues: toAttributeValueInputList(req.AttributeValues),
+	}
+}
+
+func decodeCreatePayload(payload json.RawMessage) (domain.CreateProductInput, error) {
+	var req createProductRequest
+	if err := json.Unmarshal(payload, &req); err != nil {
+		return domain.CreateProductInput{}, err
+	}
+	return toCreateInput(req), nil
+}
 
 var updateRequestFields = func() map[string]reflect.Type {
 	fields := map[string]reflect.Type{}
