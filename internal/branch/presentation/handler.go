@@ -1,24 +1,30 @@
 package presentation
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"strconv"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/google/uuid"
 
 	"github.com/u-huey/elc-go/internal/branch/application"
 	"github.com/u-huey/elc-go/internal/branch/domain"
+	changesapplication "github.com/u-huey/elc-go/internal/changes/application"
+	changes "github.com/u-huey/elc-go/internal/changes/domain"
+	changespresentation "github.com/u-huey/elc-go/internal/changes/presentation"
 	"github.com/u-huey/elc-go/internal/platform/apperr"
 	"github.com/u-huey/elc-go/internal/platform/httpserver"
 )
 
 type BranchHandler struct {
-	repo domain.BranchRepository
+	repo    domain.BranchRepository
+	changes *changesapplication.Service
 }
 
-func NewBranchHandler(repo domain.BranchRepository) *BranchHandler {
-	return &BranchHandler{repo: repo}
+func NewBranchHandler(repo domain.BranchRepository, changes *changesapplication.Service) *BranchHandler {
+	return &BranchHandler{repo: repo, changes: changes}
 }
 
 func (h *BranchHandler) List(w http.ResponseWriter, r *http.Request) {
@@ -113,57 +119,18 @@ func (h *BranchHandler) GetBySlug(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *BranchHandler) Create(w http.ResponseWriter, r *http.Request) {
-	var req createBranchRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		httpserver.WriteError(w, apperr.NewValidationError("invalid JSON body", nil))
-		return
-	}
-
-	input := toCreateBranchInput(req)
-
-	b, err := application.CreateBranch(r.Context(), h.repo, input)
-	if err != nil {
-		httpserver.WriteError(w, err)
-		return
-	}
-
-	httpserver.WriteJSON(w, http.StatusCreated, toBranchResponse(b))
+	changespresentation.SubmitBody(w, r, h.changes, BranchEntity, changes.ActionCreate, "")
 }
 
 func (h *BranchHandler) Update(w http.ResponseWriter, r *http.Request) {
-	id := chi.URLParam(r, "id")
-
-	var req updateBranchRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		httpserver.WriteError(w, apperr.NewValidationError("invalid JSON body", nil))
-		return
-	}
-
-	input := toUpdateBranchInput(id, req)
-
-	b, err := application.UpdateBranch(r.Context(), h.repo, input)
-	if err != nil {
-		httpserver.WriteError(w, err)
-		return
-	}
-
-	httpserver.WriteJSON(w, http.StatusOK, toBranchResponse(b))
+	changespresentation.SubmitBody(w, r, h.changes, BranchEntity, changes.ActionUpdate, chi.URLParam(r, "id"))
 }
 
 func (h *BranchHandler) Delete(w http.ResponseWriter, r *http.Request) {
-	id := chi.URLParam(r, "id")
-
-	if err := application.DeleteBranch(r.Context(), h.repo, id); err != nil {
-		httpserver.WriteError(w, err)
-		return
-	}
-
-	w.WriteHeader(http.StatusNoContent)
+	changespresentation.Submit(w, r, h.changes, BranchEntity, changes.ActionDelete, chi.URLParam(r, "id"), nil)
 }
 
 func (h *BranchHandler) UpdateOrder(w http.ResponseWriter, r *http.Request) {
-	id := chi.URLParam(r, "id")
-
 	var req struct {
 		OrderIndex int `json:"order_index"`
 	}
@@ -172,10 +139,27 @@ func (h *BranchHandler) UpdateOrder(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := application.UpdateBranchOrder(r.Context(), h.repo, id, req.OrderIndex); err != nil {
+	id := chi.URLParam(r, "id")
+	payload, err := h.pendingUpdate(r.Context(), id)
+	if err != nil {
 		httpserver.WriteError(w, err)
 		return
 	}
+	payload["order_index"] = req.OrderIndex
+	changespresentation.Submit(w, r, h.changes, BranchEntity, changes.ActionUpdate, id, payload)
+}
 
-	w.WriteHeader(http.StatusNoContent)
+func (h *BranchHandler) pendingUpdate(ctx context.Context, id string) (map[string]any, error) {
+	payload := map[string]any{}
+	if uuid.Validate(id) != nil {
+		return nil, apperr.NewValidationError("id sai định dạng", nil)
+	}
+	open, err := h.changes.Open(ctx, BranchEntity, id)
+	if err != nil || open == nil {
+		return payload, err
+	}
+	if open.Action != changes.ActionUpdate {
+		return nil, apperr.NewConflictError("chi nhánh đang có yêu cầu tạo hoặc xoá chờ duyệt")
+	}
+	return payload, changes.Decode(open.Payload, &payload)
 }

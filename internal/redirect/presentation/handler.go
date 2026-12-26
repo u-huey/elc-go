@@ -7,6 +7,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
+	changesapplication "github.com/u-huey/elc-go/internal/changes/application"
 	"github.com/u-huey/elc-go/internal/platform/apperr"
 	"github.com/u-huey/elc-go/internal/platform/httpserver"
 	"github.com/u-huey/elc-go/internal/redirect/application"
@@ -14,10 +15,13 @@ import (
 )
 
 type Handler struct {
-	repo domain.ReleaseRepository
+	repo    domain.ReleaseRepository
+	changes *changesapplication.Service
 }
 
-func NewHandler(repo domain.ReleaseRepository) *Handler { return &Handler{repo: repo} }
+func NewHandler(repo domain.ReleaseRepository, changes *changesapplication.Service) *Handler {
+	return &Handler{repo: repo, changes: changes}
+}
 
 func (h *Handler) List(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()

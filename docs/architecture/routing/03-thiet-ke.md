@@ -57,16 +57,17 @@ Trang tĩnh và đường dẫn hạ tầng **không khai tay**: lấy từ mani
 Đổi tên thư mục `[slug]` thì phải kèm migration đổi tiền tố và sinh redirect cho URL cũ; test trên chặn deploy nếu quên.
 
 ## Nháp rồi mới đưa lên
-Redirect sửa tay vào **nháp**, xem trước kết quả, bấm đưa lên; mỗi lần đưa lên là một phiên bản, khôi phục được. Redirect tự sinh do đổi slug có hiệu lực ngay.
+Redirect sửa tay vào **nháp**, xem trước kết quả, gửi đưa lên cho người khác duyệt (ADR-0004); mỗi lần đưa lên là một phiên bản, khôi phục được. Redirect tự sinh do đổi slug có hiệu lực ngay.
 
 Đã làm ở 1.7 (elc-temp#70), migration `000009_redirect_drafts_versions`, mã `internal/redirect/application/release.go`:
 - **Nháp chung** cả nhóm, bảng `redirect_drafts`, một dòng mỗi đường dẫn. `POST/PUT/DELETE /admin/redirects` chỉ ghi nháp; `urls` không đổi.
-- **Đưa lên** (`POST /admin/redirects/draft/publish`): một transaction, khoá advisory, áp từng dòng nháp qua đúng luật cũ (không chuỗi, không vòng, trỏ lại), một dòng lỗi thì huỷ cả lần. Thành phiên bản số tiếp theo (`redirect_versions`, không nhảy số).
+- **Đưa lên** (`POST /admin/redirects/draft/publish`): tạo yêu cầu `redirect_release` chờ duyệt, người viết nháp không tự duyệt được. Khi duyệt: một transaction, khoá advisory, áp từng dòng nháp qua đúng luật cũ (không chuỗi, không vòng, trỏ lại), một dòng lỗi thì huỷ cả lần. Thành phiên bản số tiếp theo (`redirect_versions`, không nhảy số).
 - **Xem trước** (`.../draft/preview`): chạy y hệt rồi rollback, trả các thay đổi sẽ xảy ra.
 - **Lịch sử**: trigger trên `redirects` ghi `redirect_history` (trước, sau, ai, phiên bản) cho mọi đường ghi. Không qua đưa lên thì người là `auto:slug` (trigger đổi slug) hoặc `sql`.
 - **Khôi phục phiên bản N** (`POST .../versions/{n}/restore`): các đường dẫn mà phiên bản sau N đã đổi được đưa về trạng thái lúc N, vào nháp, rồi đưa lên như thường. Redirect không phiên bản nào đụng tới sau N để nguyên. Đường dẫn có redirect tự sinh do đổi slug sau N thì **không khôi phục** (URL cũ phải giữ redirect), chỉ cảnh báo; bị sửa bằng SQL sau N thì khôi phục kèm cảnh báo. Nháp phải trống mới khôi phục được.
 - **Khoá**: sửa nháp, khôi phục và đưa lên cùng một khoá advisory, nên nháp lưu trong lúc đang đưa lên không bị mất. Trigger đổi slug lấy phía chia sẻ của khoá này: đổi slug đợi lần đưa lên đang chạy (vài mili giây), để mốc lịch sử của phiên bản chính xác.
-- **Quyền**: sửa nháp, xem trước cần `content:write`; đưa lên và khôi phục cần `content:delete` (vì có thể xoá redirect), như `DELETE /admin/redirects/{id}`.
+- **Quyền**: sửa nháp, xem trước cần `content:write`; gửi đưa lên và khôi phục cần `content:delete` (vì có thể xoá redirect), như `DELETE /admin/redirects/{id}`. Duyệt cần `can_approve`.
+- **410** (`PUT /admin/urls/decision`): cũng là yêu cầu chờ duyệt (`url_decision`).
 
 ## Khi hỏng
 | Hỏng | Xử lý |

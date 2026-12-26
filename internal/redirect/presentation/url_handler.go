@@ -9,6 +9,9 @@ import (
 	"github.com/go-chi/chi/v5"
 
 	authdomain "github.com/u-huey/elc-go/internal/auth/domain"
+	changesapplication "github.com/u-huey/elc-go/internal/changes/application"
+	changesdomain "github.com/u-huey/elc-go/internal/changes/domain"
+	changespresentation "github.com/u-huey/elc-go/internal/changes/presentation"
 	"github.com/u-huey/elc-go/internal/platform/apperr"
 	"github.com/u-huey/elc-go/internal/platform/httpserver"
 	"github.com/u-huey/elc-go/internal/redirect/application"
@@ -16,10 +19,13 @@ import (
 )
 
 type URLHandler struct {
-	repo domain.URLRepository
+	repo    domain.URLRepository
+	changes *changesapplication.Service
 }
 
-func NewURLHandler(repo domain.URLRepository) *URLHandler { return &URLHandler{repo: repo} }
+func NewURLHandler(repo domain.URLRepository, changes *changesapplication.Service) *URLHandler {
+	return &URLHandler{repo: repo, changes: changes}
+}
 
 // RegisterURLRoutes mounts the URL ledger admin API, gated like /admin/redirects.
 func RegisterURLRoutes(r chi.Router, h *URLHandler, verifier httpserver.TokenVerifier) {
@@ -86,10 +92,5 @@ func (h *URLHandler) Decide(w http.ResponseWriter, r *http.Request) {
 		httpserver.WriteError(w, apperr.NewValidationError("invalid JSON body", nil))
 		return
 	}
-	updated, err := application.DecideURL(r.Context(), h.repo, req.Path, domain.Decision(req.Decision), req.Note)
-	if err != nil {
-		httpserver.WriteError(w, err)
-		return
-	}
-	httpserver.WriteJSON(w, http.StatusOK, toURLResponse(updated))
+	changespresentation.Submit(w, r, h.changes, URLDecisionEntity, changesdomain.ActionUpdate, URLDecisionID(req.Path), req)
 }

@@ -19,7 +19,10 @@ Lưu trong admin là web đổi ngay, không ai xem lại.
 - `Apply` chỉ được ghi vào database qua `db.Querier` được đưa: gọi ra ngoài (mail, R2) sẽ chạy cả lúc kiểm thử.
 - Script SQL chạy tay vẫn ghi thẳng, không qua pool.
 - Ai giữ super_admin tạo được tài khoản thứ hai rồi tự duyệt. Chấp nhận khi chỉ chủ dự án giữ super_admin.
-- Module chưa chuyển vẫn lưu thẳng.
+- Chi nhánh, kênh liên hệ, chuyển hướng đã vào pool (đợt 5). Content-variables chỉ đọc nên không có gì để duyệt.
+- Chuyển hướng: nháp, xem trước, bỏ nháp, khôi phục phiên bản vẫn ghi thẳng vì không đổi trang công khai. Đưa nháp lên là yêu cầu `redirect_release` (`entity_id` cố định `00000000-0000-4000-8000-000000000002`), quyết định 410 là `url_decision` (`entity_id` là md5 của đường dẫn).
+- Người viết dòng nháp nào cũng là tác giả của lần đưa lên, không duyệt được. Nháp đổi sau khi gửi thì `BASE_CHANGED`. Phiên bản và lịch sử đứng tên người duyệt.
+- Redirect tự sinh do đổi slug vẫn có hiệu lực ngay khi yêu cầu đổi slug được duyệt.
 - Danh mục, nhóm, thương hiệu, thuộc tính đã vào pool (đợt 3). Tạo trùng slug với danh mục hoặc nhóm đã xoá vẫn hồi sinh dòng cũ: `entity_id` của yêu cầu là dòng đó.
 - Tin, trang tĩnh, trang Tất cả sản phẩm, dịch vụ, dự án, loại công trình, trang công suất, FAQ đã vào pool (đợt 4). Trang Tất cả sản phẩm chỉ sửa, `entity_id` cố định `00000000-0000-4000-8000-000000000001`. FAQ xoá hẳn, không khôi phục.
 - Đổi thứ tự, đăng, nổi bật của dự án cũng là yêu cầu sửa, gộp vào yêu cầu sửa đang mở.
