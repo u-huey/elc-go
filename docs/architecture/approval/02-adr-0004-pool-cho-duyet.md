@@ -25,4 +25,5 @@ Lưu trong admin là web đổi ngay, không ai xem lại.
 - Redirect tự sinh do đổi slug vẫn có hiệu lực ngay khi yêu cầu đổi slug được duyệt.
 - Danh mục, nhóm, thương hiệu, thuộc tính đã vào pool (đợt 3). Tạo trùng slug với danh mục hoặc nhóm đã xoá vẫn hồi sinh dòng cũ: `entity_id` của yêu cầu là dòng đó.
 - Tin, trang tĩnh, trang Tất cả sản phẩm, dịch vụ, dự án, loại công trình, trang công suất, FAQ đã vào pool (đợt 4). Trang Tất cả sản phẩm chỉ sửa, `entity_id` cố định `00000000-0000-4000-8000-000000000001`. FAQ xoá hẳn, không khôi phục.
+- Đổi thứ tự FAQ là một yêu cầu `faq_order` cho cả danh sách của một chủ sở hữu (`entity_id` là id chủ sở hữu). Danh sách hoặc câu hỏi đổi sau khi gửi thì `BASE_CHANGED`.
 - Đổi thứ tự, đăng, nổi bật của dự án cũng là yêu cầu sửa, gộp vào yêu cầu sửa đang mở.

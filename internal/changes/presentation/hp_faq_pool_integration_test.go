@@ -4,6 +4,7 @@ package presentation_test
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"testing"
 
@@ -80,5 +81,56 @@ func TestFAQThroughPool(t *testing.T) {
 	}
 	if n := p.scalar("SELECT count(*) FROM faqs WHERE id = $1", id); n != "0" {
 		t.Errorf("not deleted: %s", n)
+	}
+}
+
+func TestFAQOrderThroughPool(t *testing.T) {
+	p := newPool(t)
+	p.svc.Register(faqpresentation.FAQEntity, faqpresentation.FAQChanges{Repo: faqpresentation.NewFAQStore})
+	p.svc.Register(faqpresentation.FAQOrderEntity, faqpresentation.FAQOrderChanges{Repo: faqpresentation.NewFAQStore})
+	owner := p.scalar("SELECT gen_random_uuid()")
+	t.Cleanup(func() {
+		_, _ = p.conn.Exec(context.Background(), "DELETE FROM faqs WHERE owner_id = $1", owner)
+	})
+	add := func(question string, index int) string {
+		return p.apply("faq", changes.ActionCreate, "", fmt.Sprintf(
+			`{"owner_type":"product","owner_id":"%s","question":"%s","answer":"Có","order_index":%d}`, owner, question, index)).EntityID
+	}
+	a, b, c := add("A?", 0), add("B?", 1), add("C?", 2)
+	order := func() string {
+		return p.scalar("SELECT string_agg(question || order_index, ' ' ORDER BY order_index) FROM faqs WHERE owner_id = $1", owner)
+	}
+	body := func(ids ...string) string {
+		raw, _ := json.Marshal(map[string]any{"owner_type": "product", "ids": ids})
+		return string(raw)
+	}
+
+	for name, bad := range map[string]string{"missing": body(b, a), "repeated": body(b, b, a), "unchanged": body(a, b, c)} {
+		if _, err := p.submit("faq_order", changes.ActionUpdate, owner, bad); code(err) != "VALIDATION_ERROR" {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	request := p.send("faq_order", changes.ActionUpdate, owner, body(b, a, c))
+	if order() != "A?0 B?1 C?2" {
+		t.Fatalf("pending order must not write: %s", order())
+	}
+	items, _ := fields(t, request.Before)["items"].([]any)
+	if len(items) != 3 || items[0].(map[string]any)["question"] != "A?" {
+		t.Errorf("before: %s", request.Before)
+	}
+	if err := p.approve(request); err != nil {
+		t.Fatalf("approve: %v", err)
+	}
+	if order() != "B?0 A?1 C?2" {
+		t.Errorf("applied: %s", order())
+	}
+
+	stale := p.send("faq_order", changes.ActionUpdate, owner, body(c, b, a))
+	p.apply("faq", changes.ActionDelete, a, "")
+	if err := p.approve(stale); code(err) != "BASE_CHANGED" {
+		t.Errorf("list changed: %v", err)
+	}
+	if order() != "B?0 C?2" {
+		t.Errorf("stale order written: %s", order())
 	}
 }
