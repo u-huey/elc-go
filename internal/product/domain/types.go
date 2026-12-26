@@ -29,6 +29,7 @@ type CategoryRef struct {
 	Slug            string
 	MetaTitle       *string
 	MetaDescription *string
+	Deleted         bool
 }
 
 type BrandRef struct {
@@ -40,6 +41,7 @@ type BrandRef struct {
 	MetaDescription *string
 	IsFeatured      bool
 	OrderIndex      int
+	Deleted         bool
 }
 
 // ProductWithRelations is what read queries (GetAll/GetByID/GetBySlug/
@@ -554,11 +556,13 @@ type ProductFacets struct {
 type BrandFacet struct {
 	ID, Name, Slug, LogoURL string
 	Count                   int
+	Deleted                 bool
 }
 
 type CategoryFacet struct {
 	ID, Name, Slug string
 	Count          int
+	Deleted        bool
 }
 
 type PriceFacet struct {

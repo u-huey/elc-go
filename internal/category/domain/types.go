@@ -40,6 +40,7 @@ type GroupRef struct {
 	IsFeatured      bool
 	IsHidden        bool
 	OrderIndex      int
+	Deleted         bool
 }
 
 // CategoryWithRelations is what read queries (GetAll/GetByID/GetBySlug) return —

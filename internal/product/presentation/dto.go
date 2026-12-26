@@ -89,15 +89,15 @@ type productResponse struct {
 	CapacitySiblings   []capacitySiblingResponse `json:"capacity_siblings,omitempty"`
 }
 
-func toProductResponse(p *domain.ProductWithRelations) productResponse {
+func toProductResponse(p *domain.ProductWithRelations, staff bool) productResponse {
 	resp := toPlainProductResponse(p.Product)
-	if p.Category != nil {
+	if p.Category != nil && (staff || !p.Category.Deleted) {
 		resp.Category = &categoryRefResponse{
 			ID: p.Category.ID, Name: p.Category.Name, Slug: p.Category.Slug,
 			MetaTitle: p.Category.MetaTitle, MetaDescription: p.Category.MetaDescription,
 		}
 	}
-	if p.Brand != nil {
+	if p.Brand != nil && (staff || !p.Brand.Deleted) {
 		resp.Brand = &brandRefResponse{
 			ID: p.Brand.ID, Name: p.Brand.Name, Slug: p.Brand.Slug, LogoURL: p.Brand.LogoURL,
 			MetaTitle: p.Brand.MetaTitle, MetaDescription: p.Brand.MetaDescription,
@@ -150,10 +150,10 @@ func toPlainProductResponse(p *domain.Product) productResponse {
 	}
 }
 
-func toProductResponseList(products []*domain.ProductWithRelations) []productResponse {
+func toProductResponseList(products []*domain.ProductWithRelations, staff bool) []productResponse {
 	result := make([]productResponse, len(products))
 	for i, p := range products {
-		result[i] = toProductResponse(p)
+		result[i] = toProductResponse(p, staff)
 	}
 	return result
 }
@@ -164,11 +164,11 @@ type productListResponse struct {
 	Facets     productFacetsResponse `json:"facets"`
 }
 
-func toProductListResponse(result *domain.ProductListResult) productListResponse {
+func toProductListResponse(result *domain.ProductListResult, staff bool) productListResponse {
 	return productListResponse{
-		Data:       toProductResponseList(result.Products),
+		Data:       toProductResponseList(result.Products, staff),
 		TotalCount: result.TotalCount,
-		Facets:     toProductFacetsResponse(result.Facets),
+		Facets:     toProductFacetsResponse(result.Facets, staff),
 	}
 }
 
@@ -231,15 +231,19 @@ type productFacetsResponse struct {
 	Attributes []attributeFacetResponse `json:"attributes"`
 }
 
-func toProductFacetsResponse(facets domain.ProductFacets) productFacetsResponse {
-	brands := make([]brandFacetResponse, len(facets.Brands))
-	for i, b := range facets.Brands {
-		brands[i] = brandFacetResponse{ID: b.ID, Name: b.Name, Slug: b.Slug, LogoURL: b.LogoURL, Count: b.Count}
+func toProductFacetsResponse(facets domain.ProductFacets, staff bool) productFacetsResponse {
+	brands := make([]brandFacetResponse, 0, len(facets.Brands))
+	for _, b := range facets.Brands {
+		if staff || !b.Deleted {
+			brands = append(brands, brandFacetResponse{ID: b.ID, Name: b.Name, Slug: b.Slug, LogoURL: b.LogoURL, Count: b.Count})
+		}
 	}
 
-	categories := make([]categoryFacetResponse, len(facets.Categories))
-	for i, c := range facets.Categories {
-		categories[i] = categoryFacetResponse{ID: c.ID, Name: c.Name, Slug: c.Slug, Count: c.Count}
+	categories := make([]categoryFacetResponse, 0, len(facets.Categories))
+	for _, c := range facets.Categories {
+		if staff || !c.Deleted {
+			categories = append(categories, categoryFacetResponse{ID: c.ID, Name: c.Name, Slug: c.Slug, Count: c.Count})
+		}
 	}
 
 	attributes := make([]attributeFacetResponse, len(facets.Attributes))

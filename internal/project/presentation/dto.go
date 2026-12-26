@@ -146,20 +146,23 @@ func toAdminProjectResponse(p *domain.ProjectWithRelations) projectResponse {
 
 func renderProject(p *domain.ProjectWithRelations, admin, withGaps bool) projectResponse {
 	var projectType *projectTypeRefResponse
-	if p.ProjectType != nil {
+	if p.ProjectType != nil && (admin || !p.ProjectType.Hidden) {
 		projectType = &projectTypeRefResponse{ID: p.ProjectType.ID, Name: p.ProjectType.Name, Slug: p.ProjectType.Slug}
 	}
 
-	categories := make([]projectCategoryResponse, len(p.Categories))
-	for i, c := range p.Categories {
+	categories := make([]projectCategoryResponse, 0, len(p.Categories))
+	for _, c := range p.Categories {
+		if !admin && c.Hidden {
+			continue
+		}
 		var group *categoryGroupRefResponse
-		if c.Group != nil {
+		if c.Group != nil && (admin || !c.Group.Hidden) {
 			group = &categoryGroupRefResponse{ID: c.Group.ID, Name: c.Group.Name}
 		}
-		categories[i] = projectCategoryResponse{
+		categories = append(categories, projectCategoryResponse{
 			ID: c.ID, Name: c.Name, Slug: c.Slug, GroupID: c.GroupID, Condition: c.Condition,
 			Group: group,
-		}
+		})
 	}
 
 	services := make([]projectServiceResponse, 0, len(p.Services))

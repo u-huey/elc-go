@@ -50,9 +50,9 @@ type projectTypeResponse struct {
 	DeletedAt       *time.Time            `json:"deleted_at"`
 }
 
-func toCategoryRefResponse(c domain.CategoryRef) categoryRefResponse {
+func toCategoryRefResponse(c domain.CategoryRef, staff bool) categoryRefResponse {
 	var group *categoryGroupRefResponse
-	if c.Group != nil {
+	if c.Group != nil && (staff || !c.Group.Deleted) {
 		group = &categoryGroupRefResponse{
 			ID:              c.Group.ID,
 			Name:            c.Group.Name,
@@ -74,10 +74,10 @@ func toCategoryRefResponse(c domain.CategoryRef) categoryRefResponse {
 	}
 }
 
-func toProjectTypeResponse(pt *domain.ProjectTypeWithCategories) projectTypeResponse {
+func toProjectTypeResponse(pt *domain.ProjectTypeWithCategories, staff bool) projectTypeResponse {
 	categories := make([]categoryRefResponse, len(pt.Categories))
 	for i, c := range pt.Categories {
-		categories[i] = toCategoryRefResponse(c)
+		categories[i] = toCategoryRefResponse(c, staff)
 	}
 
 	return projectTypeResponse{
@@ -97,10 +97,10 @@ func toProjectTypeResponse(pt *domain.ProjectTypeWithCategories) projectTypeResp
 	}
 }
 
-func toProjectTypeResponseList(projectTypes []*domain.ProjectTypeWithCategories) []projectTypeResponse {
+func toProjectTypeResponseList(projectTypes []*domain.ProjectTypeWithCategories, staff bool) []projectTypeResponse {
 	result := make([]projectTypeResponse, len(projectTypes))
 	for i, pt := range projectTypes {
-		result[i] = toProjectTypeResponse(pt)
+		result[i] = toProjectTypeResponse(pt, staff)
 	}
 	return result
 }
@@ -109,7 +109,7 @@ func toProjectTypeResponseList(projectTypes []*domain.ProjectTypeWithCategories)
 // categories join) — used by Create/Update, which don't re-fetch the joined
 // shape.
 func toBareProjectTypeResponse(pt *domain.ProjectType) projectTypeResponse {
-	return toProjectTypeResponse(&domain.ProjectTypeWithCategories{ProjectType: pt})
+	return toProjectTypeResponse(&domain.ProjectTypeWithCategories{ProjectType: pt}, true)
 }
 
 type createProjectTypeRequest struct {

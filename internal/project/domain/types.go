@@ -56,17 +56,19 @@ const (
 // writes it, same pattern internal/service uses for GroupRef/CategoryRef
 // (see internal/service/domain/types.go).
 type ProjectTypeRef struct {
-	ID   string
-	Name string
-	Slug string
+	ID     string
+	Name   string
+	Slug   string
+	Hidden bool
 }
 
 // CategoryGroupRef mirrors exactly what the old TS mapToDomainWithCategory
 // read off category.group_categories for a project's category: id+name only
 // (no slug) — see modules/project/infrastructure/projectRepo.ts.
 type CategoryGroupRef struct {
-	ID   string
-	Name string
+	ID     string
+	Name   string
+	Hidden bool
 }
 
 // ProjectCategory is one row of the project_category join — a category
@@ -78,6 +80,7 @@ type ProjectCategory struct {
 	GroupID   *string
 	Condition string
 	Group     *CategoryGroupRef
+	Hidden    bool
 }
 
 // ProjectServiceRef is one row of the project_service join.

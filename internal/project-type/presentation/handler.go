@@ -9,6 +9,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
+	authdomain "github.com/u-huey/elc-go/internal/auth/domain"
 	"github.com/u-huey/elc-go/internal/platform/apperr"
 	"github.com/u-huey/elc-go/internal/platform/httpserver"
 	"github.com/u-huey/elc-go/internal/project-type/application"
@@ -59,7 +60,7 @@ func (h *ProjectTypeHandler) List(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	httpserver.WriteJSON(w, http.StatusOK, toProjectTypeResponseList(projectTypes))
+	httpserver.WriteJSON(w, http.StatusOK, toProjectTypeResponseList(projectTypes, httpserver.HasRole(r, authdomain.CanWriteContent)))
 }
 
 func (h *ProjectTypeHandler) Count(w http.ResponseWriter, r *http.Request) {
@@ -91,7 +92,7 @@ func (h *ProjectTypeHandler) GetByID(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	httpserver.WriteJSON(w, http.StatusOK, toProjectTypeResponse(pt))
+	httpserver.WriteJSON(w, http.StatusOK, toProjectTypeResponse(pt, httpserver.HasRole(r, authdomain.CanWriteContent)))
 }
 
 func (h *ProjectTypeHandler) Create(w http.ResponseWriter, r *http.Request) {
