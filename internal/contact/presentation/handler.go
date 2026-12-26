@@ -61,13 +61,7 @@ func (h *ContactHandler) Create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	input := domain.CreateContactInput{
-		Type:       req.Type,
-		Label:      req.Label,
-		Value:      req.Value,
-		IsActive:   req.IsActive,
-		OrderIndex: req.OrderIndex,
-	}
+	input := toCreateContactInput(req)
 
 	contact, err := application.CreateContact(r.Context(), h.repo, input)
 	if err != nil {
@@ -87,14 +81,7 @@ func (h *ContactHandler) Update(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	input := domain.UpdateContactInput{
-		ID:         id,
-		Type:       req.Type,
-		Label:      req.Label,
-		Value:      req.Value,
-		IsActive:   req.IsActive,
-		OrderIndex: req.OrderIndex,
-	}
+	input := toUpdateContactInput(id, req)
 
 	contact, err := application.UpdateContact(r.Context(), h.repo, input)
 	if err != nil {

@@ -230,6 +230,7 @@ func main() {
 
 	contactRepo := contactinfra.NewPostgresContactRepository(pool)
 	contactHandler := contactpresentation.NewContactHandler(contactRepo)
+	changeService.Register(contactpresentation.ContactEntity, contactpresentation.ContactChanges{Repo: contactpresentation.NewContactStore})
 	contactpresentation.RegisterRoutes(router, contactHandler, tokenIssuer)
 
 	// Constructed here (rather than down by uploadHandler below) because
@@ -402,6 +403,7 @@ func main() {
 
 	branchRepo := branchinfra.NewPostgresBranchRepository(pool)
 	branchHandler := branchpresentation.NewBranchHandler(branchRepo)
+	changeService.Register(branchpresentation.BranchEntity, branchpresentation.BranchChanges{Repo: branchpresentation.NewBranchStore})
 	branchpresentation.RegisterRoutes(router, branchHandler, tokenIssuer)
 
 	serviceRepo := serviceinfra.NewPostgresServiceRepository(pool)

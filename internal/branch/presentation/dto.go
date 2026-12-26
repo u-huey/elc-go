@@ -129,3 +129,48 @@ type updateBranchRequest struct {
 	MetaTitle       *string         `json:"meta_title"`
 	MetaDescription *string         `json:"meta_description"`
 }
+
+func toCreateBranchInput(req createBranchRequest) domain.CreateBranchInput {
+	return domain.CreateBranchInput{
+		Name:            req.Name,
+		NameAlign:       req.NameAlign,
+		Slug:            req.Slug,
+		Address:         req.Address,
+		Phone:           req.Phone,
+		Email:           req.Email,
+		MapsURL:         req.MapsURL,
+		MapsEmbed:       req.MapsEmbed,
+		ProvinceName:    req.ProvinceName,
+		WardName:        req.WardName,
+		PostalCode:      req.PostalCode,
+		Description:     req.Description,
+		Images:          toImageAssetDomainList(req.Images),
+		IsPublished:     req.IsPublished,
+		OrderIndex:      req.OrderIndex,
+		MetaTitle:       req.MetaTitle,
+		MetaDescription: req.MetaDescription,
+	}
+}
+
+func toUpdateBranchInput(id string, req updateBranchRequest) domain.UpdateBranchInput {
+	return domain.UpdateBranchInput{
+		ID:              id,
+		Name:            req.Name,
+		NameAlign:       req.NameAlign,
+		Slug:            req.Slug,
+		Address:         req.Address,
+		Phone:           req.Phone,
+		Email:           req.Email,
+		MapsURL:         req.MapsURL,
+		MapsEmbed:       req.MapsEmbed,
+		ProvinceName:    req.ProvinceName,
+		WardName:        req.WardName,
+		PostalCode:      req.PostalCode,
+		Description:     req.Description,
+		Images:          toImageAssetDomainList(req.Images),
+		IsPublished:     req.IsPublished,
+		OrderIndex:      req.OrderIndex,
+		MetaTitle:       req.MetaTitle,
+		MetaDescription: req.MetaDescription,
+	}
+}
