@@ -69,6 +69,20 @@ func TestBranchThroughPool(t *testing.T) {
 	}
 }
 
+func TestBranchWithoutDescription(t *testing.T) {
+	p := newPool(t)
+	p.svc.Register(branchpresentation.BranchEntity, branchpresentation.BranchChanges{Repo: branchpresentation.NewBranchStore})
+	t.Cleanup(func() {
+		_, _ = p.conn.Exec(context.Background(), "DELETE FROM branches WHERE slug LIKE $1", p.slug+"%")
+		_, _ = p.conn.Exec(context.Background(), "DELETE FROM urls WHERE path LIKE '/chi-nhanh/' || $1", p.slug+"%")
+	})
+	id := p.apply("branch", changes.ActionCreate, "", fmt.Sprintf(`{"name":"Kho","slug":"%s","address":"1 A","phone":"090","email":"kho@example.com",
+		"maps_url":"https://maps.google.com/x","maps_embed":"<iframe src=\"https://www.google.com/maps/embed\"></iframe>"}`, p.slug)).EntityID
+	if got := p.scalar("SELECT description::text FROM branches WHERE id = $1", id); got != "{}" {
+		t.Errorf("description: %q", got)
+	}
+}
+
 func TestContactThroughPool(t *testing.T) {
 	p := newPool(t)
 	p.svc.Register(contactpresentation.ContactEntity, contactpresentation.ContactChanges{Repo: contactpresentation.NewContactStore})
