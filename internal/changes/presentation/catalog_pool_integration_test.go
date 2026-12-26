@@ -29,6 +29,7 @@ func (anyApprover) CanApprove(context.Context, string) (bool, error) { return tr
 type pool struct {
 	t                *testing.T
 	svc              *application.Service
+	conn             db.Querier
 	writer, approver string
 	slug             string
 	scalar           func(string, ...any) string
@@ -43,7 +44,7 @@ func newPool(t *testing.T) pool {
 	}
 	t.Cleanup(conn.Close)
 
-	p := pool{t: t, svc: application.NewService(changesinfra.NewStore(conn), anyApprover{}), slug: fmt.Sprintf("it-dot3-%d", time.Now().UnixNano())}
+	p := pool{t: t, conn: conn, svc: application.NewService(changesinfra.NewStore(conn), anyApprover{}), slug: fmt.Sprintf("it-dot3-%d", time.Now().UnixNano())}
 	p.scalar = func(query string, args ...any) (out string) {
 		t.Helper()
 		if err := conn.QueryRow(ctx, query, args...).Scan(&out); err != nil {

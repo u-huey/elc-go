@@ -1,12 +1,14 @@
 package presentation
 
 import (
-	"encoding/json"
 	"net/http"
 	"strconv"
 
 	"github.com/go-chi/chi/v5"
 
+	changesapplication "github.com/u-huey/elc-go/internal/changes/application"
+	changes "github.com/u-huey/elc-go/internal/changes/domain"
+	changespresentation "github.com/u-huey/elc-go/internal/changes/presentation"
 	"github.com/u-huey/elc-go/internal/group/application"
 	"github.com/u-huey/elc-go/internal/group/domain"
 	"github.com/u-huey/elc-go/internal/platform/apperr"
@@ -14,11 +16,12 @@ import (
 )
 
 type GroupHandler struct {
-	repo domain.GroupRepository
+	repo    domain.GroupRepository
+	changes *changesapplication.Service
 }
 
-func NewGroupHandler(repo domain.GroupRepository) *GroupHandler {
-	return &GroupHandler{repo: repo}
+func NewGroupHandler(repo domain.GroupRepository, changes *changesapplication.Service) *GroupHandler {
+	return &GroupHandler{repo: repo, changes: changes}
 }
 
 func (h *GroupHandler) List(w http.ResponseWriter, r *http.Request) {
@@ -85,63 +88,19 @@ func (h *GroupHandler) GetBySlug(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *GroupHandler) Create(w http.ResponseWriter, r *http.Request) {
-	var req createGroupRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		httpserver.WriteError(w, apperr.NewValidationError("invalid JSON body", nil))
-		return
-	}
-
-	input := toCreateGroupInput(req)
-
-	g, err := application.CreateGroup(r.Context(), h.repo, input)
-	if err != nil {
-		httpserver.WriteError(w, err)
-		return
-	}
-
-	httpserver.WriteJSON(w, http.StatusCreated, toGroupResponse(g))
+	changespresentation.SubmitBody(w, r, h.changes, GroupEntity, changes.ActionCreate, "")
 }
 
 func (h *GroupHandler) Update(w http.ResponseWriter, r *http.Request) {
-	id := chi.URLParam(r, "id")
-
-	var req updateGroupRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		httpserver.WriteError(w, apperr.NewValidationError("invalid JSON body", nil))
-		return
-	}
-
-	input := toUpdateGroupInput(id, req)
-
-	g, err := application.UpdateGroup(r.Context(), h.repo, input)
-	if err != nil {
-		httpserver.WriteError(w, err)
-		return
-	}
-
-	httpserver.WriteJSON(w, http.StatusOK, toGroupResponse(g))
+	changespresentation.SubmitBody(w, r, h.changes, GroupEntity, changes.ActionUpdate, chi.URLParam(r, "id"))
 }
 
 func (h *GroupHandler) Delete(w http.ResponseWriter, r *http.Request) {
-	id := chi.URLParam(r, "id")
-
-	if err := application.DeleteGroup(r.Context(), h.repo, id); err != nil {
-		httpserver.WriteError(w, err)
-		return
-	}
-
-	w.WriteHeader(http.StatusNoContent)
+	changespresentation.Submit(w, r, h.changes, GroupEntity, changes.ActionDelete, chi.URLParam(r, "id"), nil)
 }
 
 func (h *GroupHandler) Restore(w http.ResponseWriter, r *http.Request) {
-	id := chi.URLParam(r, "id")
-
-	if err := application.RestoreGroup(r.Context(), h.repo, id); err != nil {
-		httpserver.WriteError(w, err)
-		return
-	}
-
-	w.WriteHeader(http.StatusNoContent)
+	changespresentation.Submit(w, r, h.changes, GroupEntity, changes.ActionRestore, chi.URLParam(r, "id"), nil)
 }
 
 func toCreateGroupInput(req createGroupRequest) domain.CreateGroupInput {

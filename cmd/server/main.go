@@ -352,7 +352,7 @@ func main() {
 	eventpresentation.RegisterSearchTermRoutes(router, eventHandler, tokenIssuer)
 
 	brandRepo := brandinfra.NewPostgresBrandRepository(pool)
-	brandHandler := brandpresentation.NewBrandHandler(brandRepo)
+	brandHandler := brandpresentation.NewBrandHandler(brandRepo, changeService)
 	brandpresentation.RegisterRoutes(router, brandHandler, tokenIssuer)
 	changeService.Register(brandpresentation.BrandEntity, brandpresentation.BrandChanges{Repo: brandpresentation.NewBrandStore})
 
@@ -361,7 +361,7 @@ func main() {
 	hppagepresentation.RegisterRoutes(router, hpPageHandler, tokenIssuer)
 
 	attributeDefinitionRepo := attributeinfra.NewPostgresAttributeDefinitionRepository(pool)
-	attributeDefinitionHandler := attributepresentation.NewAttributeDefinitionHandler(attributeDefinitionRepo)
+	attributeDefinitionHandler := attributepresentation.NewAttributeDefinitionHandler(attributeDefinitionRepo, changeService)
 	attributepresentation.RegisterRoutes(router, attributeDefinitionHandler, tokenIssuer)
 	changeService.Register(attributepresentation.AttributeEntity, attributepresentation.AttributeChanges{Repo: attributepresentation.NewAttributeStore})
 
@@ -406,12 +406,12 @@ func main() {
 	servicepresentation.RegisterRoutes(router, serviceHandler, tokenIssuer)
 
 	groupRepo := groupinfra.NewPostgresGroupRepository(pool)
-	groupHandler := grouppresentation.NewGroupHandler(groupRepo)
+	groupHandler := grouppresentation.NewGroupHandler(groupRepo, changeService)
 	grouppresentation.RegisterRoutes(router, groupHandler, tokenIssuer)
 	changeService.Register(grouppresentation.GroupEntity, grouppresentation.GroupChanges{Repo: grouppresentation.NewGroupStore})
 
 	categoryRepo := categoryinfra.NewPostgresCategoryRepository(pool)
-	categoryHandler := categorypresentation.NewCategoryHandler(categoryRepo)
+	categoryHandler := categorypresentation.NewCategoryHandler(categoryRepo, changeService)
 	categorypresentation.RegisterRoutes(router, categoryHandler, tokenIssuer)
 	changeService.Register(categorypresentation.CategoryEntity, categorypresentation.CategoryChanges{Repo: categorypresentation.NewCategoryStore})
 

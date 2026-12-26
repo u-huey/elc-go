@@ -63,6 +63,15 @@ func Submit(w http.ResponseWriter, r *http.Request, svc *application.Service, en
 	httpserver.WriteJSON(w, http.StatusAccepted, SubmittedResponse{ChangeID: c.ID, EntityID: c.EntityID})
 }
 
+func SubmitBody(w http.ResponseWriter, r *http.Request, svc *application.Service, entityType string, action domain.Action, entityID string) {
+	var body json.RawMessage
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		httpserver.WriteError(w, apperr.NewValidationError("invalid JSON body", nil))
+		return
+	}
+	Submit(w, r, svc, entityType, action, entityID, body)
+}
+
 func (h *Handler) List(w http.ResponseWriter, r *http.Request) {
 	actor, _ := httpserver.UserIDFromContext(r.Context())
 	query := r.URL.Query()
