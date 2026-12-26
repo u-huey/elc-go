@@ -406,6 +406,7 @@ func main() {
 
 	serviceRepo := serviceinfra.NewPostgresServiceRepository(pool)
 	serviceHandler := servicepresentation.NewServiceHandler(serviceRepo)
+	changeService.Register(servicepresentation.ServiceEntity, servicepresentation.ServiceChanges{Repo: servicepresentation.NewServiceStore})
 	servicepresentation.RegisterRoutes(router, serviceHandler, tokenIssuer)
 
 	groupRepo := groupinfra.NewPostgresGroupRepository(pool)
@@ -432,6 +433,7 @@ func main() {
 	projectpresentation.RegisterRoutes(router, projectHandler, tokenIssuer)
 
 	projectTypeRepo := projecttypeinfra.NewPostgresProjectTypeRepository(pool)
+	changeService.Register(projecttypepresentation.ProjectTypeEntity, projecttypepresentation.ProjectTypeChanges{Repo: projecttypepresentation.NewProjectTypeStore})
 	projectTypeHandler := projecttypepresentation.NewProjectTypeHandler(projectTypeRepo)
 	projecttypepresentation.RegisterRoutes(router, projectTypeHandler, tokenIssuer)
 

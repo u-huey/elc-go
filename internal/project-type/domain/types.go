@@ -152,6 +152,10 @@ func (p *ProjectType) CreatedAt() time.Time     { return p.createdAt }
 func (p *ProjectType) UpdatedAt() time.Time     { return p.updatedAt }
 func (p *ProjectType) DeletedAt() *time.Time    { return p.deletedAt }
 
+func (p *ProjectType) AssignID(id string) {
+	p.id = id
+}
+
 func (p *ProjectType) IsDeleted() bool {
 	return p.deletedAt != nil
 }
@@ -254,6 +258,7 @@ func validateSlug(slug string) []string {
 }
 
 type CreateProjectTypeInput struct {
+	ID              string
 	Name            string
 	Slug            string
 	Image           *string

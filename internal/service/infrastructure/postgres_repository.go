@@ -3,24 +3,25 @@ package infrastructure
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/u-huey/elc-go/internal/platform/db"
 	"github.com/u-huey/elc-go/internal/platform/media"
 	"github.com/u-huey/elc-go/internal/service/domain"
 )
 
 type PostgresServiceRepository struct {
-	pool *pgxpool.Pool
+	pool db.Querier
 }
 
 var _ domain.ServiceRepository = (*PostgresServiceRepository)(nil)
 
-func NewPostgresServiceRepository(pool *pgxpool.Pool) *PostgresServiceRepository {
+func NewPostgresServiceRepository(pool db.Querier) *PostgresServiceRepository {
 	return &PostgresServiceRepository{pool: pool}
 }
 
@@ -111,9 +112,9 @@ func (r *PostgresServiceRepository) Create(ctx context.Context, service *domain.
 	query := `
 		INSERT INTO services (
 			title, title_align, slug, labels, line, brief_prompts, description, content, images,
-			meta_title, meta_description, is_published, order_index, brief_fields
+			meta_title, meta_description, is_published, order_index, brief_fields, id
 		)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, COALESCE(NULLIF($15, '')::uuid, gen_random_uuid()))
 		RETURNING id, title, title_align, slug, labels, line, brief_prompts, brief_fields, description, content, images,
 			meta_title, meta_description, is_published, order_index, created_at, updated_at, deleted_at`
 
@@ -131,7 +132,7 @@ func (r *PostgresServiceRepository) Create(ctx context.Context, service *domain.
 		service.Labels(), service.Line(), service.BriefPrompts(),
 		service.Description(), service.Content(), imagesJSON,
 		service.MetaTitle(), service.MetaDescription(), service.IsPublished(), service.OrderIndex(),
-		briefFieldsJSON,
+		briefFieldsJSON, service.ID(),
 	)
 	created, err := scanService(row)
 	if err != nil {
@@ -194,6 +195,17 @@ func (r *PostgresServiceRepository) Restore(ctx context.Context, id string) erro
 		return fmt.Errorf("service repository restore: %w", err)
 	}
 	return nil
+}
+
+func (r *PostgresServiceRepository) Lock(ctx context.Context, id string) (*domain.ServiceWithRelations, error) {
+	found, err := scanServiceWithRelations(r.pool.QueryRow(ctx, selectWithRelations+" WHERE s.id = $1 FOR UPDATE OF s", id))
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("service repository lock: %w", err)
+	}
+	return found, nil
 }
 
 func buildFilterConditions(filter domain.ServiceFilter) ([]string, []any) {

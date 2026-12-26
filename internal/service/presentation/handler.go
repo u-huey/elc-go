@@ -107,16 +107,7 @@ func (h *ServiceHandler) Create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	input := domain.CreateServiceInput{
-		Title: req.Title, TitleAlign: req.TitleAlign, Slug: req.Slug,
-		Labels: req.Labels,
-		Line:   req.Line, BriefPrompts: req.BriefPrompts, BriefFields: toBriefFieldDomainList(req.BriefFields), CategoryIDs: req.CategoryIDs,
-		Description: req.Description, Content: req.Content,
-		Images: toImageAssetDomainList(req.Images), MetaTitle: req.MetaTitle, MetaDescription: req.MetaDescription,
-		IsPublished: req.IsPublished, OrderIndex: req.OrderIndex,
-	}
-
-	s, err := application.CreateService(r.Context(), h.repo, input)
+	s, err := application.CreateService(r.Context(), h.repo, toCreateServiceInput(req))
 	if err != nil {
 		httpserver.WriteError(w, err)
 		return
@@ -134,16 +125,7 @@ func (h *ServiceHandler) Update(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	input := domain.UpdateServiceInput{
-		ID: id, Title: req.Title, TitleAlign: req.TitleAlign, Slug: req.Slug,
-		Labels: req.Labels,
-		Line:   req.Line, BriefPrompts: req.BriefPrompts, BriefFields: toBriefFieldDomainList(req.BriefFields), CategoryIDs: req.CategoryIDs,
-		Description: req.Description, Content: req.Content,
-		Images: toImageAssetDomainList(req.Images), MetaTitle: req.MetaTitle, MetaDescription: req.MetaDescription,
-		IsPublished: req.IsPublished, OrderIndex: req.OrderIndex,
-	}
-
-	s, err := application.UpdateService(r.Context(), h.repo, input)
+	s, err := application.UpdateService(r.Context(), h.repo, toUpdateServiceInput(id, req))
 	if err != nil {
 		httpserver.WriteError(w, err)
 		return
@@ -172,4 +154,45 @@ func (h *ServiceHandler) Restore(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.WriteHeader(http.StatusNoContent)
+}
+
+func toCreateServiceInput(req createServiceRequest) domain.CreateServiceInput {
+	return domain.CreateServiceInput{
+		Title:           req.Title,
+		TitleAlign:      req.TitleAlign,
+		Slug:            req.Slug,
+		Labels:          req.Labels,
+		Line:            req.Line,
+		BriefPrompts:    req.BriefPrompts,
+		BriefFields:     toBriefFieldDomainList(req.BriefFields),
+		CategoryIDs:     req.CategoryIDs,
+		Description:     req.Description,
+		Content:         req.Content,
+		Images:          toImageAssetDomainList(req.Images),
+		MetaTitle:       req.MetaTitle,
+		MetaDescription: req.MetaDescription,
+		IsPublished:     req.IsPublished,
+		OrderIndex:      req.OrderIndex,
+	}
+}
+
+func toUpdateServiceInput(id string, req updateServiceRequest) domain.UpdateServiceInput {
+	return domain.UpdateServiceInput{
+		ID:              id,
+		Title:           req.Title,
+		TitleAlign:      req.TitleAlign,
+		Slug:            req.Slug,
+		Labels:          req.Labels,
+		Line:            req.Line,
+		BriefPrompts:    req.BriefPrompts,
+		BriefFields:     toBriefFieldDomainList(req.BriefFields),
+		CategoryIDs:     req.CategoryIDs,
+		Description:     req.Description,
+		Content:         req.Content,
+		Images:          toImageAssetDomainList(req.Images),
+		MetaTitle:       req.MetaTitle,
+		MetaDescription: req.MetaDescription,
+		IsPublished:     req.IsPublished,
+		OrderIndex:      req.OrderIndex,
+	}
 }
