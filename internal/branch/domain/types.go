@@ -96,6 +96,10 @@ func NewBranch(
 		return nil, apperr.NewValidationError("validation failed", fields)
 	}
 
+	if len(description) == 0 {
+		description = json.RawMessage(`{}`)
+	}
+
 	now := time.Now()
 	return &Branch{
 		name:            name,
