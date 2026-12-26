@@ -52,14 +52,17 @@ func (s *Service) Submit(ctx context.Context, in SubmitInput) (*domain.Change, e
 		if c == nil {
 			event = "submitted"
 			c = &domain.Change{EntityType: in.EntityType, EntityID: in.EntityID, RequestedBy: in.Actor}
-		} else if err := c.CheckAuthor(in.Actor); err != nil {
-			return err
 		}
-		c.Action, c.Payload, c.Before, c.Title = in.Action, in.Payload, before, title
-		c.Submit(in.Actor)
 		if err := s.addContributors(ctx, q, c); err != nil {
 			return err
 		}
+		if event == "edited" {
+			if err := c.CheckAuthor(in.Actor); err != nil {
+				return err
+			}
+		}
+		c.Action, c.Payload, c.Before, c.Title = in.Action, in.Payload, before, title
+		c.Submit(in.Actor)
 		return save(ctx, repo, c, domain.Event{Name: event, Actor: in.Actor})
 	})
 	if err != nil {
@@ -75,9 +78,6 @@ func (s *Service) Edit(ctx context.Context, id, actor string, version int, paylo
 	}
 	if !current.Open() {
 		return nil, domain.ErrNotPending
-	}
-	if err := current.CheckAuthor(actor); err != nil {
-		return nil, err
 	}
 	if current.Action != domain.ActionCreate && current.Action != domain.ActionUpdate {
 		payload = nil
@@ -111,8 +111,14 @@ func (s *Service) Edit(ctx context.Context, id, actor string, version int, paylo
 			return domain.Event{}, domain.ErrVersionMismatch
 		}
 		c.EntityID, c.Payload, c.Before, c.Title = entityID, payload, before, title
+		if err := s.addContributors(ctx, q, c); err != nil {
+			return domain.Event{}, err
+		}
+		if err := c.CheckAuthor(actor); err != nil {
+			return domain.Event{}, err
+		}
 		c.Submit(actor)
-		return domain.Event{Name: "edited", Actor: actor}, s.addContributors(ctx, q, c)
+		return domain.Event{Name: "edited", Actor: actor}, nil
 	})
 }
 

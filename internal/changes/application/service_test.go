@@ -166,6 +166,33 @@ func TestOpenChange_OnlyAuthorsOverwrite(t *testing.T) {
 	}
 }
 
+type drafted struct {
+	*memory
+	writers []string
+}
+
+func (d *drafted) Contributors(context.Context, db.Querier, string) ([]string, error) {
+	return d.writers, nil
+}
+
+func TestOpenChange_LaterContributorMayOverwrite(t *testing.T) {
+	ctx := context.Background()
+	s, m := newService()
+	d := &drafted{memory: m}
+	s.Register("thing", d)
+	c := submit(t, s, "author", "mới")
+	d.writers = []string{"editor"}
+	got := submit(t, s, "editor", "thêm dòng")
+	if got.ID != c.ID || !got.HasAuthor("editor") {
+		t.Fatalf("submit: %+v", got)
+	}
+	d.writers = []string{"third"}
+	payload, _ := json.Marshal("sửa")
+	if _, err := s.Edit(ctx, c.ID, "third", got.Version, payload); err != nil {
+		t.Fatalf("edit: %v", err)
+	}
+}
+
 func TestApprove_BaseChanged(t *testing.T) {
 	s, m := newService()
 	c := submit(t, s, "author", "mới")
