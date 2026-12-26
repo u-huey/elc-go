@@ -391,6 +391,7 @@ func main() {
 
 	catalogPageRepo := productInfra.NewPostgresCatalogPageRepository(pool)
 	catalogPageHandler := productPresentation.NewCatalogPageHandler(catalogPageRepo)
+	changeService.Register(productPresentation.CatalogPageEntity, productPresentation.CatalogPageChanges{Repo: productPresentation.NewCatalogPageStore})
 	productPresentation.RegisterCatalogPageRoutes(router, catalogPageHandler, tokenIssuer)
 
 	recentlyViewedRepo := recentlyviewedinfra.NewPostgresRecentlyViewedRepository(pool)
@@ -421,6 +422,7 @@ func main() {
 
 	pageRepo := pageinfra.NewPostgresPageRepository(pool)
 	pageHandler := pagepresentation.NewPageHandler(pageRepo)
+	changeService.Register(pagepresentation.PageEntity, pagepresentation.PageChanges{Repo: pagepresentation.NewPageStore})
 	pagepresentation.RegisterRoutes(router, pageHandler, tokenIssuer)
 
 	projectRepo := projectinfra.NewPostgresProjectRepository(pool)
@@ -433,6 +435,7 @@ func main() {
 
 	newsRepo := newsinfra.NewPostgresNewsRepository(pool)
 	newsHandler := newspresentation.NewNewsHandler(newsRepo)
+	changeService.Register(newspresentation.NewsEntity, newspresentation.NewsChanges{Repo: newspresentation.NewNewsStore})
 	newspresentation.RegisterRoutes(router, newsHandler, tokenIssuer)
 
 	uploadHandler := uploadpresentation.NewUploadHandler(uploader, uploadinfra.NewImageCropper())

@@ -119,21 +119,7 @@ func (h *NewsHandler) Create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	input := domain.CreateNewsInput{
-		Title:           req.Title,
-		TitleAlign:      req.TitleAlign,
-		Slug:            req.Slug,
-		Images:          toImageAssetDomainList(req.Images),
-		Content:         req.Content,
-		Excerpt:         req.Excerpt,
-		CategoryID:      req.CategoryID,
-		IsPublished:     req.IsPublished,
-		MetaTitle:       req.MetaTitle,
-		MetaDescription: req.MetaDescription,
-		OrderIndex:      req.OrderIndex,
-	}
-
-	n, err := application.CreateNews(r.Context(), h.repo, input)
+	n, err := application.CreateNews(r.Context(), h.repo, toCreateNewsInput(req))
 	if err != nil {
 		httpserver.WriteError(w, err)
 		return
@@ -151,22 +137,7 @@ func (h *NewsHandler) Update(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	input := domain.UpdateNewsInput{
-		ID:              id,
-		Title:           req.Title,
-		TitleAlign:      req.TitleAlign,
-		Slug:            req.Slug,
-		Images:          toImageAssetDomainList(req.Images),
-		Content:         req.Content,
-		Excerpt:         req.Excerpt,
-		CategoryID:      req.CategoryID,
-		IsPublished:     req.IsPublished,
-		MetaTitle:       req.MetaTitle,
-		MetaDescription: req.MetaDescription,
-		OrderIndex:      req.OrderIndex,
-	}
-
-	n, err := application.UpdateNews(r.Context(), h.repo, input)
+	n, err := application.UpdateNews(r.Context(), h.repo, toUpdateNewsInput(id, req))
 	if err != nil {
 		httpserver.WriteError(w, err)
 		return
@@ -195,4 +166,37 @@ func (h *NewsHandler) Restore(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.WriteHeader(http.StatusNoContent)
+}
+
+func toCreateNewsInput(req createNewsRequest) domain.CreateNewsInput {
+	return domain.CreateNewsInput{
+		Title:           req.Title,
+		TitleAlign:      req.TitleAlign,
+		Slug:            req.Slug,
+		Images:          toImageAssetDomainList(req.Images),
+		Content:         req.Content,
+		Excerpt:         req.Excerpt,
+		CategoryID:      req.CategoryID,
+		IsPublished:     req.IsPublished,
+		MetaTitle:       req.MetaTitle,
+		MetaDescription: req.MetaDescription,
+		OrderIndex:      req.OrderIndex,
+	}
+}
+
+func toUpdateNewsInput(id string, req updateNewsRequest) domain.UpdateNewsInput {
+	return domain.UpdateNewsInput{
+		ID:              id,
+		Title:           req.Title,
+		TitleAlign:      req.TitleAlign,
+		Slug:            req.Slug,
+		Images:          toImageAssetDomainList(req.Images),
+		Content:         req.Content,
+		Excerpt:         req.Excerpt,
+		CategoryID:      req.CategoryID,
+		IsPublished:     req.IsPublished,
+		MetaTitle:       req.MetaTitle,
+		MetaDescription: req.MetaDescription,
+		OrderIndex:      req.OrderIndex,
+	}
 }
