@@ -121,9 +121,30 @@ func (s *Service) requireApprover(ctx context.Context, actor string) error {
 func applyError(err error) error {
 	var pgErr *pgconn.PgError
 	if errors.As(err, &pgErr) && strings.HasPrefix(pgErr.Code, "23") {
-		return apperr.NewConflictError("dữ liệu trùng hoặc không còn hợp lệ: " + pgErr.ConstraintName + " " + pgErr.Message)
+		return apperr.NewConflictError(constraintMessage(pgErr))
 	}
 	return err
+}
+
+func constraintMessage(err *pgconn.PgError) string {
+	switch {
+	case err.TableName == "" && err.ConstraintName == "":
+		return err.Message
+	case err.Code == "23503":
+		return "nội dung liên quan không còn tồn tại"
+	case err.Code != "23505":
+		return "dữ liệu thiếu hoặc không hợp lệ"
+	}
+	key := strings.TrimPrefix(err.ConstraintName, err.TableName+"_")
+	switch {
+	case strings.Contains(key, "slug"):
+		return "đường dẫn (slug) đã được dùng"
+	case strings.Contains(key, "name"):
+		return "tên đã được dùng"
+	case strings.Contains(key, "code"), strings.Contains(key, "sku"), strings.Contains(key, "mpn"):
+		return "mã đã được dùng"
+	}
+	return "dữ liệu bị trùng với nội dung đã có"
 }
 
 func applyFailed(err error) error {
