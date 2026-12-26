@@ -385,6 +385,20 @@ func toProductOptionInputList(dtos []productOptionRequestDTO) []domain.ProductOp
 	return result
 }
 
+type optionalPrice struct {
+	sent  bool
+	value *int64
+}
+
+func (p *optionalPrice) UnmarshalJSON(raw []byte) error {
+	p.sent = true
+	return json.Unmarshal(raw, &p.value)
+}
+
+func (p optionalPrice) MarshalJSON() ([]byte, error) {
+	return json.Marshal(p.value)
+}
+
 type productVariantRequestDTO struct {
 	MPN              string                       `json:"mpn"`
 	SKU              *string                      `json:"sku,omitempty"`
@@ -392,7 +406,7 @@ type productVariantRequestDTO struct {
 	IsDefault        bool                         `json:"is_default"`
 	IsComponentOnly  bool                         `json:"is_component_only"`
 	StockStatus      string                       `json:"stock_status"`
-	CostPrice        *int64                       `json:"cost_price,omitempty"`
+	CostPrice        optionalPrice                `json:"cost_price,omitzero"`
 	OriginalPrice    int64                        `json:"original_price"`
 	SalePrice        *int64                       `json:"sale_price,omitempty"`
 	DiscountPercent  float64                      `json:"discount_percent"`
@@ -408,7 +422,7 @@ func toProductVariantInputList(dtos []productVariantRequestDTO) []domain.Product
 	for i, d := range dtos {
 		result[i] = domain.ProductVariantInput{
 			MPN: d.MPN, SKU: d.SKU, GTIN: d.GTIN, IsDefault: d.IsDefault, IsComponentOnly: d.IsComponentOnly,
-			StockStatus: d.StockStatus, CostPrice: d.CostPrice,
+			StockStatus: d.StockStatus, CostPrice: d.CostPrice.value, KeepCostPrice: !d.CostPrice.sent,
 			OriginalPrice: d.OriginalPrice, SalePrice: d.SalePrice, DiscountPercent: d.DiscountPercent,
 			Weight: d.Weight, IsActive: d.IsActive, OrderIndex: d.OrderIndex,
 			OptionSelections: toVariantOptionSelectionDomainList(d.OptionSelections),

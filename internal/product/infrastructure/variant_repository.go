@@ -3,6 +3,7 @@ package infrastructure
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -281,6 +282,29 @@ func clearProductVariantTree(ctx context.Context, tx pgx.Tx, productID string) e
 		return fmt.Errorf("product repository clearVariantTree (variants): %w", err)
 	}
 	return nil
+}
+
+func keepCostPrices(ctx context.Context, tx pgx.Tx, productID string, variants []domain.ProductVariantInput) ([]domain.ProductVariantInput, error) {
+	rows, err := tx.Query(ctx, "SELECT mpn, cost_price FROM product_variants WHERE product_id = $1 AND deleted_at IS NULL FOR UPDATE", productID)
+	if err != nil {
+		return nil, fmt.Errorf("product repository keepCostPrices: %w", err)
+	}
+	current := map[string]*int64{}
+	var mpn string
+	var cost *int64
+	if _, err := pgx.ForEachRow(rows, []any{&mpn, &cost}, func() error {
+		current[mpn] = cost
+		return nil
+	}); err != nil {
+		return nil, fmt.Errorf("product repository keepCostPrices: %w", err)
+	}
+	out := slices.Clone(variants)
+	for i := range out {
+		if out[i].KeepCostPrice {
+			out[i].CostPrice = current[out[i].MPN]
+		}
+	}
+	return out, nil
 }
 
 // writeProductVariantTree inserts options+values, then variants, then

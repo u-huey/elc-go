@@ -291,6 +291,7 @@ type ProductVariantInput struct {
 	IsComponentOnly  bool // inverse of is_standalone; false (zero value) is the correct default
 	StockStatus      string
 	CostPrice        *int64
+	KeepCostPrice    bool
 	OriginalPrice    int64
 	SalePrice        *int64
 	DiscountPercent  float64
