@@ -40,6 +40,8 @@ var (
 	categoryUpdateFields = changes.JSONFields(reflect.TypeOf(updateCategoryRequest{}))
 )
 
+var categoryClearable = []string{"group_id", "image_url", "meta_title", "meta_description"}
+
 func (c CategoryChanges) Snapshot(ctx context.Context, q db.Querier, id string) (*changes.Snapshot, error) {
 	repo := c.Repo(q)
 	category, err := repo.Lock(ctx, id)
@@ -54,7 +56,7 @@ func (c CategoryChanges) Snapshot(ctx context.Context, q db.Querier, id string) 
 }
 
 func (c CategoryChanges) Normalize(action changes.Action, payload json.RawMessage) (json.RawMessage, error) {
-	out, err := changes.CanonicalRequest(action, payload, categoryCreateFields, categoryUpdateFields)
+	out, err := changes.CanonicalRequest(action, payload, categoryCreateFields, categoryUpdateFields, categoryClearable...)
 	if err != nil || action != changes.ActionCreate {
 		return out, err
 	}
@@ -94,11 +96,15 @@ func (c CategoryChanges) Apply(ctx context.Context, q db.Querier, action changes
 	}
 	switch action {
 	case changes.ActionUpdate:
+		payload, err := changes.BlankNulls(payload, categoryClearable...)
+		if err != nil {
+			return err
+		}
 		var req updateCategoryRequest
 		if err := changes.Decode(payload, &req); err != nil {
 			return err
 		}
-		_, err := application.UpdateCategory(ctx, repo, toUpdateCategoryInput(id, req))
+		_, err = application.UpdateCategory(ctx, repo, toUpdateCategoryInput(id, req))
 		return err
 	case changes.ActionDelete:
 		return application.DeleteCategory(ctx, repo, id)

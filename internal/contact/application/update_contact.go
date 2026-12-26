@@ -5,6 +5,7 @@ import (
 
 	"github.com/u-huey/elc-go/internal/contact/domain"
 	"github.com/u-huey/elc-go/internal/platform/apperr"
+	"github.com/u-huey/elc-go/internal/platform/blank"
 )
 
 func UpdateContact(ctx context.Context, repo domain.ContactRepository, input domain.UpdateContactInput) (*domain.Contact, error) {
@@ -27,7 +28,7 @@ func UpdateContact(ctx context.Context, repo domain.ContactRepository, input dom
 		}
 	}
 	if input.Label != nil {
-		if err := contact.UpdateLabel(input.Label); err != nil {
+		if err := contact.UpdateLabel(blank.ToNil(input.Label)); err != nil {
 			return nil, err
 		}
 	}

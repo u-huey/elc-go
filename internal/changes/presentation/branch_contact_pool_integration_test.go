@@ -87,7 +87,7 @@ func TestContactThroughPool(t *testing.T) {
 	row := func() string {
 		return p.scalar("SELECT concat_ws('|', type, label, is_active, order_index) FROM contacts WHERE id = $1", id)
 	}
-	updated := p.apply("contact", changes.ActionUpdate, id, `{"order_index":5,"label":null}`)
+	updated := p.apply("contact", changes.ActionUpdate, id, `{"order_index":5}`)
 	if want := "phone|Bán hàng|t|5"; row() != want {
 		t.Errorf("partial update: want %q got %q", want, row())
 	}

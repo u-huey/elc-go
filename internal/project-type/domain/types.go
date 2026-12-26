@@ -6,6 +6,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/u-huey/elc-go/internal/platform/apperr"
+	"github.com/u-huey/elc-go/internal/platform/blank"
 	"github.com/u-huey/elc-go/internal/platform/seo"
 )
 
@@ -190,21 +191,21 @@ func (p *ProjectType) Update(input UpdateProjectTypeInput) error {
 		changed = true
 	}
 	if input.Image != nil {
-		p.image = input.Image
+		p.image = blank.ToNil(input.Image)
 		changed = true
 	}
 	if input.MetaTitle != nil && !seo.Unchanged(p.metaTitle, input.MetaTitle) {
 		if errs := seo.ValidateMetaTitle(input.MetaTitle); len(errs) > 0 {
 			return apperr.NewValidationError("validation failed", map[string][]string{"metaTitle": errs})
 		}
-		p.metaTitle = input.MetaTitle
+		p.metaTitle = blank.ToNil(input.MetaTitle)
 		changed = true
 	}
 	if input.MetaDescription != nil && !seo.Unchanged(p.metaDescription, input.MetaDescription) {
 		if errs := seo.ValidateMetaDescription(input.MetaDescription); len(errs) > 0 {
 			return apperr.NewValidationError("validation failed", map[string][]string{"metaDescription": errs})
 		}
-		p.metaDescription = input.MetaDescription
+		p.metaDescription = blank.ToNil(input.MetaDescription)
 		changed = true
 	}
 	if input.Content != nil {

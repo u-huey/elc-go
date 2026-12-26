@@ -34,6 +34,8 @@ var (
 	contactUpdateFields = changes.JSONFields(reflect.TypeOf(updateContactRequest{}))
 )
 
+var contactClearable = []string{"label"}
+
 func (c ContactChanges) Snapshot(ctx context.Context, q db.Querier, id string) (*changes.Snapshot, error) {
 	contact, err := c.Repo(q).Lock(ctx, id)
 	if err != nil || contact == nil {
@@ -47,7 +49,7 @@ func (c ContactChanges) Snapshot(ctx context.Context, q db.Querier, id string) (
 }
 
 func (c ContactChanges) Normalize(action changes.Action, payload json.RawMessage) (json.RawMessage, error) {
-	return changes.CanonicalRequest(action, payload, contactCreateFields, contactUpdateFields)
+	return changes.CanonicalRequest(action, payload, contactCreateFields, contactUpdateFields, contactClearable...)
 }
 
 func (c ContactChanges) Apply(ctx context.Context, q db.Querier, action changes.Action, id string, payload json.RawMessage) error {
@@ -72,11 +74,15 @@ func (c ContactChanges) Apply(ctx context.Context, q db.Querier, action changes.
 	}
 	switch action {
 	case changes.ActionUpdate:
+		payload, err := changes.BlankNulls(payload, contactClearable...)
+		if err != nil {
+			return err
+		}
 		var req updateContactRequest
 		if err := changes.Decode(payload, &req); err != nil {
 			return err
 		}
-		_, err := application.UpdateContact(ctx, repo, toUpdateContactInput(id, req))
+		_, err = application.UpdateContact(ctx, repo, toUpdateContactInput(id, req))
 		return err
 	case changes.ActionDelete:
 		return application.DeleteContact(ctx, repo, id)

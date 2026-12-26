@@ -38,6 +38,8 @@ var (
 	groupUpdateFields = changes.JSONFields(reflect.TypeOf(updateGroupRequest{}))
 )
 
+var groupClearable = []string{"image_url", "meta_title", "meta_description"}
+
 func (c GroupChanges) Snapshot(ctx context.Context, q db.Querier, id string) (*changes.Snapshot, error) {
 	repo := c.Repo(q)
 	group, err := repo.Lock(ctx, id)
@@ -52,7 +54,7 @@ func (c GroupChanges) Snapshot(ctx context.Context, q db.Querier, id string) (*c
 }
 
 func (c GroupChanges) Normalize(action changes.Action, payload json.RawMessage) (json.RawMessage, error) {
-	out, err := changes.CanonicalRequest(action, payload, groupCreateFields, groupUpdateFields)
+	out, err := changes.CanonicalRequest(action, payload, groupCreateFields, groupUpdateFields, groupClearable...)
 	if err != nil || action != changes.ActionCreate {
 		return out, err
 	}
@@ -92,11 +94,15 @@ func (c GroupChanges) Apply(ctx context.Context, q db.Querier, action changes.Ac
 	}
 	switch action {
 	case changes.ActionUpdate:
+		payload, err := changes.BlankNulls(payload, groupClearable...)
+		if err != nil {
+			return err
+		}
 		var req updateGroupRequest
 		if err := changes.Decode(payload, &req); err != nil {
 			return err
 		}
-		_, err := application.UpdateGroup(ctx, repo, toUpdateGroupInput(id, req))
+		_, err = application.UpdateGroup(ctx, repo, toUpdateGroupInput(id, req))
 		return err
 	case changes.ActionDelete:
 		return application.DeleteGroup(ctx, repo, id)

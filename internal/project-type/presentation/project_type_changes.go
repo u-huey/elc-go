@@ -43,6 +43,8 @@ var (
 	projectTypeUpdateFields = changes.JSONFields(reflect.TypeOf(updateProjectTypeRequest{}))
 )
 
+var projectTypeClearable = []string{"image", "meta_title", "meta_description"}
+
 func (c ProjectTypeChanges) Snapshot(ctx context.Context, q db.Querier, id string) (*changes.Snapshot, error) {
 	repo := c.Repo(q)
 	projectType, err := repo.Lock(ctx, id)
@@ -63,7 +65,7 @@ func (c ProjectTypeChanges) Snapshot(ctx context.Context, q db.Querier, id strin
 }
 
 func (c ProjectTypeChanges) Normalize(action changes.Action, payload json.RawMessage) (json.RawMessage, error) {
-	out, err := changes.CanonicalRequest(action, payload, projectTypeCreateFields, projectTypeUpdateFields)
+	out, err := changes.CanonicalRequest(action, payload, projectTypeCreateFields, projectTypeUpdateFields, projectTypeClearable...)
 	if err != nil {
 		return nil, err
 	}
@@ -100,11 +102,15 @@ func (c ProjectTypeChanges) Apply(ctx context.Context, q db.Querier, action chan
 	}
 	switch action {
 	case changes.ActionUpdate:
+		payload, err := changes.BlankNulls(payload, projectTypeClearable...)
+		if err != nil {
+			return err
+		}
 		var req updateProjectTypeRequest
 		if err := changes.Decode(payload, &req); err != nil {
 			return err
 		}
-		_, err := application.UpdateProjectType(ctx, repo, toUpdateProjectTypeInput(id, req))
+		_, err = application.UpdateProjectType(ctx, repo, toUpdateProjectTypeInput(id, req))
 		return err
 	case changes.ActionDelete:
 		return application.DeleteProjectType(ctx, repo, id)

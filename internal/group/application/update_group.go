@@ -5,6 +5,7 @@ import (
 
 	"github.com/u-huey/elc-go/internal/group/domain"
 	"github.com/u-huey/elc-go/internal/platform/apperr"
+	"github.com/u-huey/elc-go/internal/platform/blank"
 	"github.com/u-huey/elc-go/internal/platform/richtext"
 	"github.com/u-huey/elc-go/internal/platform/seo"
 )
@@ -32,15 +33,15 @@ func UpdateGroup(ctx context.Context, repo domain.GroupRepository, input domain.
 		}
 	}
 	if input.ImageURL != nil {
-		g.UpdateImageURL(input.ImageURL)
+		g.UpdateImageURL(blank.ToNil(input.ImageURL))
 	}
 	if input.MetaTitle != nil && !seo.Unchanged(g.MetaTitle(), input.MetaTitle) {
-		if err := g.UpdateMetaTitle(input.MetaTitle); err != nil {
+		if err := g.UpdateMetaTitle(blank.ToNil(input.MetaTitle)); err != nil {
 			return nil, err
 		}
 	}
 	if input.MetaDescription != nil && !seo.Unchanged(g.MetaDescription(), input.MetaDescription) {
-		if err := g.UpdateMetaDescription(input.MetaDescription); err != nil {
+		if err := g.UpdateMetaDescription(blank.ToNil(input.MetaDescription)); err != nil {
 			return nil, err
 		}
 	}

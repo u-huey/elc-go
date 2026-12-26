@@ -6,6 +6,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/u-huey/elc-go/internal/platform/apperr"
+	"github.com/u-huey/elc-go/internal/platform/blank"
 	"github.com/u-huey/elc-go/internal/platform/media"
 	"github.com/u-huey/elc-go/internal/platform/seo"
 	"github.com/u-huey/elc-go/internal/platform/titlealign"
@@ -350,7 +351,7 @@ func (p *Project) Update(input UpdateProjectInput) error {
 		p.Reorder(*input.OrderIndex)
 	}
 	if input.ProjectTypeID != nil {
-		p.projectTypeID = input.ProjectTypeID
+		p.projectTypeID = blank.ToNil(input.ProjectTypeID)
 		changed = true
 	}
 	if input.ClientName != nil {
@@ -361,7 +362,7 @@ func (p *Project) Update(input UpdateProjectInput) error {
 		p.location = *input.Location
 		changed = true
 	}
-	if input.CompletedAt != nil {
+	if input.CompletedAt != nil || input.ClearCompletedAt {
 		p.completedAt = input.CompletedAt
 		changed = true
 	}
@@ -476,6 +477,7 @@ type UpdateProjectInput struct {
 	ClientName        *string
 	Location          *string
 	CompletedAt       *time.Time
+	ClearCompletedAt  bool
 	TestimonialQuote  *string
 	TestimonialAuthor *string
 	// Facts nil leaves the typed facts untouched; non-nil replaces them as a
