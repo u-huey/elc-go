@@ -18,6 +18,7 @@ const CategoryEntity = "category"
 type CategoryStore interface {
 	domain.CategoryRepository
 	Lock(ctx context.Context, id string) (*domain.Category, error)
+	DeletedIDBySlug(ctx context.Context, slug string) (string, error)
 	ProjectTypeIDs(ctx context.Context, id string) ([]string, error)
 }
 
@@ -53,7 +54,19 @@ func (c CategoryChanges) Snapshot(ctx context.Context, q db.Querier, id string) 
 }
 
 func (c CategoryChanges) Normalize(action changes.Action, payload json.RawMessage) (json.RawMessage, error) {
-	return changes.CanonicalRequest(action, payload, categoryCreateFields, categoryUpdateFields)
+	out, err := changes.CanonicalRequest(action, payload, categoryCreateFields, categoryUpdateFields)
+	if err != nil || action != changes.ActionCreate {
+		return out, err
+	}
+	return changes.Complete(out, categoryCreateFields)
+}
+
+func (c CategoryChanges) Revives(ctx context.Context, q db.Querier, payload json.RawMessage) (string, error) {
+	var req createCategoryRequest
+	if err := changes.Decode(payload, &req); err != nil {
+		return "", err
+	}
+	return c.Repo(q).DeletedIDBySlug(ctx, req.Slug)
 }
 
 func (c CategoryChanges) Apply(ctx context.Context, q db.Querier, action changes.Action, id string, payload json.RawMessage) error {
@@ -62,6 +75,9 @@ func (c CategoryChanges) Apply(ctx context.Context, q db.Querier, action changes
 		var req createCategoryRequest
 		if err := changes.Decode(payload, &req); err != nil {
 			return err
+		}
+		if string(req.Content) == "null" {
+			req.Content = nil
 		}
 		input := toCreateCategoryInput(req)
 		input.ID = id

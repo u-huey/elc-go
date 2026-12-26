@@ -221,17 +221,75 @@ func TestGroupDeleteShowsAndCascades(t *testing.T) {
 	p.apply("category_group", changes.ActionRestore, group, "")
 }
 
-func TestRecreateDeletedSlugMakesNewRow(t *testing.T) {
+func TestCreateRevivesTheDeletedRowWithThatSlug(t *testing.T) {
 	p := newPool(t)
-	for _, entity := range []string{"category", "category_group"} {
-		body := fmt.Sprintf(`{"name":"N","slug":"%s-%s"}`, p.slug, entity)
-		old := p.apply(entity, changes.ActionCreate, "", body).EntityID
+	for entity, table := range map[string]string{"category": "categories", "category_group": "group_categories"} {
+		slug := p.slug + "-" + entity
+		body := fmt.Sprintf(`{"name":"Mới","slug":"%s"}`, slug)
+		old := p.apply(entity, changes.ActionCreate, "", fmt.Sprintf(`{"name":"Cũ","slug":"%s","image_url":"a.webp","is_hidden":true,"content":{"type":"doc"}}`, slug)).EntityID
 		p.apply(entity, changes.ActionDelete, old, "")
-		c := p.apply(entity, changes.ActionCreate, "", body)
-		table := map[string]string{"category": "categories", "category_group": "group_categories"}[entity]
-		state := p.scalar("SELECT string_agg(CASE WHEN deleted_at IS NULL THEN 'live' ELSE 'gone' END, ',' ORDER BY deleted_at NULLS FIRST) FROM "+table+" WHERE id IN ($1, $2)", old, c.EntityID)
-		if state != "live,gone" {
-			t.Errorf("%s: the change must own the row it reports: %s", entity, state)
+
+		c := p.send(entity, changes.ActionCreate, "", body)
+		if c.EntityID != old {
+			t.Fatalf("%s: want the deleted row %s, got %s", entity, old, c.EntityID)
 		}
+		before, payload := fields(t, c.Before), fields(t, c.Payload)
+		if before["image_url"] != "a.webp" || before["deleted_at"] == nil {
+			t.Errorf("%s before: %s", entity, c.Before)
+		}
+		for _, key := range []string{"image_url", "is_hidden", "content"} {
+			if _, ok := payload[key]; !ok {
+				t.Errorf("%s: %s is overwritten, the diff must show it: %s", entity, key, c.Payload)
+			}
+		}
+		if err := p.approve(c); err != nil {
+			t.Fatalf("%s: %v", entity, err)
+		}
+		row := p.scalar("SELECT concat_ws('|', name, image_url IS NULL, is_hidden, content IS NULL, deleted_at IS NULL) FROM "+table+" WHERE id = $1", old)
+		if row != "Mới|t|f|t|t" {
+			t.Errorf("%s revived: %q", entity, row)
+		}
+		if status := p.scalar("SELECT status FROM urls WHERE path = $1", "/san-pham/"+slug); status != "live" {
+			t.Errorf("%s url: %s", entity, status)
+		}
+	}
+}
+
+func TestReviveTargetFollowsTheSlug(t *testing.T) {
+	p := newPool(t)
+	create := func(slug string) string { return fmt.Sprintf(`{"name":"N","slug":"%s"}`, slug) }
+	deleted := func(slug string) string {
+		id := p.apply("category", changes.ActionCreate, "", create(slug)).EntityID
+		p.apply("category", changes.ActionDelete, id, "")
+		return id
+	}
+
+	late := p.send("category", changes.ActionCreate, "", create(p.slug+"-late"))
+	appeared := deleted(p.slug + "-late-x")
+	p.scalar("UPDATE categories SET slug = $2 WHERE id = $1 RETURNING id", appeared, p.slug+"-late")
+	if err := p.approve(late); code(err) != "BASE_CHANGED" {
+		t.Fatalf("a deleted row appeared after submit: %v", err)
+	}
+
+	old := deleted(p.slug + "-old")
+	c := p.send("category", changes.ActionCreate, "", create(p.slug+"-free"))
+	edit := func(slug, want string) {
+		t.Helper()
+		got, err := p.svc.Edit(context.Background(), c.ID, p.writer, c.Version, json.RawMessage(create(slug)))
+		if err != nil {
+			t.Fatalf("edit to %s: %v", slug, err)
+		}
+		c = got
+		if want != "" && c.EntityID != want {
+			t.Fatalf("edit to %s: want %s, got %s", slug, want, c.EntityID)
+		}
+	}
+	edit(p.slug+"-old", old)
+	edit(p.slug+"-other", "")
+	if c.EntityID == old || len(c.Before) != 0 {
+		t.Fatalf("must be a new row again: %s %s", c.EntityID, c.Before)
+	}
+	if err := p.approve(c); err != nil {
+		t.Fatal(err)
 	}
 }

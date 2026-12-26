@@ -94,10 +94,10 @@ func (r *repository) Save(ctx context.Context, c *domain.Change) error {
 	} else {
 		row = r.q.QueryRow(ctx, `
 			UPDATE content_changes SET action = $2, title = $3, payload = $4, before = $5, status = $6,
-				version = $7, authors = $8::text[]::uuid[], decided_by = $9, updated_at = now()
+				version = $7, authors = $8::text[]::uuid[], decided_by = $9, entity_id = $10, updated_at = now()
 			WHERE id = $1
 			RETURNING id, created_at, updated_at, (SELECT `+userName+` FROM users u WHERE u.id = requested_by)`,
-			c.ID, c.Action, c.Title, c.Payload, c.Before, c.Status, c.Version, c.Authors, c.DecidedBy)
+			c.ID, c.Action, c.Title, c.Payload, c.Before, c.Status, c.Version, c.Authors, c.DecidedBy, c.EntityID)
 	}
 	err := row.Scan(&c.ID, &c.CreatedAt, &c.UpdatedAt, &c.RequestedByName)
 	var pgErr *pgconn.PgError

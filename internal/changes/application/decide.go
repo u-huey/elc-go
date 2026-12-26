@@ -28,6 +28,15 @@ func (s *Service) Approve(ctx context.Context, id, actor string, version int) (*
 		if err != nil {
 			return event, err
 		}
+		if r, ok := m.(domain.Reviver); ok && c.Action == domain.ActionCreate {
+			revived, err := r.Revives(ctx, q, c.Payload)
+			if err != nil {
+				return event, err
+			}
+			if revived != "" && revived != c.EntityID {
+				return event, domain.ErrBaseChanged
+			}
+		}
 		current, err := m.Snapshot(ctx, q, c.EntityID)
 		if err != nil {
 			return event, err

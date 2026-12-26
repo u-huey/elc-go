@@ -18,6 +18,7 @@ const GroupEntity = "category_group"
 type GroupStore interface {
 	domain.GroupRepository
 	Lock(ctx context.Context, id string) (*domain.Group, error)
+	DeletedIDBySlug(ctx context.Context, slug string) (string, error)
 	ChildCategories(ctx context.Context, id string) ([]domain.ChildCategory, error)
 }
 
@@ -51,7 +52,19 @@ func (c GroupChanges) Snapshot(ctx context.Context, q db.Querier, id string) (*c
 }
 
 func (c GroupChanges) Normalize(action changes.Action, payload json.RawMessage) (json.RawMessage, error) {
-	return changes.CanonicalRequest(action, payload, groupCreateFields, groupUpdateFields)
+	out, err := changes.CanonicalRequest(action, payload, groupCreateFields, groupUpdateFields)
+	if err != nil || action != changes.ActionCreate {
+		return out, err
+	}
+	return changes.Complete(out, groupCreateFields)
+}
+
+func (c GroupChanges) Revives(ctx context.Context, q db.Querier, payload json.RawMessage) (string, error) {
+	var req createGroupRequest
+	if err := changes.Decode(payload, &req); err != nil {
+		return "", err
+	}
+	return c.Repo(q).DeletedIDBySlug(ctx, req.Slug)
 }
 
 func (c GroupChanges) Apply(ctx context.Context, q db.Querier, action changes.Action, id string, payload json.RawMessage) error {
@@ -60,6 +73,9 @@ func (c GroupChanges) Apply(ctx context.Context, q db.Querier, action changes.Ac
 		var req createGroupRequest
 		if err := changes.Decode(payload, &req); err != nil {
 			return err
+		}
+		if string(req.Content) == "null" {
+			req.Content = nil
 		}
 		input := toCreateGroupInput(req)
 		input.ID = id
