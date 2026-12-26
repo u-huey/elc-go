@@ -4,10 +4,14 @@ import (
 	"context"
 
 	"github.com/u-huey/elc-go/internal/platform/apperr"
+	"github.com/u-huey/elc-go/internal/platform/richtext"
 	"github.com/u-huey/elc-go/internal/project/domain"
 )
 
 func UpdateProject(ctx context.Context, repo domain.ProjectRepository, input domain.UpdateProjectInput) (*domain.Project, error) {
+	if err := richtext.Validate("description", input.Description); err != nil {
+		return nil, err
+	}
 	existing, err := repo.GetByID(ctx, input.ID)
 	if err != nil {
 		return nil, err

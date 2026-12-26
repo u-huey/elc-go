@@ -5,10 +5,14 @@ import (
 
 	"github.com/u-huey/elc-go/internal/news/domain"
 	"github.com/u-huey/elc-go/internal/platform/apperr"
+	"github.com/u-huey/elc-go/internal/platform/richtext"
 	"github.com/u-huey/elc-go/internal/platform/seo"
 )
 
 func UpdateNews(ctx context.Context, repo domain.NewsRepository, input domain.UpdateNewsInput) (*domain.News, error) {
+	if err := richtext.Validate("content", input.Content); err != nil {
+		return nil, err
+	}
 	news, err := repo.GetByID(ctx, input.ID)
 	if err != nil {
 		return nil, err
