@@ -29,6 +29,15 @@ func (s *Service) Submit(ctx context.Context, in SubmitInput) (*domain.Change, e
 		return nil, err
 	}
 	in.Payload = payload
+	if in.Action == domain.ActionCreate {
+		revived, err := s.revived(ctx, in.EntityType, in.Payload)
+		if err != nil {
+			return nil, err
+		}
+		if revived != "" {
+			in.EntityID = revived
+		}
+	}
 	before, title, err := s.dryRun(ctx, in.EntityType, in.Action, in.EntityID, in.Payload)
 	if err != nil {
 		return nil, err
@@ -69,7 +78,20 @@ func (s *Service) Edit(ctx context.Context, id, actor string, version int, paylo
 	if err != nil {
 		return nil, err
 	}
-	before, title, err := s.dryRun(ctx, current.EntityType, current.Action, current.EntityID, payload)
+	entityID := current.EntityID
+	if current.Action == domain.ActionCreate {
+		revived, err := s.revived(ctx, current.EntityType, payload)
+		if err != nil {
+			return nil, err
+		}
+		switch {
+		case revived != "":
+			entityID = revived
+		case len(current.Before) > 0:
+			entityID = uuid.NewString()
+		}
+	}
+	before, title, err := s.dryRun(ctx, current.EntityType, current.Action, entityID, payload)
 	if err != nil {
 		return nil, err
 	}
@@ -80,10 +102,22 @@ func (s *Service) Edit(ctx context.Context, id, actor string, version int, paylo
 		case c.Version != version:
 			return domain.Event{}, domain.ErrVersionMismatch
 		}
-		c.Payload, c.Before, c.Title = payload, before, title
+		c.EntityID, c.Payload, c.Before, c.Title = entityID, payload, before, title
 		c.Submit(actor)
 		return domain.Event{Name: "edited", Actor: actor}, nil
 	})
+}
+
+func (s *Service) revived(ctx context.Context, entityType string, payload json.RawMessage) (id string, err error) {
+	r, ok := s.modules[entityType].(domain.Reviver)
+	if !ok {
+		return "", nil
+	}
+	err = s.store.InTx(ctx, func(_ domain.Repository, q db.Querier) error {
+		id, err = r.Revives(ctx, q, payload)
+		return err
+	})
+	return id, err
 }
 
 var errDryRun = errors.New("dry run")

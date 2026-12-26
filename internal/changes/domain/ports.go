@@ -22,6 +22,10 @@ type Normalizer interface {
 	Normalize(action Action, payload json.RawMessage) (json.RawMessage, error)
 }
 
+type Reviver interface {
+	Revives(ctx context.Context, q db.Querier, payload json.RawMessage) (entityID string, err error)
+}
+
 type Event struct {
 	Name      string
 	Actor     string

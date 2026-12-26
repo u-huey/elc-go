@@ -163,7 +163,7 @@ func (r *PostgresCategoryRepository) Create(ctx context.Context, category *domai
 	// blocks here instead of racing this check against the UPDATE below.
 	var existingID string
 	err = tx.QueryRow(ctx,
-		"SELECT id FROM categories WHERE slug = $1 AND deleted_at IS NOT NULL AND $2 = '' FOR UPDATE",
+		"SELECT id FROM categories WHERE slug = $1 AND deleted_at IS NOT NULL AND ($2 = '' OR id::text = $2) ORDER BY deleted_at DESC, id LIMIT 1 FOR UPDATE",
 		category.Slug(), category.ID(),
 	).Scan(&existingID)
 
@@ -298,6 +298,18 @@ func (r *PostgresCategoryRepository) ProjectTypeIDs(ctx context.Context, id stri
 		return nil, fmt.Errorf("category repository projectTypeIDs: %w", err)
 	}
 	return pgx.CollectRows(rows, pgx.RowTo[string])
+}
+
+func (r *PostgresCategoryRepository) DeletedIDBySlug(ctx context.Context, slug string) (string, error) {
+	var id string
+	err := r.pool.QueryRow(ctx, "SELECT id FROM categories WHERE slug = $1 AND deleted_at IS NOT NULL ORDER BY deleted_at DESC, id LIMIT 1", slug).Scan(&id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", nil
+	}
+	if err != nil {
+		return "", fmt.Errorf("category repository deletedIDBySlug: %w", err)
+	}
+	return id, nil
 }
 
 type rowScanner interface {

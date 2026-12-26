@@ -20,4 +20,4 @@ Lưu trong admin là web đổi ngay, không ai xem lại.
 - Script SQL chạy tay vẫn ghi thẳng, không qua pool.
 - Ai giữ super_admin tạo được tài khoản thứ hai rồi tự duyệt. Chấp nhận khi chỉ chủ dự án giữ super_admin.
 - Module chưa chuyển vẫn lưu thẳng.
-- Danh mục, nhóm, thương hiệu, thuộc tính đã vào pool (đợt 3). Tạo trùng slug với danh mục hoặc nhóm đã xoá thì sinh dòng mới, không hồi sinh dòng cũ.
+- Danh mục, nhóm, thương hiệu, thuộc tính đã vào pool (đợt 3). Tạo trùng slug với danh mục hoặc nhóm đã xoá vẫn hồi sinh dòng cũ: `entity_id` của yêu cầu là dòng đó.
