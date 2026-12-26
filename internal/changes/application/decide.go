@@ -19,6 +19,7 @@ func (s *Service) Approve(ctx context.Context, id, actor string, version int) (*
 	if err := s.requireApprover(ctx, actor); err != nil {
 		return nil, err
 	}
+	ctx = domain.WithActor(ctx, actor)
 	return s.change(ctx, id, func(q db.Querier, c *domain.Change) (domain.Event, error) {
 		event := domain.Event{Name: "applied", Actor: actor}
 		if err := c.Decide(actor, version, domain.StatusApplied); err != nil {
