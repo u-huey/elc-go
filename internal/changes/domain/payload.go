@@ -71,6 +71,24 @@ func withoutNullPointers(raw []byte, known map[string]reflect.Type) (json.RawMes
 	return json.Marshal(fields)
 }
 
+func Complete(payload json.RawMessage, known map[string]reflect.Type) (json.RawMessage, error) {
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(payload, &fields); err != nil {
+		return nil, err
+	}
+	for name, fieldType := range known {
+		if _, ok := fields[name]; ok {
+			continue
+		}
+		zero, err := json.Marshal(reflect.Zero(fieldType).Interface())
+		if err != nil {
+			return nil, err
+		}
+		fields[name] = zero
+	}
+	return json.Marshal(fields)
+}
+
 func Decode(payload json.RawMessage, into any) error {
 	if err := json.Unmarshal(payload, into); err != nil {
 		return apperr.NewValidationError("dữ liệu yêu cầu sai định dạng", nil)

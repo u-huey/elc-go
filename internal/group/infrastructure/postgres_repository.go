@@ -130,7 +130,7 @@ func (r *PostgresGroupRepository) Create(ctx context.Context, group *domain.Grou
 	// here instead of racing this check against the UPDATE below.
 	var existingID string
 	err = tx.QueryRow(ctx,
-		"SELECT id FROM group_categories WHERE slug = $1 AND deleted_at IS NOT NULL AND $2 = '' FOR UPDATE",
+		"SELECT id FROM group_categories WHERE slug = $1 AND deleted_at IS NOT NULL AND ($2 = '' OR id::text = $2) ORDER BY deleted_at DESC, id LIMIT 1 FOR UPDATE",
 		group.Slug(), group.ID(),
 	).Scan(&existingID)
 
@@ -304,6 +304,18 @@ func (r *PostgresGroupRepository) ChildCategories(ctx context.Context, id string
 		return nil, fmt.Errorf("group repository childCategories: %w", err)
 	}
 	return pgx.CollectRows(rows, pgx.RowToStructByPos[domain.ChildCategory])
+}
+
+func (r *PostgresGroupRepository) DeletedIDBySlug(ctx context.Context, slug string) (string, error) {
+	var id string
+	err := r.pool.QueryRow(ctx, "SELECT id FROM group_categories WHERE slug = $1 AND deleted_at IS NOT NULL ORDER BY deleted_at DESC, id LIMIT 1", slug).Scan(&id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", nil
+	}
+	if err != nil {
+		return "", fmt.Errorf("group repository deletedIDBySlug: %w", err)
+	}
+	return id, nil
 }
 
 type rowScanner interface {
