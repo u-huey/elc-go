@@ -167,29 +167,7 @@ func (h *ProjectHandler) Create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	input := domain.CreateProjectInput{
-		Title:             req.Title,
-		TitleAlign:        req.TitleAlign,
-		Slug:              req.Slug,
-		Description:       req.Description,
-		Images:            toImageAssetDomainList(req.Images),
-		IsFeatured:        req.IsFeatured,
-		IsPublished:       req.IsPublished,
-		MetaTitle:         req.MetaTitle,
-		MetaDescription:   req.MetaDescription,
-		OrderIndex:        req.OrderIndex,
-		ProjectTypeID:     req.ProjectTypeID,
-		ServiceIDs:        req.ServiceIDs,
-		Categories:        toCategoryConditionDomainList(req.Categories),
-		ClientName:        req.ClientName,
-		Location:          req.Location,
-		CompletedAt:       req.CompletedAt,
-		TestimonialQuote:  req.TestimonialQuote,
-		TestimonialAuthor: req.TestimonialAuthor,
-		Facts:             req.Facts.toDomain(),
-	}
-
-	p, err := application.CreateProject(r.Context(), h.repo, input)
+	p, err := application.CreateProject(r.Context(), h.repo, toCreateProjectInput(req))
 	if err != nil {
 		httpserver.WriteError(w, err)
 		return
@@ -207,33 +185,7 @@ func (h *ProjectHandler) Update(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	input := domain.UpdateProjectInput{
-		ID:                id,
-		Title:             req.Title,
-		TitleAlign:        req.TitleAlign,
-		Slug:              req.Slug,
-		Description:       req.Description,
-		Images:            toImageAssetDomainList(req.Images),
-		IsFeatured:        req.IsFeatured,
-		IsPublished:       req.IsPublished,
-		MetaTitle:         req.MetaTitle,
-		MetaDescription:   req.MetaDescription,
-		OrderIndex:        req.OrderIndex,
-		ProjectTypeID:     req.ProjectTypeID,
-		ServiceIDs:        req.ServiceIDs,
-		Categories:        toCategoryConditionDomainPtr(req.Categories),
-		ClientName:        req.ClientName,
-		Location:          req.Location,
-		CompletedAt:       req.CompletedAt,
-		TestimonialQuote:  req.TestimonialQuote,
-		TestimonialAuthor: req.TestimonialAuthor,
-	}
-	if req.Facts != nil {
-		facts := req.Facts.toDomain()
-		input.Facts = &facts
-	}
-
-	p, err := application.UpdateProject(r.Context(), h.repo, input)
+	p, err := application.UpdateProject(r.Context(), h.repo, toUpdateProjectInput(id, req))
 	if err != nil {
 		httpserver.WriteError(w, err)
 		return
@@ -357,4 +309,57 @@ func (h *ProjectHandler) GetCategoriesByProjectType(w http.ResponseWriter, r *ht
 	}
 
 	httpserver.WriteJSON(w, http.StatusOK, toCategoryRefResponseList(categories))
+}
+
+func toCreateProjectInput(req createProjectRequest) domain.CreateProjectInput {
+	return domain.CreateProjectInput{
+		Title:             req.Title,
+		TitleAlign:        req.TitleAlign,
+		Slug:              req.Slug,
+		Description:       req.Description,
+		Images:            toImageAssetDomainList(req.Images),
+		IsFeatured:        req.IsFeatured,
+		IsPublished:       req.IsPublished,
+		MetaTitle:         req.MetaTitle,
+		MetaDescription:   req.MetaDescription,
+		OrderIndex:        req.OrderIndex,
+		ProjectTypeID:     req.ProjectTypeID,
+		ServiceIDs:        req.ServiceIDs,
+		Categories:        toCategoryConditionDomainList(req.Categories),
+		ClientName:        req.ClientName,
+		Location:          req.Location,
+		CompletedAt:       req.CompletedAt,
+		TestimonialQuote:  req.TestimonialQuote,
+		TestimonialAuthor: req.TestimonialAuthor,
+		Facts:             req.Facts.toDomain(),
+	}
+}
+
+func toUpdateProjectInput(id string, req updateProjectRequest) domain.UpdateProjectInput {
+	input := domain.UpdateProjectInput{
+		ID:                id,
+		Title:             req.Title,
+		TitleAlign:        req.TitleAlign,
+		Slug:              req.Slug,
+		Description:       req.Description,
+		Images:            toImageAssetDomainList(req.Images),
+		IsFeatured:        req.IsFeatured,
+		IsPublished:       req.IsPublished,
+		MetaTitle:         req.MetaTitle,
+		MetaDescription:   req.MetaDescription,
+		OrderIndex:        req.OrderIndex,
+		ProjectTypeID:     req.ProjectTypeID,
+		ServiceIDs:        req.ServiceIDs,
+		Categories:        toCategoryConditionDomainPtr(req.Categories),
+		ClientName:        req.ClientName,
+		Location:          req.Location,
+		CompletedAt:       req.CompletedAt,
+		TestimonialQuote:  req.TestimonialQuote,
+		TestimonialAuthor: req.TestimonialAuthor,
+	}
+	if req.Facts != nil {
+		facts := req.Facts.toDomain()
+		input.Facts = &facts
+	}
+	return input
 }

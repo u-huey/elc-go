@@ -45,6 +45,7 @@ func CreateProject(ctx context.Context, repo domain.ProjectRepository, input dom
 		}
 	}
 
+	project.AssignID(input.ID)
 	return repo.Create(ctx, project, input.Categories, input.ServiceIDs)
 }
 
