@@ -317,6 +317,7 @@ func main() {
 	faqRepo := faqinfra.NewPostgresFAQRepository(pool)
 	faqHandler := faqpresentation.NewFAQHandler(faqRepo, changeService)
 	changeService.Register(faqpresentation.FAQEntity, faqpresentation.FAQChanges{Repo: faqpresentation.NewFAQStore})
+	changeService.Register(faqpresentation.FAQOrderEntity, faqpresentation.FAQOrderChanges{Repo: faqpresentation.NewFAQStore})
 	faqpresentation.RegisterRoutes(router, faqHandler, tokenIssuer)
 
 	redirectRepo := redirectinfra.NewPostgresRepository(pool)

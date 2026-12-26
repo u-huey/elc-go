@@ -23,6 +23,7 @@ func RegisterRoutes(r chi.Router, h *FAQHandler, verifier httpserver.TokenVerifi
 			r.Use(httpserver.RequirePermission(authdomain.CanWriteContent))
 			r.Get("/{ownerType}/{ownerID}", h.AdminListByOwner)
 			r.Post("/", h.Create)
+			r.Put("/order/{ownerType}/{ownerID}", h.Reorder)
 			r.Put("/{id}", h.Update)
 		})
 

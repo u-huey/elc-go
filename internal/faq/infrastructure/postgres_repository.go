@@ -120,6 +120,18 @@ func (r *PostgresFAQRepository) Lock(ctx context.Context, id string) (*domain.FA
 	return found, nil
 }
 
+func (r *PostgresFAQRepository) LockOwner(ctx context.Context, ownerID string) ([]*domain.FAQ, error) {
+	rows, err := r.pool.Query(ctx, "SELECT "+faqColumns+" FROM faqs WHERE owner_id = $1 ORDER BY order_index ASC, created_at ASC, id FOR UPDATE", ownerID)
+	if err != nil {
+		return nil, fmt.Errorf("faq repository lockOwner: %w", err)
+	}
+	faqs, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (*domain.FAQ, error) { return scanFAQ(row) })
+	if err != nil {
+		return nil, fmt.Errorf("faq repository lockOwner rows: %w", err)
+	}
+	return faqs, nil
+}
+
 type rowScanner interface {
 	Scan(dest ...any) error
 }

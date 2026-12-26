@@ -1,6 +1,7 @@
 package presentation
 
 import (
+	"encoding/json"
 	changesapplication "github.com/u-huey/elc-go/internal/changes/application"
 	changes "github.com/u-huey/elc-go/internal/changes/domain"
 	changespresentation "github.com/u-huey/elc-go/internal/changes/presentation"
@@ -83,6 +84,18 @@ func (h *FAQHandler) Update(w http.ResponseWriter, r *http.Request) {
 
 func (h *FAQHandler) Delete(w http.ResponseWriter, r *http.Request) {
 	changespresentation.Submit(w, r, h.changes, FAQEntity, changes.ActionDelete, chi.URLParam(r, "id"), nil)
+}
+
+func (h *FAQHandler) Reorder(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		IDs []string `json:"ids"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		httpserver.WriteError(w, apperr.NewValidationError("invalid JSON body", nil))
+		return
+	}
+	payload := faqOrderRequest{OwnerType: chi.URLParam(r, "ownerType"), IDs: req.IDs}
+	changespresentation.Submit(w, r, h.changes, FAQOrderEntity, changes.ActionUpdate, chi.URLParam(r, "ownerID"), payload)
 }
 
 func toCreateFAQInput(req createFAQRequest) domain.CreateFAQInput {

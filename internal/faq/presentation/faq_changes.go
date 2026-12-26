@@ -18,6 +18,7 @@ const FAQEntity = "faq"
 type FAQStore interface {
 	domain.FAQRepository
 	Lock(ctx context.Context, id string) (*domain.FAQ, error)
+	LockOwner(ctx context.Context, ownerID string) ([]*domain.FAQ, error)
 }
 
 func NewFAQStore(q db.Querier) FAQStore { return infrastructure.NewPostgresFAQRepository(q) }
