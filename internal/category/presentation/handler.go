@@ -1,7 +1,6 @@
 package presentation
 
 import (
-	"encoding/json"
 	"net/http"
 	"strconv"
 
@@ -9,16 +8,20 @@ import (
 
 	"github.com/u-huey/elc-go/internal/category/application"
 	"github.com/u-huey/elc-go/internal/category/domain"
+	changesapplication "github.com/u-huey/elc-go/internal/changes/application"
+	changes "github.com/u-huey/elc-go/internal/changes/domain"
+	changespresentation "github.com/u-huey/elc-go/internal/changes/presentation"
 	"github.com/u-huey/elc-go/internal/platform/apperr"
 	"github.com/u-huey/elc-go/internal/platform/httpserver"
 )
 
 type CategoryHandler struct {
-	repo domain.CategoryRepository
+	repo    domain.CategoryRepository
+	changes *changesapplication.Service
 }
 
-func NewCategoryHandler(repo domain.CategoryRepository) *CategoryHandler {
-	return &CategoryHandler{repo: repo}
+func NewCategoryHandler(repo domain.CategoryRepository, changes *changesapplication.Service) *CategoryHandler {
+	return &CategoryHandler{repo: repo, changes: changes}
 }
 
 func filterFromQuery(r *http.Request) (domain.CategoryFilter, error) {
@@ -109,63 +112,19 @@ func (h *CategoryHandler) GetBySlug(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *CategoryHandler) Create(w http.ResponseWriter, r *http.Request) {
-	var req createCategoryRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		httpserver.WriteError(w, apperr.NewValidationError("invalid JSON body", nil))
-		return
-	}
-
-	input := toCreateCategoryInput(req)
-
-	c, err := application.CreateCategory(r.Context(), h.repo, input)
-	if err != nil {
-		httpserver.WriteError(w, err)
-		return
-	}
-
-	httpserver.WriteJSON(w, http.StatusCreated, toBareCategoryResponse(c))
+	changespresentation.SubmitBody(w, r, h.changes, CategoryEntity, changes.ActionCreate, "")
 }
 
 func (h *CategoryHandler) Update(w http.ResponseWriter, r *http.Request) {
-	id := chi.URLParam(r, "id")
-
-	var req updateCategoryRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		httpserver.WriteError(w, apperr.NewValidationError("invalid JSON body", nil))
-		return
-	}
-
-	input := toUpdateCategoryInput(id, req)
-
-	c, err := application.UpdateCategory(r.Context(), h.repo, input)
-	if err != nil {
-		httpserver.WriteError(w, err)
-		return
-	}
-
-	httpserver.WriteJSON(w, http.StatusOK, toBareCategoryResponse(c))
+	changespresentation.SubmitBody(w, r, h.changes, CategoryEntity, changes.ActionUpdate, chi.URLParam(r, "id"))
 }
 
 func (h *CategoryHandler) Delete(w http.ResponseWriter, r *http.Request) {
-	id := chi.URLParam(r, "id")
-
-	if err := application.DeleteCategory(r.Context(), h.repo, id); err != nil {
-		httpserver.WriteError(w, err)
-		return
-	}
-
-	w.WriteHeader(http.StatusNoContent)
+	changespresentation.Submit(w, r, h.changes, CategoryEntity, changes.ActionDelete, chi.URLParam(r, "id"), nil)
 }
 
 func (h *CategoryHandler) Restore(w http.ResponseWriter, r *http.Request) {
-	id := chi.URLParam(r, "id")
-
-	if err := application.RestoreCategory(r.Context(), h.repo, id); err != nil {
-		httpserver.WriteError(w, err)
-		return
-	}
-
-	w.WriteHeader(http.StatusNoContent)
+	changespresentation.Submit(w, r, h.changes, CategoryEntity, changes.ActionRestore, chi.URLParam(r, "id"), nil)
 }
 
 func toCreateCategoryInput(req createCategoryRequest) domain.CreateCategoryInput {

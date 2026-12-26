@@ -1,23 +1,26 @@
 package presentation
 
 import (
-	"encoding/json"
 	"net/http"
 
 	"github.com/go-chi/chi/v5"
 
 	"github.com/u-huey/elc-go/internal/brand/application"
 	"github.com/u-huey/elc-go/internal/brand/domain"
+	changesapplication "github.com/u-huey/elc-go/internal/changes/application"
+	changes "github.com/u-huey/elc-go/internal/changes/domain"
+	changespresentation "github.com/u-huey/elc-go/internal/changes/presentation"
 	"github.com/u-huey/elc-go/internal/platform/apperr"
 	"github.com/u-huey/elc-go/internal/platform/httpserver"
 )
 
 type BrandHandler struct {
-	repo domain.BrandRepository
+	repo    domain.BrandRepository
+	changes *changesapplication.Service
 }
 
-func NewBrandHandler(repo domain.BrandRepository) *BrandHandler {
-	return &BrandHandler{repo: repo}
+func NewBrandHandler(repo domain.BrandRepository, changes *changesapplication.Service) *BrandHandler {
+	return &BrandHandler{repo: repo, changes: changes}
 }
 
 func (h *BrandHandler) List(w http.ResponseWriter, r *http.Request) {
@@ -75,63 +78,19 @@ func (h *BrandHandler) GetBySlug(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *BrandHandler) Create(w http.ResponseWriter, r *http.Request) {
-	var req createBrandRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		httpserver.WriteError(w, apperr.NewValidationError("invalid JSON body", nil))
-		return
-	}
-
-	input := toCreateBrandInput(req)
-
-	b, err := application.CreateBrand(r.Context(), h.repo, input)
-	if err != nil {
-		httpserver.WriteError(w, err)
-		return
-	}
-
-	httpserver.WriteJSON(w, http.StatusCreated, toBrandResponse(b))
+	changespresentation.SubmitBody(w, r, h.changes, BrandEntity, changes.ActionCreate, "")
 }
 
 func (h *BrandHandler) Update(w http.ResponseWriter, r *http.Request) {
-	id := chi.URLParam(r, "id")
-
-	var req updateBrandRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		httpserver.WriteError(w, apperr.NewValidationError("invalid JSON body", nil))
-		return
-	}
-
-	input := toUpdateBrandInput(id, req)
-
-	b, err := application.UpdateBrand(r.Context(), h.repo, input)
-	if err != nil {
-		httpserver.WriteError(w, err)
-		return
-	}
-
-	httpserver.WriteJSON(w, http.StatusOK, toBrandResponse(b))
+	changespresentation.SubmitBody(w, r, h.changes, BrandEntity, changes.ActionUpdate, chi.URLParam(r, "id"))
 }
 
 func (h *BrandHandler) Delete(w http.ResponseWriter, r *http.Request) {
-	id := chi.URLParam(r, "id")
-
-	if err := application.DeleteBrand(r.Context(), h.repo, id); err != nil {
-		httpserver.WriteError(w, err)
-		return
-	}
-
-	w.WriteHeader(http.StatusNoContent)
+	changespresentation.Submit(w, r, h.changes, BrandEntity, changes.ActionDelete, chi.URLParam(r, "id"), nil)
 }
 
 func (h *BrandHandler) Restore(w http.ResponseWriter, r *http.Request) {
-	id := chi.URLParam(r, "id")
-
-	if err := application.RestoreBrand(r.Context(), h.repo, id); err != nil {
-		httpserver.WriteError(w, err)
-		return
-	}
-
-	w.WriteHeader(http.StatusNoContent)
+	changespresentation.Submit(w, r, h.changes, BrandEntity, changes.ActionRestore, chi.URLParam(r, "id"), nil)
 }
 
 func toCreateBrandInput(req createBrandRequest) domain.CreateBrandInput {

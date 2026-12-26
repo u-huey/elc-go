@@ -16,6 +16,10 @@ func (s *Service) IsApprover(ctx context.Context, actor string) (bool, error) {
 	return s.approvers.CanApprove(ctx, actor)
 }
 
+func (s *Service) Open(ctx context.Context, entityType, entityID string) (*domain.Change, error) {
+	return s.store.Read().LockOpen(ctx, entityType, entityID)
+}
+
 func (s *Service) Get(ctx context.Context, id, actor string) (*Detail, error) {
 	repo := s.store.Read()
 	c, err := s.find(ctx, repo, id, false)
