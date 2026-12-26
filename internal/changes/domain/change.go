@@ -68,6 +68,13 @@ func (c *Change) HasAuthor(userID string) bool {
 	return slices.Contains(c.Authors, userID)
 }
 
+func (c *Change) CheckAuthor(userID string) error {
+	if c.HasAuthor(userID) {
+		return nil
+	}
+	return fail(http.StatusConflict, "OPEN_BY_OTHER", "nội dung này đang có yêu cầu của "+c.RequestedByName+" chờ xử lý, chỉ người soạn sửa được")
+}
+
 func (c *Change) AddAuthors(ids ...string) {
 	for _, id := range ids {
 		if !c.HasAuthor(id) {

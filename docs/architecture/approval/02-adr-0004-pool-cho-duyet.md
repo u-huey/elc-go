@@ -7,6 +7,7 @@ Lưu trong admin là web đổi ngay, không ai xem lại.
 
 ## Quyết định
 - Tạo, sửa, xoá, khôi phục (sản phẩm có thêm ngừng bán, mở bán) ghi vào `content_changes`. Bảng thật chỉ đổi khi người khác duyệt.
+- Mỗi nội dung một yêu cầu mở; chỉ tác giả của nó gửi thêm hoặc sửa được, người khác nhận 409 `OPEN_BY_OTHER`.
 - Quyền duyệt là cột `users.can_approve`, chỉ super_admin cấp, đọc từ database mỗi lần duyệt.
 - Không ai duyệt hay trả về yêu cầu mình đã viết hoặc sửa. Use case chặn và database chặn (`content_changes_no_self_approval`).
 - Module nối vào bằng hai hàm: `Snapshot` và `Apply`, đều nhận `db.Querier`. `Apply` và đánh dấu `applied` chung một transaction.

@@ -52,6 +52,8 @@ func (s *Service) Submit(ctx context.Context, in SubmitInput) (*domain.Change, e
 		if c == nil {
 			event = "submitted"
 			c = &domain.Change{EntityType: in.EntityType, EntityID: in.EntityID, RequestedBy: in.Actor}
+		} else if err := c.CheckAuthor(in.Actor); err != nil {
+			return err
 		}
 		c.Action, c.Payload, c.Before, c.Title = in.Action, in.Payload, before, title
 		c.Submit(in.Actor)
@@ -73,6 +75,9 @@ func (s *Service) Edit(ctx context.Context, id, actor string, version int, paylo
 	}
 	if !current.Open() {
 		return nil, domain.ErrNotPending
+	}
+	if err := current.CheckAuthor(actor); err != nil {
+		return nil, err
 	}
 	if current.Action != domain.ActionCreate && current.Action != domain.ActionUpdate {
 		payload = nil

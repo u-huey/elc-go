@@ -126,6 +126,8 @@ func TestApprove_Rules(t *testing.T) {
 	ctx := context.Background()
 	s, m := newService()
 	c := submit(t, s, "author", "mới")
+	c.Authors = append(c.Authors, "editor")
+	m.changes[c.ID] = *c
 	c = submit(t, s, "editor", "mới hơn")
 	if c.Version != 2 || len(c.Authors) != 2 || c.RequestedBy != "author" {
 		t.Fatalf("overwrite: %+v", c)
@@ -144,6 +146,23 @@ func TestApprove_Rules(t *testing.T) {
 	}
 	if _, err := s.Approve(ctx, c.ID, "boss", 2); code(err) != "NOT_PENDING" {
 		t.Errorf("approving twice: got %v", err)
+	}
+}
+
+func TestOpenChange_OnlyAuthorsOverwrite(t *testing.T) {
+	ctx := context.Background()
+	s, m := newService()
+	c := submit(t, s, "author", "mới")
+	payload, _ := json.Marshal("của người khác")
+	in := SubmitInput{EntityType: "thing", EntityID: "e1", Action: domain.ActionUpdate, Payload: payload, Actor: "editor"}
+	if _, err := s.Submit(ctx, in); code(err) != "OPEN_BY_OTHER" {
+		t.Errorf("submit: got %v", err)
+	}
+	if _, err := s.Edit(ctx, c.ID, "editor", c.Version, payload); code(err) != "OPEN_BY_OTHER" {
+		t.Errorf("edit: got %v", err)
+	}
+	if got := m.changes[c.ID]; got.Version != 1 || string(got.Payload) != `"mới"` || len(got.Authors) != 1 {
+		t.Errorf("overwritten: %+v", got)
 	}
 }
 
