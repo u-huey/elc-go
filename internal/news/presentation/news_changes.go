@@ -45,7 +45,11 @@ func (c NewsChanges) Normalize(action changes.Action, payload json.RawMessage) (
 	if err != nil {
 		return nil, err
 	}
-	return changes.DropNulls(out, "content", "images")
+	out, err = changes.DropNulls(out, "content", "images")
+	if err != nil || action != changes.ActionCreate {
+		return out, err
+	}
+	return changes.Complete(out, newsCreateFields)
 }
 
 func (c NewsChanges) Revives(ctx context.Context, q db.Querier, payload json.RawMessage) (string, error) {
@@ -62,6 +66,9 @@ func (c NewsChanges) Apply(ctx context.Context, q db.Querier, action changes.Act
 		var req createNewsRequest
 		if err := changes.Decode(payload, &req); err != nil {
 			return err
+		}
+		if string(req.Content) == "null" {
+			req.Content = nil
 		}
 		input := toCreateNewsInput(req)
 		input.ID = id
