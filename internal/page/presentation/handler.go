@@ -1,6 +1,7 @@
 package presentation
 
 import (
+	authdomain "github.com/u-huey/elc-go/internal/auth/domain"
 	changesapplication "github.com/u-huey/elc-go/internal/changes/application"
 	changes "github.com/u-huey/elc-go/internal/changes/domain"
 	changespresentation "github.com/u-huey/elc-go/internal/changes/presentation"
@@ -101,7 +102,7 @@ func (h *PageHandler) GetByID(w http.ResponseWriter, r *http.Request) {
 		httpserver.WriteError(w, err)
 		return
 	}
-	if p == nil {
+	if p == nil || (!p.IsPublished() && !httpserver.HasRole(r, authdomain.CanWriteContent)) {
 		httpserver.WriteError(w, apperr.NewNotFoundError("page"))
 		return
 	}
@@ -116,7 +117,7 @@ func (h *PageHandler) GetBySlug(w http.ResponseWriter, r *http.Request) {
 		httpserver.WriteError(w, err)
 		return
 	}
-	if p == nil {
+	if p == nil || (!p.IsPublished() && !httpserver.HasRole(r, authdomain.CanWriteContent)) {
 		httpserver.WriteError(w, apperr.NewNotFoundError("page"))
 		return
 	}

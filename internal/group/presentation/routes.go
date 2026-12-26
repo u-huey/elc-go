@@ -9,9 +9,12 @@ import (
 
 func RegisterRoutes(r chi.Router, h *GroupHandler, verifier httpserver.TokenVerifier) {
 	r.Route("/groups", func(r chi.Router) {
-		r.Get("/", h.List)
-		r.Get("/slug/{slug}", h.GetBySlug)
-		r.Get("/{id}", h.GetByID)
+		r.Group(func(r chi.Router) {
+			r.Use(httpserver.PublicReads(verifier, authdomain.CanWriteContent, false))
+			r.Get("/", h.List)
+			r.Get("/slug/{slug}", h.GetBySlug)
+			r.Get("/{id}", h.GetByID)
+		})
 
 		r.Group(func(r chi.Router) {
 			r.Use(httpserver.RequireAuth(verifier))

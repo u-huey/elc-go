@@ -1,6 +1,7 @@
 package presentation
 
 import (
+	authdomain "github.com/u-huey/elc-go/internal/auth/domain"
 	changesapplication "github.com/u-huey/elc-go/internal/changes/application"
 	changes "github.com/u-huey/elc-go/internal/changes/domain"
 	changespresentation "github.com/u-huey/elc-go/internal/changes/presentation"
@@ -79,7 +80,7 @@ func (h *ServiceHandler) GetByID(w http.ResponseWriter, r *http.Request) {
 		httpserver.WriteError(w, err)
 		return
 	}
-	if s == nil {
+	if s == nil || (!s.IsPublished() && !httpserver.HasRole(r, authdomain.CanWriteContent)) {
 		httpserver.WriteError(w, apperr.NewNotFoundError("service"))
 		return
 	}
@@ -95,7 +96,7 @@ func (h *ServiceHandler) GetBySlug(w http.ResponseWriter, r *http.Request) {
 		httpserver.WriteError(w, err)
 		return
 	}
-	if s == nil {
+	if s == nil || (!s.IsPublished() && !httpserver.HasRole(r, authdomain.CanWriteContent)) {
 		httpserver.WriteError(w, apperr.NewNotFoundError("service"))
 		return
 	}
