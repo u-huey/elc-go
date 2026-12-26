@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	attributepresentation "github.com/u-huey/elc-go/internal/attribute/presentation"
 	brandpresentation "github.com/u-huey/elc-go/internal/brand/presentation"
 	categorypresentation "github.com/u-huey/elc-go/internal/category/presentation"
 	"github.com/u-huey/elc-go/internal/changes/application"
@@ -58,6 +59,7 @@ func newPool(t *testing.T) pool {
 	p.svc.Register(brandpresentation.BrandEntity, brandpresentation.BrandChanges{Repo: brandpresentation.NewBrandStore})
 	p.svc.Register(categorypresentation.CategoryEntity, categorypresentation.CategoryChanges{Repo: categorypresentation.NewCategoryStore})
 	p.svc.Register(grouppresentation.GroupEntity, grouppresentation.GroupChanges{Repo: grouppresentation.NewGroupStore})
+	p.svc.Register(attributepresentation.AttributeEntity, attributepresentation.AttributeChanges{Repo: attributepresentation.NewAttributeStore})
 
 	t.Cleanup(func() {
 		like := p.slug + "%"
@@ -67,6 +69,7 @@ func newPool(t *testing.T) pool {
 			"DELETE FROM categories WHERE slug LIKE '" + like + "'",
 			"DELETE FROM group_categories WHERE slug LIKE '" + like + "'",
 			"DELETE FROM brands WHERE slug LIKE '" + like + "'",
+			"DELETE FROM attribute_definitions WHERE code LIKE '" + like + "'",
 			"DELETE FROM redirects WHERE from_path LIKE '/san-pham/" + like + "'",
 			"DELETE FROM urls WHERE path LIKE '/san-pham/" + like + "'",
 		} {
@@ -234,4 +237,44 @@ func TestRecreateDeletedSlugMakesNewRow(t *testing.T) {
 			t.Errorf("%s: the change must own the row it reports: %s", entity, state)
 		}
 	}
+}
+
+func TestAttributeThroughPoolCarriesCategories(t *testing.T) {
+	p := newPool(t)
+	first := p.scalar("SELECT id FROM categories WHERE slug = 'seed-danh-muc'")
+	second := p.scalar("SELECT id FROM categories WHERE slug = 'seed-danh-muc-2'")
+	id := p.apply("attribute_definition", changes.ActionCreate, "", fmt.Sprintf(
+		`{"code":"%s","name":"Độ ồn","data_type":"number","unit":"dB","category_ids":["%s"]}`, p.slug, first)).EntityID
+
+	state := func() string {
+		return p.scalar(`SELECT concat_ws('|', unit, (SELECT string_agg(category_id::text, ',' ORDER BY category_id) FROM category_attribute_definitions WHERE attribute_definition_id = d.id))
+			FROM attribute_definitions d WHERE id = $1`, id)
+	}
+	if want := "dB|" + first; state() != want {
+		t.Fatalf("create: %q", state())
+	}
+
+	renamed := p.apply("attribute_definition", changes.ActionUpdate, id, `{"name":"Độ ồn dàn lạnh","unit":null}`)
+	if want := "dB|" + first; state() != want {
+		t.Errorf("partial update lost data: %q", state())
+	}
+	if ids, _ := fields(t, renamed.Before)["category_ids"].([]any); len(ids) != 1 {
+		t.Errorf("before: %s", renamed.Before)
+	}
+
+	p.apply("attribute_definition", changes.ActionUpdate, id, fmt.Sprintf(`{"category_ids":["%s"]}`, second))
+	if want := "dB|" + second; state() != want {
+		t.Errorf("replace categories: %q", state())
+	}
+	p.apply("attribute_definition", changes.ActionUpdate, id, `{"category_ids":[]}`)
+	if state() != "dB" {
+		t.Errorf("empty list means every category: %q", state())
+	}
+
+	if _, err := p.submit("attribute_definition", changes.ActionCreate, "",
+		fmt.Sprintf(`{"code":"%s","name":"Trùng","data_type":"text"}`, p.slug)); code(err) != "CONFLICT" {
+		t.Errorf("duplicate code: %v", err)
+	}
+	p.apply("attribute_definition", changes.ActionDelete, id, "")
+	p.apply("attribute_definition", changes.ActionRestore, id, "")
 }

@@ -115,6 +115,8 @@ func RehydrateAttributeDefinition(
 	}
 }
 
+func (a *AttributeDefinition) AssignID(id string) { a.id = id }
+
 func (a *AttributeDefinition) ID() string            { return a.id }
 func (a *AttributeDefinition) Code() string          { return a.code }
 func (a *AttributeDefinition) Name() string          { return a.name }
@@ -166,6 +168,7 @@ func (a *AttributeDefinition) Restore() {
 // association — attaching to a category is its own use case (see
 // AttachCategories) — "create, then relate" as separate use cases.
 type CreateAttributeDefinitionInput struct {
+	ID         string
 	Code       string
 	Name       string
 	GroupLabel *string

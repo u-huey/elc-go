@@ -363,6 +363,7 @@ func main() {
 	attributeDefinitionRepo := attributeinfra.NewPostgresAttributeDefinitionRepository(pool)
 	attributeDefinitionHandler := attributepresentation.NewAttributeDefinitionHandler(attributeDefinitionRepo)
 	attributepresentation.RegisterRoutes(router, attributeDefinitionHandler, tokenIssuer)
+	changeService.Register(attributepresentation.AttributeEntity, attributepresentation.AttributeChanges{Repo: attributepresentation.NewAttributeStore})
 
 	productRepo := productInfra.NewPostgresProductRepository(pool)
 	productHandler := productPresentation.NewProductHandler(productRepo, changeService)
