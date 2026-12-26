@@ -430,6 +430,7 @@ func main() {
 
 	projectRepo := projectinfra.NewPostgresProjectRepository(pool)
 	projectHandler := projectpresentation.NewProjectHandler(projectRepo)
+	changeService.Register(projectpresentation.ProjectEntity, projectpresentation.ProjectChanges{Repo: projectpresentation.NewProjectStore})
 	projectpresentation.RegisterRoutes(router, projectHandler, tokenIssuer)
 
 	projectTypeRepo := projecttypeinfra.NewPostgresProjectTypeRepository(pool)

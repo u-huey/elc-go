@@ -3,24 +3,25 @@ package infrastructure
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/u-huey/elc-go/internal/platform/db"
 	"github.com/u-huey/elc-go/internal/platform/media"
 	"github.com/u-huey/elc-go/internal/project/domain"
 )
 
 type PostgresProjectRepository struct {
-	pool *pgxpool.Pool
+	pool db.Querier
 }
 
 var _ domain.ProjectRepository = (*PostgresProjectRepository)(nil)
 
-func NewPostgresProjectRepository(pool *pgxpool.Pool) *PostgresProjectRepository {
+func NewPostgresProjectRepository(pool db.Querier) *PostgresProjectRepository {
 	return &PostgresProjectRepository{pool: pool}
 }
 
@@ -368,6 +369,32 @@ func (r *PostgresProjectRepository) GetBySlug(ctx context.Context, slug string) 
 	return r.attachRelations(ctx, p, pt)
 }
 
+func (r *PostgresProjectRepository) Lock(ctx context.Context, id string) (*domain.ProjectWithRelations, error) {
+	p, pt, err := scanProjectWithType(r.pool.QueryRow(ctx, "SELECT "+projectColumns+`, pt.id, pt.name, pt.slug
+		FROM projects p
+		LEFT JOIN project_type pt ON pt.id = p.project_type_id
+		WHERE p.id = $1 FOR UPDATE OF p`, id))
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("project repository lock: %w", err)
+	}
+	return r.attachRelations(ctx, p, pt)
+}
+
+func (r *PostgresProjectRepository) DeletedIDBySlug(ctx context.Context, slug string) (string, error) {
+	var id string
+	err := r.pool.QueryRow(ctx, "SELECT id FROM projects WHERE slug = $1 AND deleted_at IS NOT NULL", slug).Scan(&id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", nil
+	}
+	if err != nil {
+		return "", fmt.Errorf("project repository deletedIDBySlug: %w", err)
+	}
+	return id, nil
+}
+
 func (r *PostgresProjectRepository) attachRelations(ctx context.Context, p *domain.Project, pt *domain.ProjectTypeRef) (*domain.ProjectWithRelations, error) {
 	categoriesByProject, err := r.fetchCategoriesForProjects(ctx, []string{p.ID()})
 	if err != nil {
@@ -544,9 +571,9 @@ func (r *PostgresProjectRepository) Create(ctx context.Context, project *domain.
 	} else {
 		query := `
 			INSERT INTO projects (title, title_align, description, images, is_published, order_index, slug, is_featured, meta_title, meta_description, project_type_id, client_name, location, completed_at, testimonial_quote, testimonial_author,
-				province, ward, completed_precision, client_kind, client_consent_at, client_consent_note, indoor_units, capacity_hp, airflow_m3h, area_m2, floors, duration_days, warranty_months, brands)
+				province, ward, completed_precision, client_kind, client_consent_at, client_consent_note, indoor_units, capacity_hp, airflow_m3h, area_m2, floors, duration_days, warranty_months, brands, id)
 			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16,
-				$17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27, $28, $29, $30)
+				$17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27, $28, $29, $30, COALESCE(NULLIF($31, '')::uuid, gen_random_uuid()))
 			RETURNING id`
 		args := append([]any{
 			project.Title(), project.TitleAlign(), project.Description(), imagesJSON,
@@ -555,6 +582,7 @@ func (r *PostgresProjectRepository) Create(ctx context.Context, project *domain.
 			project.ProjectTypeID(), project.ClientName(), project.Location(), project.CompletedAt(),
 			project.TestimonialQuote(), project.TestimonialAuthor(),
 		}, factsArgs(project.Facts())...)
+		args = append(args, project.ID())
 		if err := tx.QueryRow(ctx, query, args...).Scan(&createdID); err != nil {
 			return nil, fmt.Errorf("project repository create: %w", err)
 		}

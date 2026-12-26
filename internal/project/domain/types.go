@@ -258,6 +258,10 @@ func (p *Project) CreatedAt() time.Time         { return p.createdAt }
 func (p *Project) UpdatedAt() time.Time         { return p.updatedAt }
 func (p *Project) DeletedAt() *time.Time        { return p.deletedAt }
 
+func (p *Project) AssignID(id string) {
+	p.id = id
+}
+
 func (p *Project) IsDeleted() bool {
 	return p.deletedAt != nil
 }
@@ -426,6 +430,7 @@ func ValidateCondition(condition string) []string {
 }
 
 type CreateProjectInput struct {
+	ID                string
 	Title             string
 	TitleAlign        string
 	Slug              string
