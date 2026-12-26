@@ -637,10 +637,14 @@ func (r *PostgresProductRepository) updateInTx(ctx context.Context, tx pgx.Tx, p
 		if options != nil {
 			opts = *options
 		}
+		kept, err := keepCostPrices(ctx, tx, updated.ID(), *variants)
+		if err != nil {
+			return nil, err
+		}
 		if err := clearProductVariantTree(ctx, tx, updated.ID()); err != nil {
 			return nil, err
 		}
-		if err := writeProductVariantTree(ctx, tx, updated.ID(), opts, *variants); err != nil {
+		if err := writeProductVariantTree(ctx, tx, updated.ID(), opts, kept); err != nil {
 			return nil, err
 		}
 		if err := RecomputeDisplayCache(ctx, tx, updated.ID()); err != nil {
