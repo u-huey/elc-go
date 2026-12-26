@@ -12,6 +12,12 @@ type ProductListResult struct {
 	Facets     ProductFacets
 }
 
+type CategoryPreview struct {
+	CategoryID string
+	TotalCount int
+	Products   []*ProductWithRelations
+}
+
 // ProductRepository — GetByID/GetBySlug/GetByIDs return *ProductWithRelations
 // (not the bare *Product the original task sketch showed) so the HTTP
 // response can carry nested category/brand objects without a second round
@@ -22,6 +28,7 @@ type ProductListResult struct {
 type ProductRepository interface {
 	GetAll(ctx context.Context, filter ProductFilter) (*ProductListResult, error)
 	Count(ctx context.Context, filter ProductFilter) (int, error)
+	PreviewByCategory(ctx context.Context, filter ProductFilter) ([]CategoryPreview, error)
 	// PriceRange is GetAll's Price facet exposed standalone, for callers
 	// (content variable resolution) that only need the min/max under a
 	// filter, not a full product listing.

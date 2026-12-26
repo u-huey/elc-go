@@ -203,6 +203,31 @@ func (h *ProductHandler) List(w http.ResponseWriter, r *http.Request) {
 	httpserver.WriteJSON(w, http.StatusOK, toProductListResponse(result, isStaff(r)))
 }
 
+const (
+	defaultPreviewLimit = 5
+	maxPreviewLimit     = 24
+)
+
+func (h *ProductHandler) PreviewByCategory(w http.ResponseWriter, r *http.Request) {
+	limit, _, err := httpserver.ParsePagination(r)
+	if err != nil {
+		httpserver.WriteError(w, err)
+		return
+	}
+	if limit == 0 {
+		limit = defaultPreviewLimit
+	}
+	filter := publicFilter(domain.ProductFilter{Limit: min(limit, maxPreviewLimit)})
+
+	previews, err := application.PreviewProductsByCategory(r.Context(), h.repo, filter)
+	if err != nil {
+		httpserver.WriteError(w, err)
+		return
+	}
+
+	httpserver.WriteJSON(w, http.StatusOK, toCategoryPreviewListResponse(previews))
+}
+
 func (h *ProductHandler) Count(w http.ResponseWriter, r *http.Request) {
 	filter, err := parseProductFilter(r)
 	if err != nil {
