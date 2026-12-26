@@ -123,6 +123,9 @@ func TestChanges_NoSelfApproval(t *testing.T) {
 	slug := fmt.Sprintf("it-changes-self-%d", time.Now().UnixNano())
 	c := e.create(t, slug)
 	payload, _ := json.Marshal(map[string]string{"name": slug, "slug": slug})
+	if _, err := e.pool.Exec(ctx, "UPDATE content_changes SET authors = array_append(authors, $2::uuid) WHERE id = $1", c.ID, e.editor); err != nil {
+		t.Fatal(err)
+	}
 	c, err := e.svc.Edit(ctx, c.ID, e.editor, c.Version, payload)
 	if err != nil {
 		t.Fatalf("edit: %v", err)
@@ -174,8 +177,12 @@ func TestChanges_BaseChangedAndOneOpenPerEntity(t *testing.T) {
 		t.Fatal(err)
 	}
 	in.Actor = e.editor
+	if _, err := e.svc.Submit(ctx, in); code(err) != "OPEN_BY_OTHER" {
+		t.Errorf("other author: %v", err)
+	}
+	in.Actor = e.author
 	second, err := e.svc.Submit(ctx, in)
-	if err != nil || second.ID != first.ID || len(second.Authors) != 2 {
+	if err != nil || second.ID != first.ID || second.Version != 2 {
 		t.Fatalf("overwrite: %v %+v", err, second)
 	}
 	_, err = e.pool.Exec(ctx, `INSERT INTO content_changes (entity_type, entity_id, action, status, version, authors, requested_by)
