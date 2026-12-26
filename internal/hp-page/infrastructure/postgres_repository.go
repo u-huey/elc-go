@@ -3,23 +3,24 @@ package infrastructure
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/u-huey/elc-go/internal/hp-page/domain"
+	"github.com/u-huey/elc-go/internal/platform/db"
 )
 
 type PostgresHpPageRepository struct {
-	pool *pgxpool.Pool
+	pool db.Querier
 }
 
 var _ domain.HpPageRepository = (*PostgresHpPageRepository)(nil)
 
-func NewPostgresHpPageRepository(pool *pgxpool.Pool) *PostgresHpPageRepository {
+func NewPostgresHpPageRepository(pool db.Querier) *PostgresHpPageRepository {
 	return &PostgresHpPageRepository{pool: pool}
 }
 
@@ -108,14 +109,14 @@ func (r *PostgresHpPageRepository) GetBySlug(ctx context.Context, slug string) (
 // slug and no "resurrect" step is needed here, same as brand.
 func (r *PostgresHpPageRepository) Create(ctx context.Context, page *domain.HpPage) (*domain.HpPage, error) {
 	query := `
-		INSERT INTO hp_pages (name, slug, image_url, meta_title, meta_description, order_index, content, attribute_code, attribute_values, category_ids, brand_ids)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+		INSERT INTO hp_pages (name, slug, image_url, meta_title, meta_description, order_index, content, attribute_code, attribute_values, category_ids, brand_ids, id)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, COALESCE(NULLIF($12, '')::uuid, gen_random_uuid()))
 		RETURNING ` + hpPageColumns
 
 	row := r.pool.QueryRow(ctx, query,
 		page.Name(), page.Slug(), page.ImageURL(), page.MetaTitle(), page.MetaDescription(),
 		page.OrderIndex(), page.Content(), page.AttributeCode(), page.AttributeValues(),
-		page.CategoryIDs(), page.BrandIDs(),
+		page.CategoryIDs(), page.BrandIDs(), page.ID(),
 	)
 	created, err := scanHpPage(row)
 	if err != nil {
@@ -166,6 +167,17 @@ func (r *PostgresHpPageRepository) Restore(ctx context.Context, id string) error
 		return fmt.Errorf("hp_page repository restore: %w", err)
 	}
 	return nil
+}
+
+func (r *PostgresHpPageRepository) Lock(ctx context.Context, id string) (*domain.HpPage, error) {
+	found, err := scanHpPage(r.pool.QueryRow(ctx, "SELECT "+hpPageColumns+" FROM hp_pages WHERE id = $1 FOR UPDATE", id))
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("hp_page repository lock: %w", err)
+	}
+	return found, nil
 }
 
 type rowScanner interface {

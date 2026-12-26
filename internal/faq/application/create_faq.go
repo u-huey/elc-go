@@ -15,5 +15,6 @@ func CreateFAQ(ctx context.Context, repo domain.FAQRepository, input domain.Crea
 		return nil, err
 	}
 
+	faq.AssignID(input.ID)
 	return repo.Create(ctx, faq)
 }

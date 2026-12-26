@@ -28,5 +28,6 @@ func CreateHpPage(ctx context.Context, repo domain.HpPageRepository, input domai
 		return nil, err
 	}
 
+	page.AssignID(input.ID)
 	return repo.Create(ctx, page)
 }

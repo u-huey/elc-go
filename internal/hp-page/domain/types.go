@@ -138,6 +138,10 @@ func (h *HpPage) CreatedAt() time.Time      { return h.createdAt }
 func (h *HpPage) UpdatedAt() time.Time      { return h.updatedAt }
 func (h *HpPage) DeletedAt() *time.Time     { return h.deletedAt }
 
+func (h *HpPage) AssignID(id string) {
+	h.id = id
+}
+
 func (h *HpPage) IsDeleted() bool {
 	return h.deletedAt != nil
 }
@@ -258,6 +262,7 @@ func validateHasAnyFilter(attributeCode *string, attributeValues, categoryIDs, b
 }
 
 type CreateHpPageInput struct {
+	ID              string
 	Name            string
 	Slug            string
 	ImageURL        string
