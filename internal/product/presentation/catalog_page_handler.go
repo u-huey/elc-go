@@ -2,13 +2,15 @@ package presentation
 
 import (
 	"encoding/json"
+	changesapplication "github.com/u-huey/elc-go/internal/changes/application"
+	changes "github.com/u-huey/elc-go/internal/changes/domain"
+	changespresentation "github.com/u-huey/elc-go/internal/changes/presentation"
 	"net/http"
 	"time"
 
 	"github.com/go-chi/chi/v5"
 
 	authdomain "github.com/u-huey/elc-go/internal/auth/domain"
-	"github.com/u-huey/elc-go/internal/platform/apperr"
 	"github.com/u-huey/elc-go/internal/platform/httpserver"
 	"github.com/u-huey/elc-go/internal/product/application"
 	"github.com/u-huey/elc-go/internal/product/domain"
@@ -35,11 +37,12 @@ type updateCatalogPageRequest struct {
 }
 
 type CatalogPageHandler struct {
-	repo domain.CatalogPageRepository
+	repo    domain.CatalogPageRepository
+	changes *changesapplication.Service
 }
 
-func NewCatalogPageHandler(repo domain.CatalogPageRepository) *CatalogPageHandler {
-	return &CatalogPageHandler{repo: repo}
+func NewCatalogPageHandler(repo domain.CatalogPageRepository, changes *changesapplication.Service) *CatalogPageHandler {
+	return &CatalogPageHandler{repo: repo, changes: changes}
 }
 
 func (h *CatalogPageHandler) Get(w http.ResponseWriter, r *http.Request) {
@@ -52,20 +55,7 @@ func (h *CatalogPageHandler) Get(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *CatalogPageHandler) Update(w http.ResponseWriter, r *http.Request) {
-	var req updateCatalogPageRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		httpserver.WriteError(w, apperr.NewValidationError("invalid JSON body", nil))
-		return
-	}
-
-	p, err := application.UpdateCatalogPage(r.Context(), h.repo, domain.UpdateCatalogPageInput{
-		Content: req.Content, MetaTitle: req.MetaTitle, MetaDescription: req.MetaDescription,
-	})
-	if err != nil {
-		httpserver.WriteError(w, err)
-		return
-	}
-	httpserver.WriteJSON(w, http.StatusOK, toCatalogPageResponse(p))
+	changespresentation.SubmitBody(w, r, h.changes, CatalogPageEntity, changes.ActionUpdate, CatalogPageID)
 }
 
 func RegisterCatalogPageRoutes(r chi.Router, h *CatalogPageHandler, verifier httpserver.TokenVerifier) {

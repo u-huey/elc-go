@@ -1,7 +1,9 @@
 package presentation
 
 import (
-	"encoding/json"
+	changesapplication "github.com/u-huey/elc-go/internal/changes/application"
+	changes "github.com/u-huey/elc-go/internal/changes/domain"
+	changespresentation "github.com/u-huey/elc-go/internal/changes/presentation"
 	"net/http"
 
 	"github.com/go-chi/chi/v5"
@@ -13,11 +15,12 @@ import (
 )
 
 type FAQHandler struct {
-	repo domain.FAQRepository
+	repo    domain.FAQRepository
+	changes *changesapplication.Service
 }
 
-func NewFAQHandler(repo domain.FAQRepository) *FAQHandler {
-	return &FAQHandler{repo: repo}
+func NewFAQHandler(repo domain.FAQRepository, changes *changesapplication.Service) *FAQHandler {
+	return &FAQHandler{repo: repo, changes: changes}
 }
 
 // List is the public read for one owner — published FAQs only, ordered for
@@ -71,48 +74,15 @@ func (h *FAQHandler) AdminListByOwner(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *FAQHandler) Create(w http.ResponseWriter, r *http.Request) {
-	var req createFAQRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		httpserver.WriteError(w, apperr.NewValidationError("invalid JSON body", nil))
-		return
-	}
-
-	faq, err := application.CreateFAQ(r.Context(), h.repo, toCreateFAQInput(req))
-	if err != nil {
-		httpserver.WriteError(w, err)
-		return
-	}
-
-	httpserver.WriteJSON(w, http.StatusCreated, toFAQResponse(faq))
+	changespresentation.SubmitBody(w, r, h.changes, FAQEntity, changes.ActionCreate, "")
 }
 
 func (h *FAQHandler) Update(w http.ResponseWriter, r *http.Request) {
-	id := chi.URLParam(r, "id")
-
-	var req updateFAQRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		httpserver.WriteError(w, apperr.NewValidationError("invalid JSON body", nil))
-		return
-	}
-
-	faq, err := application.UpdateFAQ(r.Context(), h.repo, toUpdateFAQInput(id, req))
-	if err != nil {
-		httpserver.WriteError(w, err)
-		return
-	}
-
-	httpserver.WriteJSON(w, http.StatusOK, toFAQResponse(faq))
+	changespresentation.SubmitBody(w, r, h.changes, FAQEntity, changes.ActionUpdate, chi.URLParam(r, "id"))
 }
 
 func (h *FAQHandler) Delete(w http.ResponseWriter, r *http.Request) {
-	id := chi.URLParam(r, "id")
-
-	if err := application.DeleteFAQ(r.Context(), h.repo, id); err != nil {
-		httpserver.WriteError(w, err)
-		return
-	}
-
-	w.WriteHeader(http.StatusNoContent)
+	changespresentation.Submit(w, r, h.changes, FAQEntity, changes.ActionDelete, chi.URLParam(r, "id"), nil)
 }
 
 func toCreateFAQInput(req createFAQRequest) domain.CreateFAQInput {

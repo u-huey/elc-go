@@ -1,7 +1,9 @@
 package presentation
 
 import (
-	"encoding/json"
+	changesapplication "github.com/u-huey/elc-go/internal/changes/application"
+	changes "github.com/u-huey/elc-go/internal/changes/domain"
+	changespresentation "github.com/u-huey/elc-go/internal/changes/presentation"
 	"net/http"
 
 	"github.com/go-chi/chi/v5"
@@ -13,11 +15,12 @@ import (
 )
 
 type NewsHandler struct {
-	repo domain.NewsRepository
+	repo    domain.NewsRepository
+	changes *changesapplication.Service
 }
 
-func NewNewsHandler(repo domain.NewsRepository) *NewsHandler {
-	return &NewsHandler{repo: repo}
+func NewNewsHandler(repo domain.NewsRepository, changes *changesapplication.Service) *NewsHandler {
+	return &NewsHandler{repo: repo, changes: changes}
 }
 
 func parseNewsFilter(r *http.Request) (domain.NewsFilter, error) {
@@ -113,59 +116,19 @@ func (h *NewsHandler) GetBySlug(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *NewsHandler) Create(w http.ResponseWriter, r *http.Request) {
-	var req createNewsRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		httpserver.WriteError(w, apperr.NewValidationError("invalid JSON body", nil))
-		return
-	}
-
-	n, err := application.CreateNews(r.Context(), h.repo, toCreateNewsInput(req))
-	if err != nil {
-		httpserver.WriteError(w, err)
-		return
-	}
-
-	httpserver.WriteJSON(w, http.StatusCreated, toNewsResponse(n))
+	changespresentation.SubmitBody(w, r, h.changes, NewsEntity, changes.ActionCreate, "")
 }
 
 func (h *NewsHandler) Update(w http.ResponseWriter, r *http.Request) {
-	id := chi.URLParam(r, "id")
-
-	var req updateNewsRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		httpserver.WriteError(w, apperr.NewValidationError("invalid JSON body", nil))
-		return
-	}
-
-	n, err := application.UpdateNews(r.Context(), h.repo, toUpdateNewsInput(id, req))
-	if err != nil {
-		httpserver.WriteError(w, err)
-		return
-	}
-
-	httpserver.WriteJSON(w, http.StatusOK, toNewsResponse(n))
+	changespresentation.SubmitBody(w, r, h.changes, NewsEntity, changes.ActionUpdate, chi.URLParam(r, "id"))
 }
 
 func (h *NewsHandler) Delete(w http.ResponseWriter, r *http.Request) {
-	id := chi.URLParam(r, "id")
-
-	if err := application.DeleteNews(r.Context(), h.repo, id); err != nil {
-		httpserver.WriteError(w, err)
-		return
-	}
-
-	w.WriteHeader(http.StatusNoContent)
+	changespresentation.Submit(w, r, h.changes, NewsEntity, changes.ActionDelete, chi.URLParam(r, "id"), nil)
 }
 
 func (h *NewsHandler) Restore(w http.ResponseWriter, r *http.Request) {
-	id := chi.URLParam(r, "id")
-
-	if err := application.RestoreNews(r.Context(), h.repo, id); err != nil {
-		httpserver.WriteError(w, err)
-		return
-	}
-
-	w.WriteHeader(http.StatusNoContent)
+	changespresentation.Submit(w, r, h.changes, NewsEntity, changes.ActionRestore, chi.URLParam(r, "id"), nil)
 }
 
 func toCreateNewsInput(req createNewsRequest) domain.CreateNewsInput {

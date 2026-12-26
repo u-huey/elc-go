@@ -314,7 +314,7 @@ func main() {
 	reviewpresentation.RegisterRoutes(router, reviewHandler, tokenIssuer)
 
 	faqRepo := faqinfra.NewPostgresFAQRepository(pool)
-	faqHandler := faqpresentation.NewFAQHandler(faqRepo)
+	faqHandler := faqpresentation.NewFAQHandler(faqRepo, changeService)
 	changeService.Register(faqpresentation.FAQEntity, faqpresentation.FAQChanges{Repo: faqpresentation.NewFAQStore})
 	faqpresentation.RegisterRoutes(router, faqHandler, tokenIssuer)
 
@@ -358,7 +358,7 @@ func main() {
 	changeService.Register(brandpresentation.BrandEntity, brandpresentation.BrandChanges{Repo: brandpresentation.NewBrandStore})
 
 	hpPageRepo := hppageinfra.NewPostgresHpPageRepository(pool)
-	hpPageHandler := hppagepresentation.NewHpPageHandler(hpPageRepo)
+	hpPageHandler := hppagepresentation.NewHpPageHandler(hpPageRepo, changeService)
 	changeService.Register(hppagepresentation.HpPageEntity, hppagepresentation.HpPageChanges{Repo: hppagepresentation.NewHpPageStore})
 	hppagepresentation.RegisterRoutes(router, hpPageHandler, tokenIssuer)
 
@@ -392,7 +392,7 @@ func main() {
 	productPresentation.RegisterProductLineRoutes(router, productLineHandler, tokenIssuer)
 
 	catalogPageRepo := productInfra.NewPostgresCatalogPageRepository(pool)
-	catalogPageHandler := productPresentation.NewCatalogPageHandler(catalogPageRepo)
+	catalogPageHandler := productPresentation.NewCatalogPageHandler(catalogPageRepo, changeService)
 	changeService.Register(productPresentation.CatalogPageEntity, productPresentation.CatalogPageChanges{Repo: productPresentation.NewCatalogPageStore})
 	productPresentation.RegisterCatalogPageRoutes(router, catalogPageHandler, tokenIssuer)
 
@@ -405,7 +405,7 @@ func main() {
 	branchpresentation.RegisterRoutes(router, branchHandler, tokenIssuer)
 
 	serviceRepo := serviceinfra.NewPostgresServiceRepository(pool)
-	serviceHandler := servicepresentation.NewServiceHandler(serviceRepo)
+	serviceHandler := servicepresentation.NewServiceHandler(serviceRepo, changeService)
 	changeService.Register(servicepresentation.ServiceEntity, servicepresentation.ServiceChanges{Repo: servicepresentation.NewServiceStore})
 	servicepresentation.RegisterRoutes(router, serviceHandler, tokenIssuer)
 
@@ -424,22 +424,22 @@ func main() {
 	contentvarPresentation.RegisterRoutes(router, contentVarHandler)
 
 	pageRepo := pageinfra.NewPostgresPageRepository(pool)
-	pageHandler := pagepresentation.NewPageHandler(pageRepo)
+	pageHandler := pagepresentation.NewPageHandler(pageRepo, changeService)
 	changeService.Register(pagepresentation.PageEntity, pagepresentation.PageChanges{Repo: pagepresentation.NewPageStore})
 	pagepresentation.RegisterRoutes(router, pageHandler, tokenIssuer)
 
 	projectRepo := projectinfra.NewPostgresProjectRepository(pool)
-	projectHandler := projectpresentation.NewProjectHandler(projectRepo)
+	projectHandler := projectpresentation.NewProjectHandler(projectRepo, changeService)
 	changeService.Register(projectpresentation.ProjectEntity, projectpresentation.ProjectChanges{Repo: projectpresentation.NewProjectStore})
 	projectpresentation.RegisterRoutes(router, projectHandler, tokenIssuer)
 
 	projectTypeRepo := projecttypeinfra.NewPostgresProjectTypeRepository(pool)
 	changeService.Register(projecttypepresentation.ProjectTypeEntity, projecttypepresentation.ProjectTypeChanges{Repo: projecttypepresentation.NewProjectTypeStore})
-	projectTypeHandler := projecttypepresentation.NewProjectTypeHandler(projectTypeRepo)
+	projectTypeHandler := projecttypepresentation.NewProjectTypeHandler(projectTypeRepo, changeService)
 	projecttypepresentation.RegisterRoutes(router, projectTypeHandler, tokenIssuer)
 
 	newsRepo := newsinfra.NewPostgresNewsRepository(pool)
-	newsHandler := newspresentation.NewNewsHandler(newsRepo)
+	newsHandler := newspresentation.NewNewsHandler(newsRepo, changeService)
 	changeService.Register(newspresentation.NewsEntity, newspresentation.NewsChanges{Repo: newspresentation.NewNewsStore})
 	newspresentation.RegisterRoutes(router, newsHandler, tokenIssuer)
 
