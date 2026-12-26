@@ -9,14 +9,14 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
-	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/u-huey/elc-go/internal/platform/apperr"
+	"github.com/u-huey/elc-go/internal/platform/db"
 	"github.com/u-huey/elc-go/internal/redirect/domain"
 )
 
 type PostgresRepository struct {
-	pool *pgxpool.Pool
+	pool db.Querier
 	// db is the pool, or the transaction of a release (InRelease).
 	db   dbtx
 	inTx bool
@@ -30,7 +30,7 @@ type dbtx interface {
 
 var _ domain.Repository = (*PostgresRepository)(nil)
 
-func NewPostgresRepository(pool *pgxpool.Pool) *PostgresRepository {
+func NewPostgresRepository(pool db.Querier) *PostgresRepository {
 	return &PostgresRepository{pool: pool, db: pool}
 }
 

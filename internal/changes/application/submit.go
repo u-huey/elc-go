@@ -43,7 +43,7 @@ func (s *Service) Submit(ctx context.Context, in SubmitInput) (*domain.Change, e
 		return nil, err
 	}
 	var c *domain.Change
-	err = s.store.InTx(ctx, func(repo domain.Repository, _ db.Querier) error {
+	err = s.store.InTx(ctx, func(repo domain.Repository, q db.Querier) error {
 		c, err = repo.LockOpen(ctx, in.EntityType, in.EntityID)
 		if err != nil {
 			return err
@@ -55,6 +55,9 @@ func (s *Service) Submit(ctx context.Context, in SubmitInput) (*domain.Change, e
 		}
 		c.Action, c.Payload, c.Before, c.Title = in.Action, in.Payload, before, title
 		c.Submit(in.Actor)
+		if err := s.addContributors(ctx, q, c); err != nil {
+			return err
+		}
 		return save(ctx, repo, c, domain.Event{Name: event, Actor: in.Actor})
 	})
 	if err != nil {
@@ -95,7 +98,7 @@ func (s *Service) Edit(ctx context.Context, id, actor string, version int, paylo
 	if err != nil {
 		return nil, err
 	}
-	return s.change(ctx, id, func(_ db.Querier, c *domain.Change) (domain.Event, error) {
+	return s.change(ctx, id, func(q db.Querier, c *domain.Change) (domain.Event, error) {
 		switch {
 		case !c.Open():
 			return domain.Event{}, domain.ErrNotPending
@@ -104,8 +107,21 @@ func (s *Service) Edit(ctx context.Context, id, actor string, version int, paylo
 		}
 		c.EntityID, c.Payload, c.Before, c.Title = entityID, payload, before, title
 		c.Submit(actor)
-		return domain.Event{Name: "edited", Actor: actor}, nil
+		return domain.Event{Name: "edited", Actor: actor}, s.addContributors(ctx, q, c)
 	})
+}
+
+func (s *Service) addContributors(ctx context.Context, q db.Querier, c *domain.Change) error {
+	contributor, ok := s.modules[c.EntityType].(domain.Contributor)
+	if !ok {
+		return nil
+	}
+	ids, err := contributor.Contributors(ctx, q, c.EntityID)
+	if err != nil {
+		return err
+	}
+	c.AddAuthors(ids...)
+	return nil
 }
 
 func (s *Service) revived(ctx context.Context, entityType string, payload json.RawMessage) (id string, err error) {

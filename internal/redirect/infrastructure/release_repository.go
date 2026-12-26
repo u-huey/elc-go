@@ -44,14 +44,29 @@ func (r *PostgresRepository) ListDrafts(ctx context.Context) ([]domain.Draft, er
 }
 
 func (r *PostgresRepository) PutDraft(ctx context.Context, d *domain.Draft) error {
-	err := r.db.QueryRow(ctx, `INSERT INTO redirect_drafts (`+draftColumns+`) VALUES ($1, $2, $3, $4, $5, $6, $7, now())
-		ON CONFLICT (from_path) DO UPDATE SET action = EXCLUDED.action, to_path = EXCLUDED.to_path,
+	err := r.db.QueryRow(ctx, `INSERT INTO redirect_drafts AS d (`+draftColumns+`, authors) VALUES ($1, $2, $3, $4, $5, $6, $7, now(), ARRAY[$7::text])
+		ON CONFLICT (from_path) DO UPDATE SET authors = array_append(array_remove(d.authors, $7::text), $7::text), action = EXCLUDED.action, to_path = EXCLUDED.to_path,
 			is_active = EXCLUDED.is_active, note = EXCLUDED.note, restored_from = EXCLUDED.restored_from,
 			drafted_by = EXCLUDED.drafted_by, drafted_at = now()
 		RETURNING drafted_at`,
 		d.FromPath, string(d.Action), d.ToPath, d.IsActive, d.Note, d.RestoredFrom, d.DraftedBy).Scan(&d.DraftedAt)
 	if err != nil {
 		return fmt.Errorf("redirect drafts put: %w", err)
+	}
+	return nil
+}
+
+func (r *PostgresRepository) DraftAuthors(ctx context.Context) ([]string, error) {
+	rows, err := r.db.Query(ctx, `SELECT DISTINCT unnest(authors || drafted_by) FROM redirect_drafts`)
+	if err != nil {
+		return nil, fmt.Errorf("redirect draft authors: %w", err)
+	}
+	return pgx.CollectRows(rows, pgx.RowTo[string])
+}
+
+func (r *PostgresRepository) LockRelease(ctx context.Context) error {
+	if _, err := r.db.Exec(ctx, releaseLock); err != nil {
+		return fmt.Errorf("redirect release lock: %w", err)
 	}
 	return nil
 }
