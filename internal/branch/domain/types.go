@@ -456,7 +456,12 @@ func validateMapsEmbed(mapsEmbed string) []string {
 	return nil
 }
 
+func (b *Branch) AssignID(id string) {
+	b.id = id
+}
+
 type CreateBranchInput struct {
+	ID              string
 	Name            string
 	NameAlign       string
 	Slug            string

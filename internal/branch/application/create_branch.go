@@ -34,5 +34,6 @@ func CreateBranch(ctx context.Context, repo domain.BranchRepository, input domai
 		return nil, err
 	}
 
+	b.AssignID(input.ID)
 	return repo.Create(ctx, b)
 }

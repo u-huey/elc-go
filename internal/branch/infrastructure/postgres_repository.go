@@ -9,17 +9,17 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/u-huey/elc-go/internal/branch/domain"
+	"github.com/u-huey/elc-go/internal/platform/db"
 	"github.com/u-huey/elc-go/internal/platform/media"
 )
 
 type PostgresBranchRepository struct {
-	pool *pgxpool.Pool
+	pool db.Querier
 }
 
-func NewPostgresBranchRepository(pool *pgxpool.Pool) *PostgresBranchRepository {
+func NewPostgresBranchRepository(pool db.Querier) *PostgresBranchRepository {
 	return &PostgresBranchRepository{pool: pool}
 }
 
@@ -130,6 +130,18 @@ func (r *PostgresBranchRepository) GetByID(ctx context.Context, id string) (*dom
 	return b, nil
 }
 
+func (r *PostgresBranchRepository) Lock(ctx context.Context, id string) (*domain.Branch, error) {
+	query := "SELECT " + branchColumns + " FROM branches WHERE id = $1 AND deleted_at IS NULL FOR UPDATE"
+	b, err := scanBranch(r.pool.QueryRow(ctx, query, id))
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("branch repository lock: %w", err)
+	}
+	return b, nil
+}
+
 func (r *PostgresBranchRepository) GetBySlug(ctx context.Context, slug string) (*domain.Branch, error) {
 	query := "SELECT " + branchColumns + " FROM branches WHERE slug = $1 AND deleted_at IS NULL"
 	row := r.pool.QueryRow(ctx, query, slug)
@@ -151,11 +163,11 @@ func (r *PostgresBranchRepository) Create(ctx context.Context, branch *domain.Br
 
 	query := `
 		INSERT INTO branches (
-			name, name_align, slug, address, phone, email, maps_url, maps_embed,
+			id, name, name_align, slug, address, phone, email, maps_url, maps_embed,
 			province_name, ward_name, postal_code,
 			description, images, is_published, order_index, meta_title, meta_description
 		)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)
+		VALUES (COALESCE(NULLIF($18, '')::uuid, gen_random_uuid()), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)
 		RETURNING ` + branchColumns
 
 	row := r.pool.QueryRow(ctx, query,
@@ -163,7 +175,7 @@ func (r *PostgresBranchRepository) Create(ctx context.Context, branch *domain.Br
 		branch.MapsURL(), branch.MapsEmbed(),
 		branch.ProvinceName(), branch.WardName(), branch.PostalCode(),
 		branch.Description(), imagesJSON,
-		branch.IsPublished(), branch.OrderIndex(), branch.MetaTitle(), branch.MetaDescription(),
+		branch.IsPublished(), branch.OrderIndex(), branch.MetaTitle(), branch.MetaDescription(), branch.ID(),
 	)
 	created, err := scanBranch(row)
 	if err != nil {

@@ -119,25 +119,7 @@ func (h *BranchHandler) Create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	input := domain.CreateBranchInput{
-		Name:            req.Name,
-		NameAlign:       req.NameAlign,
-		Slug:            req.Slug,
-		Address:         req.Address,
-		Phone:           req.Phone,
-		Email:           req.Email,
-		MapsURL:         req.MapsURL,
-		MapsEmbed:       req.MapsEmbed,
-		ProvinceName:    req.ProvinceName,
-		WardName:        req.WardName,
-		PostalCode:      req.PostalCode,
-		Description:     req.Description,
-		Images:          toImageAssetDomainList(req.Images),
-		IsPublished:     req.IsPublished,
-		OrderIndex:      req.OrderIndex,
-		MetaTitle:       req.MetaTitle,
-		MetaDescription: req.MetaDescription,
-	}
+	input := toCreateBranchInput(req)
 
 	b, err := application.CreateBranch(r.Context(), h.repo, input)
 	if err != nil {
@@ -157,26 +139,7 @@ func (h *BranchHandler) Update(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	input := domain.UpdateBranchInput{
-		ID:              id,
-		Name:            req.Name,
-		NameAlign:       req.NameAlign,
-		Slug:            req.Slug,
-		Address:         req.Address,
-		Phone:           req.Phone,
-		Email:           req.Email,
-		MapsURL:         req.MapsURL,
-		MapsEmbed:       req.MapsEmbed,
-		ProvinceName:    req.ProvinceName,
-		WardName:        req.WardName,
-		PostalCode:      req.PostalCode,
-		Description:     req.Description,
-		Images:          toImageAssetDomainList(req.Images),
-		IsPublished:     req.IsPublished,
-		OrderIndex:      req.OrderIndex,
-		MetaTitle:       req.MetaTitle,
-		MetaDescription: req.MetaDescription,
-	}
+	input := toUpdateBranchInput(id, req)
 
 	b, err := application.UpdateBranch(r.Context(), h.repo, input)
 	if err != nil {
