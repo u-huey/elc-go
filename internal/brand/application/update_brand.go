@@ -5,10 +5,14 @@ import (
 
 	"github.com/u-huey/elc-go/internal/brand/domain"
 	"github.com/u-huey/elc-go/internal/platform/apperr"
+	"github.com/u-huey/elc-go/internal/platform/richtext"
 	"github.com/u-huey/elc-go/internal/platform/seo"
 )
 
 func UpdateBrand(ctx context.Context, repo domain.BrandRepository, input domain.UpdateBrandInput) (*domain.Brand, error) {
+	if err := richtext.Validate("content", input.Content); err != nil {
+		return nil, err
+	}
 	brand, err := repo.GetByID(ctx, input.ID)
 	if err != nil {
 		return nil, err

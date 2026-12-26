@@ -5,11 +5,15 @@ import (
 
 	attributedomain "github.com/u-huey/elc-go/internal/attribute/domain"
 	"github.com/u-huey/elc-go/internal/platform/apperr"
+	"github.com/u-huey/elc-go/internal/platform/richtext"
 	"github.com/u-huey/elc-go/internal/platform/seo"
 	"github.com/u-huey/elc-go/internal/product/domain"
 )
 
 func UpdateProduct(ctx context.Context, repo domain.ProductRepository, attributeRepo attributedomain.AttributeDefinitionRepository, input domain.UpdateProductInput) (*domain.Product, error) {
+	if err := richtext.Validate("description", input.Description); err != nil {
+		return nil, err
+	}
 	existing, err := repo.GetByID(ctx, input.ID)
 	if err != nil {
 		return nil, err

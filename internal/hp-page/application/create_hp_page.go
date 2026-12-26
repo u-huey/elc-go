@@ -4,9 +4,13 @@ import (
 	"context"
 
 	"github.com/u-huey/elc-go/internal/hp-page/domain"
+	"github.com/u-huey/elc-go/internal/platform/richtext"
 )
 
 func CreateHpPage(ctx context.Context, repo domain.HpPageRepository, input domain.CreateHpPageInput) (*domain.HpPage, error) {
+	if err := richtext.Validate("content", input.Content); err != nil {
+		return nil, err
+	}
 	page, err := domain.NewHpPage(
 		input.Name,
 		input.Slug,

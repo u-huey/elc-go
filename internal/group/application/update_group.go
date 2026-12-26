@@ -5,10 +5,14 @@ import (
 
 	"github.com/u-huey/elc-go/internal/group/domain"
 	"github.com/u-huey/elc-go/internal/platform/apperr"
+	"github.com/u-huey/elc-go/internal/platform/richtext"
 	"github.com/u-huey/elc-go/internal/platform/seo"
 )
 
 func UpdateGroup(ctx context.Context, repo domain.GroupRepository, input domain.UpdateGroupInput) (*domain.Group, error) {
+	if err := richtext.Validate("content", input.Content); err != nil {
+		return nil, err
+	}
 	g, err := repo.GetByID(ctx, input.ID)
 	if err != nil {
 		return nil, err

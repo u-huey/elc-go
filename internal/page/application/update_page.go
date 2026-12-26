@@ -5,9 +5,13 @@ import (
 
 	"github.com/u-huey/elc-go/internal/page/domain"
 	"github.com/u-huey/elc-go/internal/platform/apperr"
+	"github.com/u-huey/elc-go/internal/platform/richtext"
 )
 
 func UpdatePage(ctx context.Context, repo domain.PageRepository, input domain.UpdatePageInput) (*domain.Page, error) {
+	if err := richtext.Validate("content", input.Content); err != nil {
+		return nil, err
+	}
 	p, err := repo.GetByID(ctx, input.ID)
 	if err != nil {
 		return nil, err
