@@ -172,6 +172,27 @@ func toProductListResponse(result *domain.ProductListResult, staff bool) product
 	}
 }
 
+type categoryPreviewResponse struct {
+	CategoryID string            `json:"category_id"`
+	TotalCount int               `json:"total_count"`
+	Products   []productResponse `json:"products"`
+}
+
+type categoryPreviewListResponse struct {
+	Data []categoryPreviewResponse `json:"data"`
+}
+
+func toCategoryPreviewListResponse(previews []domain.CategoryPreview) categoryPreviewListResponse {
+	data := make([]categoryPreviewResponse, len(previews))
+	for i, p := range previews {
+		data[i] = categoryPreviewResponse{
+			CategoryID: p.CategoryID, TotalCount: p.TotalCount,
+			Products: toProductResponseList(p.Products, false),
+		}
+	}
+	return categoryPreviewListResponse{Data: data}
+}
+
 type brandFacetResponse struct {
 	ID      string `json:"id"`
 	Name    string `json:"name"`

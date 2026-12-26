@@ -15,3 +15,7 @@ func ListProducts(ctx context.Context, repo domain.ProductRepository, filter dom
 func CountProducts(ctx context.Context, repo domain.ProductRepository, filter domain.ProductFilter) (int, error) {
 	return repo.Count(ctx, filter)
 }
+
+func PreviewProductsByCategory(ctx context.Context, repo domain.ProductRepository, filter domain.ProductFilter) ([]domain.CategoryPreview, error) {
+	return repo.PreviewByCategory(ctx, filter)
+}

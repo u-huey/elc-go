@@ -15,6 +15,7 @@ func RegisterRoutes(r chi.Router, h *ProductHandler, verifier httpserver.TokenVe
 			r.Use(httpserver.OptionalAuth(verifier))
 			r.Get("/", h.List)
 			r.Get("/count", h.Count)
+			r.Get("/preview/by-category", h.PreviewByCategory)
 			// POST but read-only (batch fetch by a body-carried ID list) — the
 			// public site uses this too, so it stays open.
 			r.Post("/by-ids", h.GetByIDsBatch)

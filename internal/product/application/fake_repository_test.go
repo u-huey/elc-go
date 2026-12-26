@@ -94,6 +94,10 @@ func (r *fakeProductRepository) Count(ctx context.Context, filter domain.Product
 	return res.TotalCount, nil
 }
 
+func (r *fakeProductRepository) PreviewByCategory(context.Context, domain.ProductFilter) ([]domain.CategoryPreview, error) {
+	return nil, nil
+}
+
 func (r *fakeProductRepository) PriceRange(ctx context.Context, filter domain.ProductFilter) (domain.PriceFacet, error) {
 	return domain.PriceFacet{}, nil
 }
