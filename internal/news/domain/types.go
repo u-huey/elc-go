@@ -159,6 +159,10 @@ func (n *News) CreatedAt() time.Time     { return n.createdAt }
 func (n *News) UpdatedAt() time.Time     { return n.updatedAt }
 func (n *News) DeletedAt() *time.Time    { return n.deletedAt }
 
+func (n *News) AssignID(id string) {
+	n.id = id
+}
+
 func (n *News) IsDeleted() bool {
 	return n.deletedAt != nil
 }
@@ -276,6 +280,7 @@ func validateSlug(slug string) []string {
 }
 
 type CreateNewsInput struct {
+	ID              string
 	Title           string
 	TitleAlign      string
 	Slug            string

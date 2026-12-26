@@ -8,17 +8,17 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/u-huey/elc-go/internal/page/domain"
 	"github.com/u-huey/elc-go/internal/platform/apperr"
+	"github.com/u-huey/elc-go/internal/platform/db"
 )
 
 type PostgresPageRepository struct {
-	pool *pgxpool.Pool
+	pool db.Querier
 }
 
-func NewPostgresPageRepository(pool *pgxpool.Pool) *PostgresPageRepository {
+func NewPostgresPageRepository(pool db.Querier) *PostgresPageRepository {
 	return &PostgresPageRepository{pool: pool}
 }
 
@@ -151,15 +151,15 @@ func (r *PostgresPageRepository) GetBySlug(ctx context.Context, slug string) (*d
 
 func (r *PostgresPageRepository) Create(ctx context.Context, p *domain.Page) (*domain.Page, error) {
 	query := `
-		INSERT INTO pages (title, title_align, slug, content, is_published, meta_title, meta_description, order_index, created_at, updated_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NOW(), NOW())
+		INSERT INTO pages (title, title_align, slug, content, is_published, meta_title, meta_description, order_index, id, created_at, updated_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, COALESCE(NULLIF($9, '')::uuid, gen_random_uuid()), NOW(), NOW())
 		RETURNING id, created_at, updated_at`
 
 	var id string
 	var createdAt, updatedAt time.Time
 
 	err := r.pool.QueryRow(ctx, query,
-		p.Title(), p.TitleAlign(), p.Slug(), p.Content(), p.IsPublished(), p.MetaTitle(), p.MetaDescription(), p.OrderIndex(),
+		p.Title(), p.TitleAlign(), p.Slug(), p.Content(), p.IsPublished(), p.MetaTitle(), p.MetaDescription(), p.OrderIndex(), p.ID(),
 	).Scan(&id, &createdAt, &updatedAt)
 	if err != nil {
 		return nil, fmt.Errorf("page repository create: %w", err)
@@ -214,6 +214,20 @@ func (r *PostgresPageRepository) Restore(ctx context.Context, id string) error {
 		return fmt.Errorf("page repository restore: %w", err)
 	}
 	return nil
+}
+
+func (r *PostgresPageRepository) Lock(ctx context.Context, id string) (*domain.Page, error) {
+	found, err := r.scanRow(r.pool.QueryRow(ctx, `
+		SELECT id, title, title_align, slug, content, is_published, meta_title, meta_description, order_index, created_at, updated_at, deleted_at
+		FROM pages
+		WHERE id = $1 FOR UPDATE`, id))
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("page repository lock: %w", err)
+	}
+	return found, nil
 }
 
 type rowScanner interface {

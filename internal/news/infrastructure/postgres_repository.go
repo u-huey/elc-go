@@ -9,19 +9,19 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/u-huey/elc-go/internal/news/domain"
+	"github.com/u-huey/elc-go/internal/platform/db"
 	"github.com/u-huey/elc-go/internal/platform/media"
 )
 
 type PostgresNewsRepository struct {
-	pool *pgxpool.Pool
+	pool db.Querier
 }
 
 var _ domain.NewsRepository = (*PostgresNewsRepository)(nil)
 
-func NewPostgresNewsRepository(pool *pgxpool.Pool) *PostgresNewsRepository {
+func NewPostgresNewsRepository(pool db.Querier) *PostgresNewsRepository {
 	return &PostgresNewsRepository{pool: pool}
 }
 
@@ -232,12 +232,12 @@ func (r *PostgresNewsRepository) Create(ctx context.Context, news *domain.News) 
 		)
 	} else {
 		query := `
-			INSERT INTO news (title, title_align, slug, images, content, excerpt, category_id, is_published, meta_title, meta_description, order_index)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+			INSERT INTO news (title, title_align, slug, images, content, excerpt, category_id, is_published, meta_title, meta_description, order_index, id)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, COALESCE(NULLIF($12, '')::uuid, gen_random_uuid()))
 			RETURNING ` + newsColumns
 		row = tx.QueryRow(ctx, query,
 			news.Title(), news.TitleAlign(), news.Slug(), imagesJSON, news.Content(), news.Excerpt(), news.CategoryID(),
-			news.IsPublished(), news.MetaTitle(), news.MetaDescription(), news.OrderIndex(),
+			news.IsPublished(), news.MetaTitle(), news.MetaDescription(), news.OrderIndex(), news.ID(),
 		)
 	}
 
@@ -310,4 +310,27 @@ func (r *PostgresNewsRepository) Restore(ctx context.Context, id string) error {
 		return fmt.Errorf("news repository restore: %w", err)
 	}
 	return nil
+}
+
+func (r *PostgresNewsRepository) Lock(ctx context.Context, id string) (*domain.News, error) {
+	found, err := scanNews(r.pool.QueryRow(ctx, "SELECT "+newsColumns+" FROM news WHERE id = $1 FOR UPDATE", id))
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("news repository lock: %w", err)
+	}
+	return found, nil
+}
+
+func (r *PostgresNewsRepository) DeletedIDBySlug(ctx context.Context, slug string) (string, error) {
+	var id string
+	err := r.pool.QueryRow(ctx, "SELECT id FROM news WHERE slug = $1 AND deleted_at IS NOT NULL", slug).Scan(&id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", nil
+	}
+	if err != nil {
+		return "", fmt.Errorf("news repository deletedIDBySlug: %w", err)
+	}
+	return id, nil
 }

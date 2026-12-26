@@ -2,6 +2,7 @@ package domain
 
 import (
 	"encoding/json"
+	"maps"
 	"reflect"
 	"strings"
 
@@ -102,4 +103,45 @@ func Encode(title string, data any) (*Snapshot, error) {
 		return nil, err
 	}
 	return &Snapshot{Title: title, Data: raw}, nil
+}
+
+func DropNulls(payload json.RawMessage, names ...string) (json.RawMessage, error) {
+	if len(payload) == 0 {
+		return payload, nil
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(payload, &fields); err != nil {
+		return nil, err
+	}
+	for _, name := range names {
+		if string(fields[name]) == "null" {
+			delete(fields, name)
+		}
+	}
+	return json.Marshal(fields)
+}
+
+func Overlay(current any, payload json.RawMessage, into any) error {
+	raw, err := json.Marshal(current)
+	if err != nil {
+		return err
+	}
+	var merged, sent map[string]json.RawMessage
+	if err := json.Unmarshal(raw, &merged); err != nil {
+		return err
+	}
+	for name, value := range merged {
+		if string(value) == "null" {
+			delete(merged, name)
+		}
+	}
+	if err := Decode(payload, &sent); err != nil {
+		return err
+	}
+	maps.Copy(merged, sent)
+	out, err := json.Marshal(merged)
+	if err != nil {
+		return err
+	}
+	return Decode(out, into)
 }

@@ -5,8 +5,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/jackc/pgx/v5/pgxpool"
-
+	"github.com/u-huey/elc-go/internal/platform/db"
 	"github.com/u-huey/elc-go/internal/product/domain"
 )
 
@@ -14,17 +13,25 @@ import (
 // row — every query is a bare SELECT/UPDATE with no WHERE clause, since the
 // table only ever holds one row (seeded by migration 000012).
 type PostgresCatalogPageRepository struct {
-	pool *pgxpool.Pool
+	pool db.Querier
 }
 
 var _ domain.CatalogPageRepository = (*PostgresCatalogPageRepository)(nil)
 
-func NewPostgresCatalogPageRepository(pool *pgxpool.Pool) *PostgresCatalogPageRepository {
+func NewPostgresCatalogPageRepository(pool db.Querier) *PostgresCatalogPageRepository {
 	return &PostgresCatalogPageRepository{pool: pool}
 }
 
 func (r *PostgresCatalogPageRepository) Get(ctx context.Context) (*domain.CatalogPage, error) {
-	row := r.pool.QueryRow(ctx, "SELECT content, meta_title, meta_description, updated_at FROM product_catalog_page LIMIT 1")
+	return r.get(ctx, "")
+}
+
+func (r *PostgresCatalogPageRepository) Lock(ctx context.Context) (*domain.CatalogPage, error) {
+	return r.get(ctx, " FOR UPDATE")
+}
+
+func (r *PostgresCatalogPageRepository) get(ctx context.Context, suffix string) (*domain.CatalogPage, error) {
+	row := r.pool.QueryRow(ctx, "SELECT content, meta_title, meta_description, updated_at FROM product_catalog_page LIMIT 1"+suffix)
 
 	var (
 		content                    []byte

@@ -21,5 +21,6 @@ func CreatePage(ctx context.Context, repo domain.PageRepository, input domain.Cr
 		return nil, err
 	}
 
+	p.AssignID(input.ID)
 	return repo.Create(ctx, p)
 }

@@ -118,6 +118,10 @@ func (p *Page) CreatedAt() time.Time     { return p.createdAt }
 func (p *Page) UpdatedAt() time.Time     { return p.updatedAt }
 func (p *Page) DeletedAt() *time.Time    { return p.deletedAt }
 
+func (p *Page) AssignID(id string) {
+	p.id = id
+}
+
 func (p *Page) Update(
 	title, slug string,
 	titleAlign string,
@@ -171,6 +175,7 @@ func (p *Page) Update(
 }
 
 type CreatePageInput struct {
+	ID              string          `json:"-"`
 	Title           string          `json:"title"`
 	TitleAlign      string          `json:"title_align"`
 	Slug            string          `json:"slug"`
