@@ -98,19 +98,7 @@ func (h *ProjectTypeHandler) Create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	input := domain.CreateProjectTypeInput{
-		Name:            req.Name,
-		Slug:            req.Slug,
-		Image:           req.Image,
-		MetaTitle:       req.MetaTitle,
-		MetaDescription: req.MetaDescription,
-		IsFeatured:      req.IsFeatured,
-		OrderIndex:      req.OrderIndex,
-		Content:         req.Content,
-		CategoryIDs:     req.CategoryIDs,
-	}
-
-	pt, err := application.CreateProjectType(r.Context(), h.repo, input)
+	pt, err := application.CreateProjectType(r.Context(), h.repo, toCreateProjectTypeInput(req))
 	if err != nil {
 		httpserver.WriteError(w, err)
 		return
@@ -128,20 +116,7 @@ func (h *ProjectTypeHandler) Update(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	input := domain.UpdateProjectTypeInput{
-		ID:              id,
-		Name:            req.Name,
-		Slug:            req.Slug,
-		Image:           req.Image,
-		MetaTitle:       req.MetaTitle,
-		MetaDescription: req.MetaDescription,
-		IsFeatured:      req.IsFeatured,
-		OrderIndex:      req.OrderIndex,
-		Content:         req.Content,
-		CategoryIDs:     req.CategoryIDs,
-	}
-
-	pt, err := application.UpdateProjectType(r.Context(), h.repo, input)
+	pt, err := application.UpdateProjectType(r.Context(), h.repo, toUpdateProjectTypeInput(id, req))
 	if err != nil {
 		httpserver.WriteError(w, err)
 		return
@@ -159,4 +134,33 @@ func (h *ProjectTypeHandler) Delete(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.WriteHeader(http.StatusNoContent)
+}
+
+func toCreateProjectTypeInput(req createProjectTypeRequest) domain.CreateProjectTypeInput {
+	return domain.CreateProjectTypeInput{
+		Name:            req.Name,
+		Slug:            req.Slug,
+		Image:           req.Image,
+		MetaTitle:       req.MetaTitle,
+		MetaDescription: req.MetaDescription,
+		IsFeatured:      req.IsFeatured,
+		OrderIndex:      req.OrderIndex,
+		Content:         req.Content,
+		CategoryIDs:     req.CategoryIDs,
+	}
+}
+
+func toUpdateProjectTypeInput(id string, req updateProjectTypeRequest) domain.UpdateProjectTypeInput {
+	return domain.UpdateProjectTypeInput{
+		ID:              id,
+		Name:            req.Name,
+		Slug:            req.Slug,
+		Image:           req.Image,
+		MetaTitle:       req.MetaTitle,
+		MetaDescription: req.MetaDescription,
+		IsFeatured:      req.IsFeatured,
+		OrderIndex:      req.OrderIndex,
+		Content:         req.Content,
+		CategoryIDs:     req.CategoryIDs,
+	}
 }

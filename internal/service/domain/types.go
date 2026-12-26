@@ -185,6 +185,10 @@ func (s *Service) CreatedAt() time.Time      { return s.createdAt }
 func (s *Service) UpdatedAt() time.Time      { return s.updatedAt }
 func (s *Service) DeletedAt() *time.Time     { return s.deletedAt }
 
+func (s *Service) AssignID(id string) {
+	s.id = id
+}
+
 func (s *Service) IsDeleted() bool {
 	return s.deletedAt != nil
 }
@@ -333,6 +337,7 @@ func validateSlug(slug string) []string {
 }
 
 type CreateServiceInput struct {
+	ID           string
 	Title        string
 	TitleAlign   string
 	Slug         string

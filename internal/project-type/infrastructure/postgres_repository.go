@@ -3,23 +3,24 @@ package infrastructure
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/u-huey/elc-go/internal/platform/db"
 	"github.com/u-huey/elc-go/internal/project-type/domain"
 )
 
 type PostgresProjectTypeRepository struct {
-	pool *pgxpool.Pool
+	pool db.Querier
 }
 
 var _ domain.ProjectTypeRepository = (*PostgresProjectTypeRepository)(nil)
 
-func NewPostgresProjectTypeRepository(pool *pgxpool.Pool) *PostgresProjectTypeRepository {
+func NewPostgresProjectTypeRepository(pool db.Querier) *PostgresProjectTypeRepository {
 	return &PostgresProjectTypeRepository{pool: pool}
 }
 
@@ -297,12 +298,12 @@ func (r *PostgresProjectTypeRepository) Create(ctx context.Context, pt *domain.P
 		}
 	} else {
 		query := `
-			INSERT INTO project_type (name, slug, image, meta_title, meta_description, is_featured, order_index, content)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+			INSERT INTO project_type (name, slug, image, meta_title, meta_description, is_featured, order_index, content, id)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, COALESCE(NULLIF($9, '')::uuid, gen_random_uuid()))
 			RETURNING id`
 		if err := tx.QueryRow(ctx, query,
 			pt.Name(), pt.Slug(), pt.Image(), pt.MetaTitle(), pt.MetaDescription(),
-			pt.IsFeatured(), pt.OrderIndex(), pt.Content(),
+			pt.IsFeatured(), pt.OrderIndex(), pt.Content(), pt.ID(),
 		).Scan(&createdID); err != nil {
 			return nil, fmt.Errorf("project type repository create: %w", err)
 		}
@@ -426,4 +427,43 @@ func (r *PostgresProjectTypeRepository) SoftDelete(ctx context.Context, id strin
 		return fmt.Errorf("project type repository softDelete (commit tx): %w", err)
 	}
 	return nil
+}
+
+func (r *PostgresProjectTypeRepository) Lock(ctx context.Context, id string) (*domain.ProjectType, error) {
+	found, err := scanProjectType(r.pool.QueryRow(ctx, "SELECT "+projectTypeColumns+" FROM project_type WHERE id = $1 FOR UPDATE", id))
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("project type repository lock: %w", err)
+	}
+	return found, nil
+}
+
+func (r *PostgresProjectTypeRepository) DeletedIDBySlug(ctx context.Context, slug string) (string, error) {
+	var id string
+	err := r.pool.QueryRow(ctx, "SELECT id FROM project_type WHERE slug = $1 AND deleted_at IS NOT NULL", slug).Scan(&id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", nil
+	}
+	if err != nil {
+		return "", fmt.Errorf("project type repository deletedIDBySlug: %w", err)
+	}
+	return id, nil
+}
+
+func (r *PostgresProjectTypeRepository) CategoryIDs(ctx context.Context, id string) ([]string, error) {
+	return r.ids(ctx, "SELECT category_id FROM project_type_category WHERE project_type_id = $1 ORDER BY 1", id)
+}
+
+func (r *PostgresProjectTypeRepository) ProjectIDs(ctx context.Context, id string) ([]string, error) {
+	return r.ids(ctx, "SELECT id FROM projects WHERE project_type_id = $1 ORDER BY 1", id)
+}
+
+func (r *PostgresProjectTypeRepository) ids(ctx context.Context, query, id string) ([]string, error) {
+	rows, err := r.pool.Query(ctx, query, id)
+	if err != nil {
+		return nil, fmt.Errorf("project type repository ids: %w", err)
+	}
+	return pgx.CollectRows(rows, pgx.RowTo[string])
 }
