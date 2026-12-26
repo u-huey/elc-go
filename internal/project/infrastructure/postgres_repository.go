@@ -474,7 +474,8 @@ func (r *PostgresProjectRepository) fetchServicesForProjects(ctx context.Context
 	}
 
 	query := `
-		SELECT ps.project_id, s.id, s.title, s.slug, s.line
+		SELECT ps.project_id, s.id, s.title, s.slug, s.line,
+			NOT COALESCE(s.is_published, false) OR s.deleted_at IS NOT NULL
 		FROM project_service ps
 		JOIN services s ON s.id = ps.service_id
 		WHERE ps.project_id = ANY($1)`
@@ -491,13 +492,14 @@ func (r *PostgresProjectRepository) fetchServicesForProjects(ctx context.Context
 			projectID, svcID, svcTitle string
 			svcLine                    string
 			svcSlug                    *string
+			svcHidden                  bool
 		)
-		if err := rows.Scan(&projectID, &svcID, &svcTitle, &svcSlug, &svcLine); err != nil {
+		if err := rows.Scan(&projectID, &svcID, &svcTitle, &svcSlug, &svcLine, &svcHidden); err != nil {
 			return nil, fmt.Errorf("project repository fetchServices scan: %w", err)
 		}
 
 		result[projectID] = append(result[projectID], domain.ProjectServiceRef{
-			ID: svcID, Title: svcTitle, Slug: derefStr(svcSlug), Line: svcLine,
+			ID: svcID, Title: svcTitle, Slug: derefStr(svcSlug), Line: svcLine, Hidden: svcHidden,
 		})
 	}
 	if err := rows.Err(); err != nil {

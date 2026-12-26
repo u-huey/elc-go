@@ -24,11 +24,31 @@ func NewPostgresFAQRepository(pool db.Querier) *PostgresFAQRepository {
 
 const faqColumns = `id, owner_type, owner_id, question, answer, order_index, is_published, created_at, updated_at`
 
+var liveOwners = map[domain.OwnerType]string{
+	domain.OwnerTypeProduct:  "products o WHERE o.id = faqs.owner_id AND o.deleted_at IS NULL AND o.status = 'published'",
+	domain.OwnerTypeProject:  "projects o WHERE o.id = faqs.owner_id AND o.deleted_at IS NULL AND o.is_published",
+	domain.OwnerTypeService:  "services o WHERE o.id = faqs.owner_id AND o.deleted_at IS NULL AND o.is_published",
+	domain.OwnerTypeNews:     "news o WHERE o.id = faqs.owner_id AND o.deleted_at IS NULL AND o.is_published",
+	domain.OwnerTypeBranch:   "branches o WHERE o.id = faqs.owner_id AND o.deleted_at IS NULL AND o.is_published",
+	domain.OwnerTypePage:     "pages o WHERE o.id = faqs.owner_id AND o.deleted_at IS NULL AND o.is_published",
+	domain.OwnerTypeBrand:    "brands o WHERE o.id = faqs.owner_id AND o.deleted_at IS NULL",
+	domain.OwnerTypeGroup:    "group_categories o WHERE o.id = faqs.owner_id AND o.deleted_at IS NULL",
+	domain.OwnerTypeCategory: "categories o WHERE o.id = faqs.owner_id AND o.deleted_at IS NULL",
+	domain.OwnerTypeHPPage:   "hp_pages o WHERE o.id = faqs.owner_id AND o.deleted_at IS NULL",
+}
+
 func (r *PostgresFAQRepository) GetByOwner(ctx context.Context, filter domain.FAQFilter) ([]*domain.FAQ, error) {
 	query := "SELECT " + faqColumns + " FROM faqs WHERE owner_type = $1 AND owner_id = $2"
 	args := []any{string(filter.OwnerType), filter.OwnerID}
 	if filter.PublishedOnly {
 		query += " AND is_published = true"
+	}
+	if filter.LiveOwnerOnly {
+		owner, ok := liveOwners[filter.OwnerType]
+		if !ok {
+			return nil, nil
+		}
+		query += " AND EXISTS (SELECT 1 FROM " + owner + ")"
 	}
 	query += " ORDER BY order_index ASC, created_at ASC"
 
