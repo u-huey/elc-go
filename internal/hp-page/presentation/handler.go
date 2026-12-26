@@ -91,21 +91,7 @@ func (h *HpPageHandler) Create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	input := domain.CreateHpPageInput{
-		Name:            req.Name,
-		Slug:            req.Slug,
-		ImageURL:        req.ImageURL,
-		MetaTitle:       req.MetaTitle,
-		MetaDescription: req.MetaDescription,
-		OrderIndex:      req.OrderIndex,
-		Content:         req.Content,
-		AttributeCode:   req.AttributeCode,
-		AttributeValues: req.AttributeValues,
-		CategoryIDs:     req.CategoryIDs,
-		BrandIDs:        req.BrandIDs,
-	}
-
-	p, err := application.CreateHpPage(r.Context(), h.repo, input)
+	p, err := application.CreateHpPage(r.Context(), h.repo, toCreateHpPageInput(req))
 	if err != nil {
 		httpserver.WriteError(w, err)
 		return
@@ -123,22 +109,7 @@ func (h *HpPageHandler) Update(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	input := domain.UpdateHpPageInput{
-		ID:              id,
-		Name:            req.Name,
-		Slug:            req.Slug,
-		ImageURL:        req.ImageURL,
-		MetaTitle:       req.MetaTitle,
-		MetaDescription: req.MetaDescription,
-		OrderIndex:      req.OrderIndex,
-		Content:         req.Content,
-		AttributeCode:   req.AttributeCode,
-		AttributeValues: req.AttributeValues,
-		CategoryIDs:     req.CategoryIDs,
-		BrandIDs:        req.BrandIDs,
-	}
-
-	p, err := application.UpdateHpPage(r.Context(), h.repo, input)
+	p, err := application.UpdateHpPage(r.Context(), h.repo, toUpdateHpPageInput(id, req))
 	if err != nil {
 		httpserver.WriteError(w, err)
 		return
@@ -167,4 +138,37 @@ func (h *HpPageHandler) Restore(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.WriteHeader(http.StatusNoContent)
+}
+
+func toCreateHpPageInput(req createHpPageRequest) domain.CreateHpPageInput {
+	return domain.CreateHpPageInput{
+		Name:            req.Name,
+		Slug:            req.Slug,
+		ImageURL:        req.ImageURL,
+		MetaTitle:       req.MetaTitle,
+		MetaDescription: req.MetaDescription,
+		OrderIndex:      req.OrderIndex,
+		Content:         req.Content,
+		AttributeCode:   req.AttributeCode,
+		AttributeValues: req.AttributeValues,
+		CategoryIDs:     req.CategoryIDs,
+		BrandIDs:        req.BrandIDs,
+	}
+}
+
+func toUpdateHpPageInput(id string, req updateHpPageRequest) domain.UpdateHpPageInput {
+	return domain.UpdateHpPageInput{
+		ID:              id,
+		Name:            req.Name,
+		Slug:            req.Slug,
+		ImageURL:        req.ImageURL,
+		MetaTitle:       req.MetaTitle,
+		MetaDescription: req.MetaDescription,
+		OrderIndex:      req.OrderIndex,
+		Content:         req.Content,
+		AttributeCode:   req.AttributeCode,
+		AttributeValues: req.AttributeValues,
+		CategoryIDs:     req.CategoryIDs,
+		BrandIDs:        req.BrandIDs,
+	}
 }

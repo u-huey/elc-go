@@ -315,6 +315,7 @@ func main() {
 
 	faqRepo := faqinfra.NewPostgresFAQRepository(pool)
 	faqHandler := faqpresentation.NewFAQHandler(faqRepo)
+	changeService.Register(faqpresentation.FAQEntity, faqpresentation.FAQChanges{Repo: faqpresentation.NewFAQStore})
 	faqpresentation.RegisterRoutes(router, faqHandler, tokenIssuer)
 
 	redirectRepo := redirectinfra.NewPostgresRepository(pool)
@@ -358,6 +359,7 @@ func main() {
 
 	hpPageRepo := hppageinfra.NewPostgresHpPageRepository(pool)
 	hpPageHandler := hppagepresentation.NewHpPageHandler(hpPageRepo)
+	changeService.Register(hppagepresentation.HpPageEntity, hppagepresentation.HpPageChanges{Repo: hppagepresentation.NewHpPageStore})
 	hppagepresentation.RegisterRoutes(router, hpPageHandler, tokenIssuer)
 
 	attributeDefinitionRepo := attributeinfra.NewPostgresAttributeDefinitionRepository(pool)

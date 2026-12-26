@@ -77,16 +77,7 @@ func (h *FAQHandler) Create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	input := domain.CreateFAQInput{
-		OwnerType:   domain.OwnerType(req.OwnerType),
-		OwnerID:     req.OwnerID,
-		Question:    req.Question,
-		Answer:      req.Answer,
-		OrderIndex:  req.OrderIndex,
-		IsPublished: req.IsPublished,
-	}
-
-	faq, err := application.CreateFAQ(r.Context(), h.repo, input)
+	faq, err := application.CreateFAQ(r.Context(), h.repo, toCreateFAQInput(req))
 	if err != nil {
 		httpserver.WriteError(w, err)
 		return
@@ -104,15 +95,7 @@ func (h *FAQHandler) Update(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	input := domain.UpdateFAQInput{
-		ID:          id,
-		Question:    req.Question,
-		Answer:      req.Answer,
-		OrderIndex:  req.OrderIndex,
-		IsPublished: req.IsPublished,
-	}
-
-	faq, err := application.UpdateFAQ(r.Context(), h.repo, input)
+	faq, err := application.UpdateFAQ(r.Context(), h.repo, toUpdateFAQInput(id, req))
 	if err != nil {
 		httpserver.WriteError(w, err)
 		return
@@ -130,4 +113,25 @@ func (h *FAQHandler) Delete(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.WriteHeader(http.StatusNoContent)
+}
+
+func toCreateFAQInput(req createFAQRequest) domain.CreateFAQInput {
+	return domain.CreateFAQInput{
+		OwnerType:   domain.OwnerType(req.OwnerType),
+		OwnerID:     req.OwnerID,
+		Question:    req.Question,
+		Answer:      req.Answer,
+		OrderIndex:  req.OrderIndex,
+		IsPublished: req.IsPublished,
+	}
+}
+
+func toUpdateFAQInput(id string, req updateFAQRequest) domain.UpdateFAQInput {
+	return domain.UpdateFAQInput{
+		ID:          id,
+		Question:    req.Question,
+		Answer:      req.Answer,
+		OrderIndex:  req.OrderIndex,
+		IsPublished: req.IsPublished,
+	}
 }

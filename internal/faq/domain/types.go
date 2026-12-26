@@ -118,6 +118,10 @@ func RehydrateFAQ(
 	}
 }
 
+func (f *FAQ) AssignID(id string) {
+	f.id = id
+}
+
 func (f *FAQ) ID() string           { return f.id }
 func (f *FAQ) OwnerType() OwnerType { return f.ownerType }
 func (f *FAQ) OwnerID() string      { return f.ownerID }
@@ -171,6 +175,7 @@ func validateAnswer(answer string) []string {
 }
 
 type CreateFAQInput struct {
+	ID          string
 	OwnerType   OwnerType
 	OwnerID     string
 	Question    string

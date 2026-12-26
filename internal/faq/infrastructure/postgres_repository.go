@@ -2,22 +2,23 @@ package infrastructure
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/u-huey/elc-go/internal/faq/domain"
+	"github.com/u-huey/elc-go/internal/platform/db"
 )
 
 type PostgresFAQRepository struct {
-	pool *pgxpool.Pool
+	pool db.Querier
 }
 
 var _ domain.FAQRepository = (*PostgresFAQRepository)(nil)
 
-func NewPostgresFAQRepository(pool *pgxpool.Pool) *PostgresFAQRepository {
+func NewPostgresFAQRepository(pool db.Querier) *PostgresFAQRepository {
 	return &PostgresFAQRepository{pool: pool}
 }
 
@@ -68,13 +69,13 @@ func (r *PostgresFAQRepository) GetByID(ctx context.Context, id string) (*domain
 
 func (r *PostgresFAQRepository) Create(ctx context.Context, faq *domain.FAQ) (*domain.FAQ, error) {
 	query := `
-		INSERT INTO faqs (owner_type, owner_id, question, answer, order_index, is_published)
-		VALUES ($1, $2, $3, $4, $5, $6)
+		INSERT INTO faqs (owner_type, owner_id, question, answer, order_index, is_published, id)
+		VALUES ($1, $2, $3, $4, $5, $6, COALESCE(NULLIF($7, '')::uuid, gen_random_uuid()))
 		RETURNING ` + faqColumns
 
 	row := r.pool.QueryRow(ctx, query,
 		string(faq.OwnerType()), faq.OwnerID(), faq.Question(), faq.Answer(),
-		faq.OrderIndex(), faq.IsPublished(),
+		faq.OrderIndex(), faq.IsPublished(), faq.ID(),
 	)
 	created, err := scanFAQ(row)
 	if err != nil {
@@ -106,6 +107,17 @@ func (r *PostgresFAQRepository) Delete(ctx context.Context, id string) error {
 		return fmt.Errorf("faq repository delete: %w", err)
 	}
 	return nil
+}
+
+func (r *PostgresFAQRepository) Lock(ctx context.Context, id string) (*domain.FAQ, error) {
+	found, err := scanFAQ(r.pool.QueryRow(ctx, "SELECT "+faqColumns+" FROM faqs WHERE id = $1 FOR UPDATE", id))
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("faq repository lock: %w", err)
+	}
+	return found, nil
 }
 
 type rowScanner interface {
