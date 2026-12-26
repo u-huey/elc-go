@@ -124,9 +124,6 @@ Sinh bằng `scripts/gen-erd-fk.sh` trên database dựng từ migration (`make 
 | product_lines | category_id | categories(id) | SET NULL |
 | product_option_values | option_id | product_options(id) | CASCADE |
 | product_options | product_id | products(id) | CASCADE |
-| product_rejections | product_id | products(id) | CASCADE |
-| product_rejections | revision_id | product_revisions(id) | CASCADE |
-| product_revisions | product_id | products(id) | CASCADE |
 | product_variant_components | component_variant_id | product_variants(id) | CASCADE |
 | product_variant_components | parent_variant_id | product_variants(id) | CASCADE |
 | product_variant_option_values | option_value_id | product_option_values(id) | CASCADE |
