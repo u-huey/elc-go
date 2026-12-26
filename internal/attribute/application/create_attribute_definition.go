@@ -14,5 +14,6 @@ func CreateAttributeDefinition(ctx context.Context, repo domain.AttributeDefinit
 	if err != nil {
 		return nil, err
 	}
+	def.AssignID(input.ID)
 	return repo.Create(ctx, def)
 }

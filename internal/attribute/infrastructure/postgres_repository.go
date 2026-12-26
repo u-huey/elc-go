@@ -2,7 +2,9 @@ package infrastructure
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -86,6 +88,37 @@ func (r *PostgresAttributeDefinitionRepository) GetByID(ctx context.Context, id 
 	return withCategories[0], nil
 }
 
+func (r *PostgresAttributeDefinitionRepository) InTx(ctx context.Context, fn func(domain.AttributeDefinitionRepository) error) error {
+	tx, err := r.pool.Begin(ctx)
+	if err != nil {
+		return fmt.Errorf("attribute definition repository begin: %w", err)
+	}
+	defer tx.Rollback(ctx)
+	if err := fn(NewPostgresAttributeDefinitionRepository(tx)); err != nil {
+		return err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return fmt.Errorf("attribute definition repository commit: %w", err)
+	}
+	return nil
+}
+
+func (r *PostgresAttributeDefinitionRepository) Lock(ctx context.Context, id string) (*domain.AttributeDefinitionWithCategories, error) {
+	d, err := scanAttributeDefinition(r.pool.QueryRow(ctx, "SELECT "+attributeDefinitionColumns+" FROM attribute_definitions WHERE id = $1 FOR UPDATE", id))
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("attribute definition repository lock: %w", err)
+	}
+	found, err := r.attachCategoryIDs(ctx, []*domain.AttributeDefinition{d})
+	if err != nil {
+		return nil, err
+	}
+	slices.Sort(found[0].CategoryIDs)
+	return found[0], nil
+}
+
 func (r *PostgresAttributeDefinitionRepository) GetByIDs(ctx context.Context, ids []string) ([]*domain.AttributeDefinition, error) {
 	if len(ids) == 0 {
 		return nil, nil
@@ -114,13 +147,13 @@ func (r *PostgresAttributeDefinitionRepository) GetByIDs(ctx context.Context, id
 
 func (r *PostgresAttributeDefinitionRepository) Create(ctx context.Context, def *domain.AttributeDefinition) (*domain.AttributeDefinition, error) {
 	query := `
-		INSERT INTO attribute_definitions (code, name, group_label, data_type, unit, options, order_index, is_required)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
+		INSERT INTO attribute_definitions (code, name, group_label, data_type, unit, options, order_index, is_required, id)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8, COALESCE(NULLIF($9, '')::uuid, gen_random_uuid()))
 		RETURNING ` + attributeDefinitionColumns
 
 	row := r.pool.QueryRow(ctx, query,
 		def.Code(), def.Name(), def.GroupLabel(), def.DataType(), def.Unit(),
-		orEmptyStrings(def.Options()), def.OrderIndex(), def.IsRequired(),
+		orEmptyStrings(def.Options()), def.OrderIndex(), def.IsRequired(), def.ID(),
 	)
 	created, err := scanAttributeDefinition(row)
 	if err != nil {

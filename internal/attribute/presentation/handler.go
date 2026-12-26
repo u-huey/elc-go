@@ -13,10 +13,10 @@ import (
 )
 
 type AttributeDefinitionHandler struct {
-	repo domain.AttributeDefinitionRepository
+	repo AttributeStore
 }
 
-func NewAttributeDefinitionHandler(repo domain.AttributeDefinitionRepository) *AttributeDefinitionHandler {
+func NewAttributeDefinitionHandler(repo AttributeStore) *AttributeDefinitionHandler {
 	return &AttributeDefinitionHandler{repo: repo}
 }
 
@@ -61,18 +61,22 @@ func (h *AttributeDefinitionHandler) Create(w http.ResponseWriter, r *http.Reque
 		return
 	}
 
-	input := domain.CreateAttributeDefinitionInput{
-		Code: req.Code, Name: req.Name, GroupLabel: req.GroupLabel,
-		DataType: req.DataType, Unit: req.Unit, Options: req.Options, OrderIndex: req.OrderIndex, IsRequired: req.IsRequired,
-	}
+	input := toCreateInput(req)
 
-	d, err := application.CreateAttributeDefinition(r.Context(), h.repo, input)
+	var d *domain.AttributeDefinition
+	err := h.repo.InTx(r.Context(), func(repo domain.AttributeDefinitionRepository) error {
+		var err error
+		if d, err = application.CreateAttributeDefinition(r.Context(), repo, input); err != nil || len(req.CategoryIDs) == 0 {
+			return err
+		}
+		return application.AttachAttributeDefinitionCategories(r.Context(), repo, d.ID(), req.CategoryIDs)
+	})
 	if err != nil {
 		httpserver.WriteError(w, err)
 		return
 	}
 
-	httpserver.WriteJSON(w, http.StatusCreated, toAttributeDefinitionResponsePlain(d))
+	h.writeSaved(w, r, http.StatusCreated, d.ID())
 }
 
 func (h *AttributeDefinitionHandler) Update(w http.ResponseWriter, r *http.Request) {
@@ -84,18 +88,31 @@ func (h *AttributeDefinitionHandler) Update(w http.ResponseWriter, r *http.Reque
 		return
 	}
 
-	input := domain.UpdateAttributeDefinitionInput{
-		ID: id, Name: req.Name, GroupLabel: req.GroupLabel, Unit: req.Unit,
-		Options: req.Options, OrderIndex: req.OrderIndex, IsRequired: req.IsRequired,
-	}
+	input := toUpdateInput(id, req)
 
-	d, err := application.UpdateAttributeDefinition(r.Context(), h.repo, input)
+	var d *domain.AttributeDefinition
+	err := h.repo.InTx(r.Context(), func(repo domain.AttributeDefinitionRepository) error {
+		var err error
+		if d, err = application.UpdateAttributeDefinition(r.Context(), repo, input); err != nil || req.CategoryIDs == nil {
+			return err
+		}
+		return application.SetAttributeDefinitionCategories(r.Context(), repo, d.ID(), *req.CategoryIDs)
+	})
 	if err != nil {
 		httpserver.WriteError(w, err)
 		return
 	}
 
-	httpserver.WriteJSON(w, http.StatusOK, toAttributeDefinitionResponsePlain(d))
+	h.writeSaved(w, r, http.StatusOK, d.ID())
+}
+
+func (h *AttributeDefinitionHandler) writeSaved(w http.ResponseWriter, r *http.Request, status int, id string) {
+	saved, err := application.GetAttributeDefinitionByID(r.Context(), h.repo, id)
+	if err != nil {
+		httpserver.WriteError(w, err)
+		return
+	}
+	httpserver.WriteJSON(w, status, toAttributeDefinitionResponse(saved))
 }
 
 func (h *AttributeDefinitionHandler) Delete(w http.ResponseWriter, r *http.Request) {
@@ -147,4 +164,18 @@ func (h *AttributeDefinitionHandler) DetachCategory(w http.ResponseWriter, r *ht
 	}
 
 	w.WriteHeader(http.StatusNoContent)
+}
+
+func toCreateInput(req createAttributeDefinitionRequest) domain.CreateAttributeDefinitionInput {
+	return domain.CreateAttributeDefinitionInput{
+		Code: req.Code, Name: req.Name, GroupLabel: req.GroupLabel,
+		DataType: req.DataType, Unit: req.Unit, Options: req.Options, OrderIndex: req.OrderIndex, IsRequired: req.IsRequired,
+	}
+}
+
+func toUpdateInput(id string, req updateAttributeDefinitionRequest) domain.UpdateAttributeDefinitionInput {
+	return domain.UpdateAttributeDefinitionInput{
+		ID: id, Name: req.Name, GroupLabel: req.GroupLabel, Unit: req.Unit,
+		Options: req.Options, OrderIndex: req.OrderIndex, IsRequired: req.IsRequired,
+	}
 }
