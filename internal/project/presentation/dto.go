@@ -162,9 +162,11 @@ func renderProject(p *domain.ProjectWithRelations, admin, withGaps bool) project
 		}
 	}
 
-	services := make([]projectServiceResponse, len(p.Services))
-	for i, s := range p.Services {
-		services[i] = projectServiceResponse{ID: s.ID, Title: s.Title, Slug: s.Slug, Line: s.Line}
+	services := make([]projectServiceResponse, 0, len(p.Services))
+	for _, s := range p.Services {
+		if admin || !s.Hidden {
+			services = append(services, projectServiceResponse{ID: s.ID, Title: s.Title, Slug: s.Slug, Line: s.Line})
+		}
 	}
 
 	facts := toFactsDTO(p.Facts())

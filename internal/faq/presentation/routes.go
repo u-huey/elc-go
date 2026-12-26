@@ -14,7 +14,7 @@ import (
 // rather than a dedicated "faqs:manage" permission, same reasoning as
 // internal/inquiry and internal/review's routes.go.
 func RegisterRoutes(r chi.Router, h *FAQHandler, verifier httpserver.TokenVerifier) {
-	r.Get("/faqs/{ownerType}/{ownerID}", h.List)
+	r.With(httpserver.OptionalAuth(verifier)).Get("/faqs/{ownerType}/{ownerID}", h.List)
 
 	r.Route("/admin/faqs", func(r chi.Router) {
 		r.Use(httpserver.RequireAuth(verifier))

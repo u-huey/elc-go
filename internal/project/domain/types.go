@@ -82,10 +82,11 @@ type ProjectCategory struct {
 
 // ProjectServiceRef is one row of the project_service join.
 type ProjectServiceRef struct {
-	ID    string
-	Title string
-	Slug  string
-	Line  string
+	ID     string
+	Title  string
+	Slug   string
+	Line   string
+	Hidden bool
 }
 
 // ProjectWithRelations is what read queries (GetAll/GetByID/GetBySlug)

@@ -9,6 +9,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
+	authdomain "github.com/u-huey/elc-go/internal/auth/domain"
 	"github.com/u-huey/elc-go/internal/faq/application"
 	"github.com/u-huey/elc-go/internal/faq/domain"
 	"github.com/u-huey/elc-go/internal/platform/apperr"
@@ -33,6 +34,7 @@ func (h *FAQHandler) List(w http.ResponseWriter, r *http.Request) {
 		OwnerType:     domain.OwnerType(chi.URLParam(r, "ownerType")),
 		OwnerID:       chi.URLParam(r, "ownerID"),
 		PublishedOnly: true,
+		LiveOwnerOnly: !httpserver.HasRole(r, authdomain.CanWriteContent),
 	}
 	if !filter.OwnerType.IsValid() {
 		httpserver.WriteError(w, apperr.NewValidationError("validation failed", map[string][]string{

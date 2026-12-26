@@ -198,4 +198,5 @@ type FAQFilter struct {
 	OwnerType     OwnerType
 	OwnerID       string
 	PublishedOnly bool
+	LiveOwnerOnly bool
 }
