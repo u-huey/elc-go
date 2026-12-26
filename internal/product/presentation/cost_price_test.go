@@ -3,10 +3,12 @@ package presentation
 import (
 	"strings"
 	"testing"
+
+	changes "github.com/u-huey/elc-go/internal/changes/domain"
 )
 
 func TestCanonicalPayloadKeepsExplicitNullCostPrice(t *testing.T) {
-	got, err := canonicalUpdatePayload([]byte(`{"variants":[{"mpn":"A","cost_price":null},{"mpn":"B"},{"mpn":"C","cost_price":5}]}`))
+	got, err := ProductChanges{}.Normalize(changes.ActionUpdate, []byte(`{"variants":[{"mpn":"A","cost_price":null},{"mpn":"B"},{"mpn":"C","cost_price":5}]}`))
 	if err != nil {
 		t.Fatal(err)
 	}
