@@ -63,7 +63,7 @@ func project(t *testing.T, slug, client string, published bool, facts domain.Pro
 
 func newRouter(repo *stubRepo) http.Handler {
 	r := chi.NewRouter()
-	RegisterRoutes(r, NewProjectHandler(repo), fakeVerifier{})
+	RegisterRoutes(r, NewProjectHandler(repo, nil), fakeVerifier{})
 	return r
 }
 

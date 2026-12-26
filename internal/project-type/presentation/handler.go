@@ -1,7 +1,9 @@
 package presentation
 
 import (
-	"encoding/json"
+	changesapplication "github.com/u-huey/elc-go/internal/changes/application"
+	changes "github.com/u-huey/elc-go/internal/changes/domain"
+	changespresentation "github.com/u-huey/elc-go/internal/changes/presentation"
 	"net/http"
 	"strconv"
 
@@ -14,11 +16,12 @@ import (
 )
 
 type ProjectTypeHandler struct {
-	repo domain.ProjectTypeRepository
+	repo    domain.ProjectTypeRepository
+	changes *changesapplication.Service
 }
 
-func NewProjectTypeHandler(repo domain.ProjectTypeRepository) *ProjectTypeHandler {
-	return &ProjectTypeHandler{repo: repo}
+func NewProjectTypeHandler(repo domain.ProjectTypeRepository, changes *changesapplication.Service) *ProjectTypeHandler {
+	return &ProjectTypeHandler{repo: repo, changes: changes}
 }
 
 func filterFromQuery(r *http.Request) (domain.ProjectTypeFilter, error) {
@@ -92,48 +95,15 @@ func (h *ProjectTypeHandler) GetByID(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *ProjectTypeHandler) Create(w http.ResponseWriter, r *http.Request) {
-	var req createProjectTypeRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		httpserver.WriteError(w, apperr.NewValidationError("invalid JSON body", nil))
-		return
-	}
-
-	pt, err := application.CreateProjectType(r.Context(), h.repo, toCreateProjectTypeInput(req))
-	if err != nil {
-		httpserver.WriteError(w, err)
-		return
-	}
-
-	httpserver.WriteJSON(w, http.StatusCreated, toBareProjectTypeResponse(pt))
+	changespresentation.SubmitBody(w, r, h.changes, ProjectTypeEntity, changes.ActionCreate, "")
 }
 
 func (h *ProjectTypeHandler) Update(w http.ResponseWriter, r *http.Request) {
-	id := chi.URLParam(r, "id")
-
-	var req updateProjectTypeRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		httpserver.WriteError(w, apperr.NewValidationError("invalid JSON body", nil))
-		return
-	}
-
-	pt, err := application.UpdateProjectType(r.Context(), h.repo, toUpdateProjectTypeInput(id, req))
-	if err != nil {
-		httpserver.WriteError(w, err)
-		return
-	}
-
-	httpserver.WriteJSON(w, http.StatusOK, toBareProjectTypeResponse(pt))
+	changespresentation.SubmitBody(w, r, h.changes, ProjectTypeEntity, changes.ActionUpdate, chi.URLParam(r, "id"))
 }
 
 func (h *ProjectTypeHandler) Delete(w http.ResponseWriter, r *http.Request) {
-	id := chi.URLParam(r, "id")
-
-	if err := application.DeleteProjectType(r.Context(), h.repo, id); err != nil {
-		httpserver.WriteError(w, err)
-		return
-	}
-
-	w.WriteHeader(http.StatusNoContent)
+	changespresentation.Submit(w, r, h.changes, ProjectTypeEntity, changes.ActionDelete, chi.URLParam(r, "id"), nil)
 }
 
 func toCreateProjectTypeInput(req createProjectTypeRequest) domain.CreateProjectTypeInput {

@@ -109,32 +109,6 @@ func toServiceResponse(sr *domain.ServiceWithRelations) serviceResponse {
 	return resp
 }
 
-// toPlainServiceResponse is used for Create/Update, which only ever return a
-// plain *domain.Service (no joined relations — see docs/service.md).
-func toPlainServiceResponse(s *domain.Service) serviceResponse {
-	return serviceResponse{
-		ID:              s.ID(),
-		Title:           s.Title(),
-		TitleAlign:      s.TitleAlign(),
-		Slug:            s.Slug(),
-		Labels:          s.Labels(),
-		Line:            s.Line(),
-		BriefPrompts:    orEmpty(s.BriefPrompts()),
-		BriefFields:     toBriefFieldDTOList(s.BriefFields()),
-		CategoryIDs:     []string{},
-		Description:     s.Description(),
-		Content:         s.Content(),
-		Images:          toImageAssetDTOList(s.Images()),
-		MetaTitle:       s.MetaTitle(),
-		MetaDescription: s.MetaDescription(),
-		IsPublished:     s.IsPublished(),
-		OrderIndex:      s.OrderIndex(),
-		CreatedAt:       s.CreatedAt(),
-		UpdatedAt:       s.UpdatedAt(),
-		DeletedAt:       s.DeletedAt(),
-	}
-}
-
 func toServiceResponseList(services []*domain.ServiceWithRelations) []serviceResponse {
 	result := make([]serviceResponse, len(services))
 	for i, s := range services {

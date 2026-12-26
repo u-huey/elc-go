@@ -1,11 +1,16 @@
 package presentation
 
 import (
+	"context"
 	"encoding/json"
+	changesapplication "github.com/u-huey/elc-go/internal/changes/application"
+	changes "github.com/u-huey/elc-go/internal/changes/domain"
+	changespresentation "github.com/u-huey/elc-go/internal/changes/presentation"
 	"net/http"
 	"strings"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/google/uuid"
 
 	authdomain "github.com/u-huey/elc-go/internal/auth/domain"
 	"github.com/u-huey/elc-go/internal/platform/apperr"
@@ -15,11 +20,12 @@ import (
 )
 
 type ProjectHandler struct {
-	repo domain.ProjectRepository
+	repo    domain.ProjectRepository
+	changes *changesapplication.Service
 }
 
-func NewProjectHandler(repo domain.ProjectRepository) *ProjectHandler {
-	return &ProjectHandler{repo: repo}
+func NewProjectHandler(repo domain.ProjectRepository, changes *changesapplication.Service) *ProjectHandler {
+	return &ProjectHandler{repo: repo, changes: changes}
 }
 
 // isStaff reports whether the request carries a valid staff token (see
@@ -161,59 +167,19 @@ func (h *ProjectHandler) GetBySlug(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *ProjectHandler) Create(w http.ResponseWriter, r *http.Request) {
-	var req createProjectRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		httpserver.WriteError(w, apperr.NewValidationError("invalid JSON body", nil))
-		return
-	}
-
-	p, err := application.CreateProject(r.Context(), h.repo, toCreateProjectInput(req))
-	if err != nil {
-		httpserver.WriteError(w, err)
-		return
-	}
-
-	httpserver.WriteJSON(w, http.StatusCreated, toPlainProjectResponse(p))
+	changespresentation.SubmitBody(w, r, h.changes, ProjectEntity, changes.ActionCreate, "")
 }
 
 func (h *ProjectHandler) Update(w http.ResponseWriter, r *http.Request) {
-	id := chi.URLParam(r, "id")
-
-	var req updateProjectRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		httpserver.WriteError(w, apperr.NewValidationError("invalid JSON body", nil))
-		return
-	}
-
-	p, err := application.UpdateProject(r.Context(), h.repo, toUpdateProjectInput(id, req))
-	if err != nil {
-		httpserver.WriteError(w, err)
-		return
-	}
-
-	httpserver.WriteJSON(w, http.StatusOK, toPlainProjectResponse(p))
+	changespresentation.SubmitBody(w, r, h.changes, ProjectEntity, changes.ActionUpdate, chi.URLParam(r, "id"))
 }
 
 func (h *ProjectHandler) Delete(w http.ResponseWriter, r *http.Request) {
-	id := chi.URLParam(r, "id")
-
-	if err := application.DeleteProject(r.Context(), h.repo, id); err != nil {
-		httpserver.WriteError(w, err)
-		return
-	}
-
-	w.WriteHeader(http.StatusNoContent)
+	changespresentation.Submit(w, r, h.changes, ProjectEntity, changes.ActionDelete, chi.URLParam(r, "id"), nil)
 }
 
 func (h *ProjectHandler) Restore(w http.ResponseWriter, r *http.Request) {
-	id := chi.URLParam(r, "id")
-
-	if err := application.RestoreProject(r.Context(), h.repo, id); err != nil {
-		httpserver.WriteError(w, err)
-		return
-	}
-
-	w.WriteHeader(http.StatusNoContent)
+	changespresentation.Submit(w, r, h.changes, ProjectEntity, changes.ActionRestore, chi.URLParam(r, "id"), nil)
 }
 
 type updateOrderRequest struct {
@@ -221,20 +187,12 @@ type updateOrderRequest struct {
 }
 
 func (h *ProjectHandler) UpdateOrder(w http.ResponseWriter, r *http.Request) {
-	id := chi.URLParam(r, "id")
-
 	var req updateOrderRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		httpserver.WriteError(w, apperr.NewValidationError("invalid JSON body", nil))
 		return
 	}
-
-	if err := application.UpdateProjectOrder(r.Context(), h.repo, id, req.OrderIndex); err != nil {
-		httpserver.WriteError(w, err)
-		return
-	}
-
-	w.WriteHeader(http.StatusNoContent)
+	h.submitField(w, r, "order_index", req.OrderIndex)
 }
 
 type toggleRequest struct {
@@ -242,37 +200,46 @@ type toggleRequest struct {
 }
 
 func (h *ProjectHandler) TogglePublish(w http.ResponseWriter, r *http.Request) {
-	id := chi.URLParam(r, "id")
-
-	var req toggleRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		httpserver.WriteError(w, apperr.NewValidationError("invalid JSON body", nil))
-		return
-	}
-
-	if err := application.ToggleProjectPublish(r.Context(), h.repo, id, req.Value); err != nil {
-		httpserver.WriteError(w, err)
-		return
-	}
-
-	w.WriteHeader(http.StatusNoContent)
+	h.submitToggle(w, r, "is_published")
 }
 
 func (h *ProjectHandler) ToggleFeatured(w http.ResponseWriter, r *http.Request) {
-	id := chi.URLParam(r, "id")
+	h.submitToggle(w, r, "is_featured")
+}
 
+func (h *ProjectHandler) submitToggle(w http.ResponseWriter, r *http.Request, field string) {
 	var req toggleRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		httpserver.WriteError(w, apperr.NewValidationError("invalid JSON body", nil))
 		return
 	}
+	h.submitField(w, r, field, req.Value)
+}
 
-	if err := application.ToggleProjectFeatured(r.Context(), h.repo, id, req.Value); err != nil {
+func (h *ProjectHandler) submitField(w http.ResponseWriter, r *http.Request, field string, value any) {
+	id := chi.URLParam(r, "id")
+	payload, err := h.pendingUpdate(r.Context(), id)
+	if err != nil {
 		httpserver.WriteError(w, err)
 		return
 	}
+	payload[field] = value
+	changespresentation.Submit(w, r, h.changes, ProjectEntity, changes.ActionUpdate, id, payload)
+}
 
-	w.WriteHeader(http.StatusNoContent)
+func (h *ProjectHandler) pendingUpdate(ctx context.Context, id string) (map[string]any, error) {
+	payload := map[string]any{}
+	if uuid.Validate(id) != nil {
+		return nil, apperr.NewValidationError("id sai định dạng", nil)
+	}
+	open, err := h.changes.Open(ctx, ProjectEntity, id)
+	if err != nil || open == nil {
+		return payload, err
+	}
+	if open.Action != changes.ActionUpdate {
+		return nil, apperr.NewConflictError("dự án đang có yêu cầu tạo, xoá hoặc khôi phục chờ duyệt")
+	}
+	return payload, changes.Decode(open.Payload, &payload)
 }
 
 func (h *ProjectHandler) GetAdjacent(w http.ResponseWriter, r *http.Request) {

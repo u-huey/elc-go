@@ -21,3 +21,5 @@ Lưu trong admin là web đổi ngay, không ai xem lại.
 - Ai giữ super_admin tạo được tài khoản thứ hai rồi tự duyệt. Chấp nhận khi chỉ chủ dự án giữ super_admin.
 - Module chưa chuyển vẫn lưu thẳng.
 - Danh mục, nhóm, thương hiệu, thuộc tính đã vào pool (đợt 3). Tạo trùng slug với danh mục hoặc nhóm đã xoá vẫn hồi sinh dòng cũ: `entity_id` của yêu cầu là dòng đó.
+- Tin, trang tĩnh, trang Tất cả sản phẩm, dịch vụ, dự án, loại công trình, trang công suất, FAQ đã vào pool (đợt 4). Trang Tất cả sản phẩm chỉ sửa, `entity_id` cố định `00000000-0000-4000-8000-000000000001`. FAQ xoá hẳn, không khôi phục.
+- Đổi thứ tự, đăng, nổi bật của dự án cũng là yêu cầu sửa, gộp vào yêu cầu sửa đang mở.

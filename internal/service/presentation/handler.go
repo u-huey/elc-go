@@ -1,7 +1,9 @@
 package presentation
 
 import (
-	"encoding/json"
+	changesapplication "github.com/u-huey/elc-go/internal/changes/application"
+	changes "github.com/u-huey/elc-go/internal/changes/domain"
+	changespresentation "github.com/u-huey/elc-go/internal/changes/presentation"
 	"net/http"
 	"strconv"
 
@@ -14,11 +16,12 @@ import (
 )
 
 type ServiceHandler struct {
-	repo domain.ServiceRepository
+	repo    domain.ServiceRepository
+	changes *changesapplication.Service
 }
 
-func NewServiceHandler(repo domain.ServiceRepository) *ServiceHandler {
-	return &ServiceHandler{repo: repo}
+func NewServiceHandler(repo domain.ServiceRepository, changes *changesapplication.Service) *ServiceHandler {
+	return &ServiceHandler{repo: repo, changes: changes}
 }
 
 func parseServiceFilter(r *http.Request) (domain.ServiceFilter, error) {
@@ -101,59 +104,19 @@ func (h *ServiceHandler) GetBySlug(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *ServiceHandler) Create(w http.ResponseWriter, r *http.Request) {
-	var req createServiceRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		httpserver.WriteError(w, apperr.NewValidationError("invalid JSON body", nil))
-		return
-	}
-
-	s, err := application.CreateService(r.Context(), h.repo, toCreateServiceInput(req))
-	if err != nil {
-		httpserver.WriteError(w, err)
-		return
-	}
-
-	httpserver.WriteJSON(w, http.StatusCreated, toPlainServiceResponse(s))
+	changespresentation.SubmitBody(w, r, h.changes, ServiceEntity, changes.ActionCreate, "")
 }
 
 func (h *ServiceHandler) Update(w http.ResponseWriter, r *http.Request) {
-	id := chi.URLParam(r, "id")
-
-	var req updateServiceRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		httpserver.WriteError(w, apperr.NewValidationError("invalid JSON body", nil))
-		return
-	}
-
-	s, err := application.UpdateService(r.Context(), h.repo, toUpdateServiceInput(id, req))
-	if err != nil {
-		httpserver.WriteError(w, err)
-		return
-	}
-
-	httpserver.WriteJSON(w, http.StatusOK, toPlainServiceResponse(s))
+	changespresentation.SubmitBody(w, r, h.changes, ServiceEntity, changes.ActionUpdate, chi.URLParam(r, "id"))
 }
 
 func (h *ServiceHandler) Delete(w http.ResponseWriter, r *http.Request) {
-	id := chi.URLParam(r, "id")
-
-	if err := application.DeleteService(r.Context(), h.repo, id); err != nil {
-		httpserver.WriteError(w, err)
-		return
-	}
-
-	w.WriteHeader(http.StatusNoContent)
+	changespresentation.Submit(w, r, h.changes, ServiceEntity, changes.ActionDelete, chi.URLParam(r, "id"), nil)
 }
 
 func (h *ServiceHandler) Restore(w http.ResponseWriter, r *http.Request) {
-	id := chi.URLParam(r, "id")
-
-	if err := application.RestoreService(r.Context(), h.repo, id); err != nil {
-		httpserver.WriteError(w, err)
-		return
-	}
-
-	w.WriteHeader(http.StatusNoContent)
+	changespresentation.Submit(w, r, h.changes, ServiceEntity, changes.ActionRestore, chi.URLParam(r, "id"), nil)
 }
 
 func toCreateServiceInput(req createServiceRequest) domain.CreateServiceInput {

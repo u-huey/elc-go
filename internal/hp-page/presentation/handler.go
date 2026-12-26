@@ -1,7 +1,9 @@
 package presentation
 
 import (
-	"encoding/json"
+	changesapplication "github.com/u-huey/elc-go/internal/changes/application"
+	changes "github.com/u-huey/elc-go/internal/changes/domain"
+	changespresentation "github.com/u-huey/elc-go/internal/changes/presentation"
 	"net/http"
 	"strconv"
 
@@ -14,11 +16,12 @@ import (
 )
 
 type HpPageHandler struct {
-	repo domain.HpPageRepository
+	repo    domain.HpPageRepository
+	changes *changesapplication.Service
 }
 
-func NewHpPageHandler(repo domain.HpPageRepository) *HpPageHandler {
-	return &HpPageHandler{repo: repo}
+func NewHpPageHandler(repo domain.HpPageRepository, changes *changesapplication.Service) *HpPageHandler {
+	return &HpPageHandler{repo: repo, changes: changes}
 }
 
 func (h *HpPageHandler) List(w http.ResponseWriter, r *http.Request) {
@@ -85,59 +88,19 @@ func (h *HpPageHandler) GetBySlug(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *HpPageHandler) Create(w http.ResponseWriter, r *http.Request) {
-	var req createHpPageRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		httpserver.WriteError(w, apperr.NewValidationError("invalid JSON body", nil))
-		return
-	}
-
-	p, err := application.CreateHpPage(r.Context(), h.repo, toCreateHpPageInput(req))
-	if err != nil {
-		httpserver.WriteError(w, err)
-		return
-	}
-
-	httpserver.WriteJSON(w, http.StatusCreated, toHpPageResponse(p))
+	changespresentation.SubmitBody(w, r, h.changes, HpPageEntity, changes.ActionCreate, "")
 }
 
 func (h *HpPageHandler) Update(w http.ResponseWriter, r *http.Request) {
-	id := chi.URLParam(r, "id")
-
-	var req updateHpPageRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		httpserver.WriteError(w, apperr.NewValidationError("invalid JSON body", nil))
-		return
-	}
-
-	p, err := application.UpdateHpPage(r.Context(), h.repo, toUpdateHpPageInput(id, req))
-	if err != nil {
-		httpserver.WriteError(w, err)
-		return
-	}
-
-	httpserver.WriteJSON(w, http.StatusOK, toHpPageResponse(p))
+	changespresentation.SubmitBody(w, r, h.changes, HpPageEntity, changes.ActionUpdate, chi.URLParam(r, "id"))
 }
 
 func (h *HpPageHandler) Delete(w http.ResponseWriter, r *http.Request) {
-	id := chi.URLParam(r, "id")
-
-	if err := application.DeleteHpPage(r.Context(), h.repo, id); err != nil {
-		httpserver.WriteError(w, err)
-		return
-	}
-
-	w.WriteHeader(http.StatusNoContent)
+	changespresentation.Submit(w, r, h.changes, HpPageEntity, changes.ActionDelete, chi.URLParam(r, "id"), nil)
 }
 
 func (h *HpPageHandler) Restore(w http.ResponseWriter, r *http.Request) {
-	id := chi.URLParam(r, "id")
-
-	if err := application.RestoreHpPage(r.Context(), h.repo, id); err != nil {
-		httpserver.WriteError(w, err)
-		return
-	}
-
-	w.WriteHeader(http.StatusNoContent)
+	changespresentation.Submit(w, r, h.changes, HpPageEntity, changes.ActionRestore, chi.URLParam(r, "id"), nil)
 }
 
 func toCreateHpPageInput(req createHpPageRequest) domain.CreateHpPageInput {
