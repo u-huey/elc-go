@@ -149,7 +149,12 @@ func validateLabel(label *string) []string {
 	return nil
 }
 
+func (c *Contact) AssignID(id string) {
+	c.id = id
+}
+
 type CreateContactInput struct {
+	ID         string
 	Type       string
 	Label      *string
 	Value      string

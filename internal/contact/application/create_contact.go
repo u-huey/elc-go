@@ -12,5 +12,6 @@ func CreateContact(ctx context.Context, repo domain.ContactRepository, input dom
 		return nil, err
 	}
 
+	contact.AssignID(input.ID)
 	return repo.Create(ctx, contact)
 }

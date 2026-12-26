@@ -53,3 +53,24 @@ type updateContactRequest struct {
 	IsActive   *bool   `json:"is_active"`
 	OrderIndex *int    `json:"order_index"`
 }
+
+func toCreateContactInput(req createContactRequest) domain.CreateContactInput {
+	return domain.CreateContactInput{
+		Type:       req.Type,
+		Label:      req.Label,
+		Value:      req.Value,
+		IsActive:   req.IsActive,
+		OrderIndex: req.OrderIndex,
+	}
+}
+
+func toUpdateContactInput(id string, req updateContactRequest) domain.UpdateContactInput {
+	return domain.UpdateContactInput{
+		ID:         id,
+		Type:       req.Type,
+		Label:      req.Label,
+		Value:      req.Value,
+		IsActive:   req.IsActive,
+		OrderIndex: req.OrderIndex,
+	}
+}

@@ -2,24 +2,25 @@ package infrastructure
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/u-huey/elc-go/internal/contact/domain"
+	"github.com/u-huey/elc-go/internal/platform/db"
 )
 
 type PostgresContactRepository struct {
-	pool *pgxpool.Pool
+	pool db.Querier
 }
 
 // Compile-time check: fails the build if this type ever stops satisfying the
 // interface, instead of failing much later at the composition root.
 var _ domain.ContactRepository = (*PostgresContactRepository)(nil)
 
-func NewPostgresContactRepository(pool *pgxpool.Pool) *PostgresContactRepository {
+func NewPostgresContactRepository(pool db.Querier) *PostgresContactRepository {
 	return &PostgresContactRepository{pool: pool}
 }
 
@@ -97,13 +98,24 @@ func (r *PostgresContactRepository) GetByID(ctx context.Context, id string) (*do
 	return contact, nil
 }
 
+func (r *PostgresContactRepository) Lock(ctx context.Context, id string) (*domain.Contact, error) {
+	contact, err := scanContact(r.pool.QueryRow(ctx, "SELECT "+contactColumns+" FROM contacts WHERE id = $1 FOR UPDATE", id))
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("contact repository lock: %w", err)
+	}
+	return contact, nil
+}
+
 func (r *PostgresContactRepository) Create(ctx context.Context, contact *domain.Contact) (*domain.Contact, error) {
 	query := `
-		INSERT INTO contacts (type, label, value, is_active, order_index)
-		VALUES ($1, $2, $3, $4, $5)
+		INSERT INTO contacts (id, type, label, value, is_active, order_index)
+		VALUES (COALESCE(NULLIF($6, '')::uuid, gen_random_uuid()), $1, $2, $3, $4, $5)
 		RETURNING ` + contactColumns
 
-	row := r.pool.QueryRow(ctx, query, contact.Type(), contact.Label(), contact.Value(), contact.IsActive(), contact.OrderIndex())
+	row := r.pool.QueryRow(ctx, query, contact.Type(), contact.Label(), contact.Value(), contact.IsActive(), contact.OrderIndex(), contact.ID())
 	created, err := scanContact(row)
 	if err != nil {
 		return nil, fmt.Errorf("contact repository create: %w", err)
