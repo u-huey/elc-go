@@ -10,6 +10,8 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
+	changesdomain "github.com/u-huey/elc-go/internal/changes/domain"
+	changespresentation "github.com/u-huey/elc-go/internal/changes/presentation"
 	"github.com/u-huey/elc-go/internal/platform/apperr"
 	"github.com/u-huey/elc-go/internal/platform/httpserver"
 	"github.com/u-huey/elc-go/internal/redirect/application"
@@ -111,26 +113,38 @@ func (h *Handler) DiscardDraft(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-func (h *Handler) Preview(w http.ResponseWriter, r *http.Request) { h.release(w, r, false) }
-func (h *Handler) Publish(w http.ResponseWriter, r *http.Request) { h.release(w, r, true) }
-
-func (h *Handler) release(w http.ResponseWriter, r *http.Request, commit bool) {
+func (h *Handler) Preview(w http.ResponseWriter, r *http.Request) {
 	who, ok := actor(w, r)
 	if !ok {
 		return
 	}
-	var req publishRequest
-	// the body is optional: no body means no note
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil && !errors.Is(err, io.EOF) {
-		httpserver.WriteError(w, apperr.NewValidationError("invalid JSON body", nil))
+	req, ok := publishBody(w, r)
+	if !ok {
 		return
 	}
-	rel, err := application.PublishDraft(r.Context(), h.repo, who, req.Note, commit)
+	rel, err := application.PublishDraft(r.Context(), h.repo, who, req.Note, false)
 	if err != nil {
 		httpserver.WriteError(w, err)
 		return
 	}
 	httpserver.WriteJSON(w, http.StatusOK, releaseResponse{Committed: rel.Committed, Version: toVersion(*rel.Version), Changes: toChanges(rel.Changes)})
+}
+
+func (h *Handler) Publish(w http.ResponseWriter, r *http.Request) {
+	req, ok := publishBody(w, r)
+	if !ok {
+		return
+	}
+	changespresentation.Submit(w, r, h.changes, ReleaseEntity, changesdomain.ActionUpdate, ReleaseID, req)
+}
+
+func publishBody(w http.ResponseWriter, r *http.Request) (publishRequest, bool) {
+	var req publishRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil && !errors.Is(err, io.EOF) {
+		httpserver.WriteError(w, apperr.NewValidationError("invalid JSON body", nil))
+		return req, false
+	}
+	return req, true
 }
 
 func (h *Handler) ListVersions(w http.ResponseWriter, r *http.Request) {

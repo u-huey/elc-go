@@ -229,7 +229,7 @@ func main() {
 	alert.RegisterDirectoryRoutes(router, alert.NewDirectoryHandler(alertDirectory), tokenIssuer, authdomain.CanReceiveAlerts)
 
 	contactRepo := contactinfra.NewPostgresContactRepository(pool)
-	contactHandler := contactpresentation.NewContactHandler(contactRepo)
+	contactHandler := contactpresentation.NewContactHandler(contactRepo, changeService)
 	changeService.Register(contactpresentation.ContactEntity, contactpresentation.ContactChanges{Repo: contactpresentation.NewContactStore})
 	contactpresentation.RegisterRoutes(router, contactHandler, tokenIssuer)
 
@@ -322,9 +322,9 @@ func main() {
 	redirectRepo := redirectinfra.NewPostgresRepository(pool)
 	changeService.Register(redirectpresentation.ReleaseEntity, redirectpresentation.ReleaseChanges{Repo: redirectpresentation.NewReleaseStore})
 	changeService.Register(redirectpresentation.URLDecisionEntity, redirectpresentation.URLDecisionChanges{Repo: redirectpresentation.NewURLStore})
-	redirectHandler := redirectpresentation.NewHandler(redirectRepo)
+	redirectHandler := redirectpresentation.NewHandler(redirectRepo, changeService)
 	redirectpresentation.RegisterRoutes(router, redirectHandler, tokenIssuer)
-	redirectpresentation.RegisterURLRoutes(router, redirectpresentation.NewURLHandler(redirectRepo), tokenIssuer)
+	redirectpresentation.RegisterURLRoutes(router, redirectpresentation.NewURLHandler(redirectRepo, changeService), tokenIssuer)
 	redirectpresentation.RegisterSitemapRoutes(router, redirectpresentation.NewSitemapHandler(redirectRepo))
 
 	// Public header search: published products, projects, services, news, branches, pages and categories,
@@ -404,7 +404,7 @@ func main() {
 	recentlyviewedpresentation.RegisterRoutes(router, recentlyViewedHandler, secureCookies)
 
 	branchRepo := branchinfra.NewPostgresBranchRepository(pool)
-	branchHandler := branchpresentation.NewBranchHandler(branchRepo)
+	branchHandler := branchpresentation.NewBranchHandler(branchRepo, changeService)
 	changeService.Register(branchpresentation.BranchEntity, branchpresentation.BranchChanges{Repo: branchpresentation.NewBranchStore})
 	branchpresentation.RegisterRoutes(router, branchHandler, tokenIssuer)
 

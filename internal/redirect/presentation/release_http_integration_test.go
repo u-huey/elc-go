@@ -14,9 +14,15 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/u-huey/elc-go/internal/changes/application"
+	changesinfra "github.com/u-huey/elc-go/internal/changes/infrastructure"
 	"github.com/u-huey/elc-go/internal/platform/httpserver"
 	"github.com/u-huey/elc-go/internal/redirect/infrastructure"
 )
+
+type anyApprover struct{}
+
+func (anyApprover) CanApprove(context.Context, string) (bool, error) { return true, nil }
 
 type staffVerifier struct{ userID string }
 
@@ -59,8 +65,19 @@ func TestRedirectAPIDraftPreviewPublish(t *testing.T) {
 	clean()
 	t.Cleanup(clean)
 
+	var approver string
+	if err := pool.QueryRow(ctx, `INSERT INTO users (email, password_hash, name) VALUES ('zz-r17-duyet@example.test', 'x', 'Người Duyệt')
+		ON CONFLICT (email) DO UPDATE SET name = EXCLUDED.name RETURNING id::text`).Scan(&approver); err != nil {
+		t.Fatal(err)
+	}
+	changes := application.NewService(changesinfra.NewStore(pool), anyApprover{})
+	changes.Register(ReleaseEntity, ReleaseChanges{Repo: NewReleaseStore})
+	t.Cleanup(func() {
+		_, _ = pool.Exec(ctx, `DELETE FROM content_changes WHERE requested_by = $1`, user)
+	})
+
 	router := chi.NewRouter()
-	RegisterRoutes(router, NewHandler(infrastructure.NewPostgresRepository(pool)), staffVerifier{userID: user})
+	RegisterRoutes(router, NewHandler(infrastructure.NewPostgresRepository(pool), changes), staffVerifier{userID: user})
 	call := func(method, path, body string, want int) map[string]any {
 		t.Helper()
 		req := httptest.NewRequest(method, path, strings.NewReader(body))
@@ -99,9 +116,12 @@ func TestRedirectAPIDraftPreviewPublish(t *testing.T) {
 	if s := urlState(); s != "none" {
 		t.Fatalf("preview changed urls: %s", s)
 	}
-	rel := call("POST", "/admin/redirects/draft/publish", `{"note":"thử"}`, http.StatusOK)
-	if rel["committed"] != true || rel["version"].(map[string]any)["published_by_name"] != "Người Thử" {
-		t.Fatalf("publish = %v", rel)
+	sent := call("POST", "/admin/redirects/draft/publish", `{"note":"thử"}`, http.StatusAccepted)
+	if s := urlState(); s != "none" {
+		t.Fatalf("publish request changed urls: %s", s)
+	}
+	if _, err := changes.Approve(ctx, sent["change_id"].(string), approver, 1); err != nil {
+		t.Fatalf("approve: %v", err)
 	}
 	if s := urlState(); s != "redirect" {
 		t.Fatalf("after publish urls = %s", s)
@@ -109,8 +129,9 @@ func TestRedirectAPIDraftPreviewPublish(t *testing.T) {
 	if h := call("GET", "/admin/redirects/history?path=/zz-r17-http", "", http.StatusOK)["items"].([]any); len(h) != 1 {
 		t.Fatalf("history = %v", h)
 	}
-	if v := call("GET", "/admin/redirects/versions", "", http.StatusOK)["items"].([]any); len(v) == 0 {
-		t.Fatal("no versions listed")
+	versions := call("GET", "/admin/redirects/versions", "", http.StatusOK)["items"].([]any)
+	if len(versions) == 0 || versions[0].(map[string]any)["published_by_name"] != "Người Duyệt" {
+		t.Fatalf("versions = %v", versions)
 	}
 	call("POST", "/admin/redirects/draft/publish", "", http.StatusBadRequest) // empty draft
 }

@@ -1,11 +1,13 @@
 package presentation
 
 import (
-	"encoding/json"
 	"net/http"
 
 	"github.com/go-chi/chi/v5"
 
+	changesapplication "github.com/u-huey/elc-go/internal/changes/application"
+	changes "github.com/u-huey/elc-go/internal/changes/domain"
+	changespresentation "github.com/u-huey/elc-go/internal/changes/presentation"
 	"github.com/u-huey/elc-go/internal/contact/application"
 	"github.com/u-huey/elc-go/internal/contact/domain"
 	"github.com/u-huey/elc-go/internal/platform/apperr"
@@ -16,11 +18,12 @@ import (
 // only place allowed to hold a concrete domain.ContactRepository and wire it
 // into each application use case.
 type ContactHandler struct {
-	repo domain.ContactRepository
+	repo    domain.ContactRepository
+	changes *changesapplication.Service
 }
 
-func NewContactHandler(repo domain.ContactRepository) *ContactHandler {
-	return &ContactHandler{repo: repo}
+func NewContactHandler(repo domain.ContactRepository, changes *changesapplication.Service) *ContactHandler {
+	return &ContactHandler{repo: repo, changes: changes}
 }
 
 func (h *ContactHandler) List(w http.ResponseWriter, r *http.Request) {
@@ -55,50 +58,13 @@ func (h *ContactHandler) GetByID(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *ContactHandler) Create(w http.ResponseWriter, r *http.Request) {
-	var req createContactRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		httpserver.WriteError(w, apperr.NewValidationError("invalid JSON body", nil))
-		return
-	}
-
-	input := toCreateContactInput(req)
-
-	contact, err := application.CreateContact(r.Context(), h.repo, input)
-	if err != nil {
-		httpserver.WriteError(w, err)
-		return
-	}
-
-	httpserver.WriteJSON(w, http.StatusCreated, toContactResponse(contact))
+	changespresentation.SubmitBody(w, r, h.changes, ContactEntity, changes.ActionCreate, "")
 }
 
 func (h *ContactHandler) Update(w http.ResponseWriter, r *http.Request) {
-	id := chi.URLParam(r, "id")
-
-	var req updateContactRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		httpserver.WriteError(w, apperr.NewValidationError("invalid JSON body", nil))
-		return
-	}
-
-	input := toUpdateContactInput(id, req)
-
-	contact, err := application.UpdateContact(r.Context(), h.repo, input)
-	if err != nil {
-		httpserver.WriteError(w, err)
-		return
-	}
-
-	httpserver.WriteJSON(w, http.StatusOK, toContactResponse(contact))
+	changespresentation.SubmitBody(w, r, h.changes, ContactEntity, changes.ActionUpdate, chi.URLParam(r, "id"))
 }
 
 func (h *ContactHandler) Delete(w http.ResponseWriter, r *http.Request) {
-	id := chi.URLParam(r, "id")
-
-	if err := application.DeleteContact(r.Context(), h.repo, id); err != nil {
-		httpserver.WriteError(w, err)
-		return
-	}
-
-	w.WriteHeader(http.StatusNoContent)
+	changespresentation.Submit(w, r, h.changes, ContactEntity, changes.ActionDelete, chi.URLParam(r, "id"), nil)
 }
