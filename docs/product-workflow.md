@@ -1,106 +1,51 @@
 # Luồng sản phẩm: trạng thái, quyền, đường đọc
 
-Kiểm theo code ngày 2026-12-08 (nhánh `fix/93-san-pham-nhap-khong-lo`). Mỗi mệnh đề có nguồn `file:dòng`. Dòng có thể lệch khi code đổi; sửa tài liệu này trong cùng PR đổi luồng.
+Mọi đường ghi đi qua pool chờ duyệt (#174, `architecture/approval/02-adr-0004-pool-cho-duyet.md`). Không vai nào lưu thẳng, kể cả `super_admin`.
 
 ## a. Sơ đồ trạng thái
 
 ```mermaid
 stateDiagram-v2
-    [*] --> draft: tạo mới (POST /products)
-    draft --> proposed: submit
-    proposed --> published: approve
-    proposed --> draft: reject (ghi một dòng product_rejections)
-    published --> archived: archive
-    archived --> published: unarchive (không qua duyệt lại)
-
-    note right of draft
-        Xoá mềm (DELETE) và restore là cột
-        deleted_at, độc lập với trạng thái:
-        trạng thái giữ nguyên khi xoá hoặc khôi phục.
-    end note
+    [*] --> published: duyệt yêu cầu tạo
+    published --> archived: duyệt yêu cầu ngừng bán
+    archived --> published: duyệt yêu cầu mở bán
 ```
 
-| Bước | Route | Quyền cần | Vai được làm | Nguồn |
-|---|---|---|---|---|
-| Tạo (luôn `draft`) | `POST /products` | `content:write` | user, admin, super_admin | routes.go:27-28; types.go:200 |
-| Sửa (`PUT`) | `PUT /products/{id}` | `content:write` | user, admin, super_admin | routes.go:29; revision.go `EditProduct` |
-| Xem bản sửa đang mở | `GET /{id}/revision` | `content:write` | user, admin, super_admin | routes.go |
-| Huỷ bản sửa | `DELETE /{id}/revision` | `content:write` | user, admin, super_admin | routes.go |
-| Duyệt bản sửa `{revision_id, version}` | `POST /{id}/revision/approve` | `content:publish` | admin, super_admin | routes.go |
-| Trả về bản sửa `{revision_id, version, reason}` (bắt buộc lý do) | `POST /{id}/revision/reject` | `content:publish` | admin, super_admin | routes.go |
-| Gửi duyệt `draft → proposed` | `POST /{id}/submit` | `content:write` | user, admin, super_admin | routes.go:31; types.go:352 |
-| Duyệt `proposed → published` | `POST /{id}/approve` | `content:publish` | admin, super_admin | routes.go:36-37; types.go:364 |
-| Từ chối `proposed → draft` | `POST /{id}/reject` | `content:publish` | admin, super_admin | routes.go:38; types.go:379 |
-| Lịch sử trả về (mới nhất trước) | `GET /{id}/rejections` | `content:write` | user, admin, super_admin | routes.go:32; reject_product.go |
-| Ngừng bán `published → archived` | `POST /{id}/archive` | `content:publish` | admin, super_admin | routes.go:39; types.go:393 |
-| Bán lại `archived → published` | `POST /{id}/unarchive` | `content:publish` | admin, super_admin | routes.go:40; types.go:407 |
-| Xoá mềm | `DELETE /{id}` | `content:delete` | admin, super_admin | routes.go:44-46; postgres_repository.go:624 |
-| Khôi phục | `POST /{id}/restore` | `content:delete` | admin, super_admin | routes.go; postgres_repository.go:632 |
+Xoá mềm và khôi phục là cột `deleted_at`, độc lập với trạng thái. `draft` và `proposed` không còn đường nào tạo ra.
 
-Vai và quyền: `user` chỉ có `content:write`; `admin` có write, delete, publish; `super_admin` có mọi quyền; `member` không có quyền nội dung (permission.go:43-53, `HasPermission` trả true cho super_admin). Mỗi chuyển trạng thái sai nguồn trả lỗi validation (types.go:352-415).
+| Yêu cầu | Route | Action trong pool |
+|---|---|---|
+| Tạo | `POST /products` | `create` |
+| Sửa | `PUT /products/{id}` | `update` |
+| Xoá mềm | `DELETE /products/{id}` | `delete` |
+| Khôi phục | `POST /products/{id}/restore` | `restore` |
+| Ngừng bán | `POST /products/{id}/archive` | `archive` |
+| Mở bán | `POST /products/{id}/unarchive` | `unarchive` |
 
-### a2. Bản sửa chờ duyệt (#95)
-
-Người không có `content:publish` (vai `user`) sửa sản phẩm `published` hoặc `archived` thì web giữ bản cũ, bản sửa nằm ở `product_revisions` chờ duyệt (`PUT` trả **202** kèm bản sửa). Sửa `draft`/`proposed`, hoặc người có `content:publish` sửa: lưu thẳng, trả **200**. `archived` cũng chờ duyệt vì `unarchive` đưa lên lại mà không duyệt. Không còn đường lưu thẳng cho vai `user` (elc-go#104). Người có `content:publish` lưu thẳng khi còn bản chờ rồi mới duyệt thì bản duyệt ghi đè các trường nó chứa.
-
-```mermaid
-stateDiagram-v2
-    [*] --> pending: nhân viên PUT (202)
-    pending --> pending: sửa tiếp (ghi đè, người sửa sau)
-    pending --> applied: quản trị approve (áp payload như PUT thường)
-    pending --> rejected: quản trị reject {reason} (ghi product_rejections)
-    rejected --> pending: nhân viên sửa lại
-    pending --> discarded: DELETE /revision
-    rejected --> discarded: DELETE /revision
-```
-
-- Mỗi sản phẩm tối đa một bản đang mở (`pending` hoặc `rejected`), do unique index có điều kiện chặn (product/migrations/000026_product_revisions.up.sql). Hai người cùng sửa thì bản sau ghi đè.
-- `payload` là body `PUT` đã kiểm hợp lệ lúc lưu, ghi lại đúng tên khóa ở mọi tầng (khóa lạ bị bỏ), nên thứ quản trị xem, thứ đã kiểm và thứ được áp là một. Body tối đa 2 MiB. Duyệt thì kiểm lại theo luật hiện tại; sai thì 400, bản sửa vẫn `pending`.
-- Duyệt chạy trong một transaction: đánh dấu `applied` rồi ghi sản phẩm bằng đúng đường `Update`. Nhờ vậy đổi slug thì trigger `urls` chạy như sửa thường: slug cũ thành `redirect` (308). Khi bản sửa còn chờ thì `urls` không đổi.
-- Mỗi lần ghi đè, `version` tăng 1. Duyệt và trả về phải gửi `revision_id` (trường `id`) và `version` lấy từ `GET /revision`; cần cả hai vì bản sửa mới sau khi bản cũ bị huỷ hay đã áp lại bắt đầu từ `version` 1. Lệch (nhân viên vừa sửa tiếp hoặc thay bản khác), hay bản sửa vừa bị người khác quyết: 409. Duyệt mà sản phẩm đã đổi từ lúc đọc (ví dụ vừa bị ngừng bán hay quản trị vừa sửa thẳng): 409, không ghi gì.
-- `PUT` (và duyệt bản sửa) không ghi `status`; chuyển trạng thái (duyệt, gửi duyệt, lưu trữ, bỏ lưu trữ) đi qua `SaveStatus` chỉ ghi cột đó. Nhờ vậy nhân viên sửa thẳng sản phẩm `proposed` đúng lúc quản trị duyệt không kéo `status` về `proposed` (#99). Hai người sửa nội dung cùng lúc vẫn là bản sau ghi đè.
-- Danh sách "Chờ duyệt": `GET /products?pending_revision=true` (chỉ nhân viên, khách bị bỏ cờ). Với nhân viên, mỗi sản phẩm trong `GET /products` và `GET /products/{id}` có `has_pending_revision`; khách không thấy trường này.
-- Ngoài phạm vi: FAQ (bảng `faqs`), file ảnh đã tải lên (file lên kho ngay, chỉ đường dẫn nằm trong payload).
+- Cả sáu route cần `content:write` và trả `202 {change_id, entity_id}`. Bảng `products` chưa đổi.
+- Xem, sửa, duyệt, trả về, rút: `/changes`. Duyệt cần `users.can_approve`, không được là người đã viết hoặc sửa yêu cầu.
+- Mỗi sản phẩm tối đa một yêu cầu mở. Gửi tiếp thì yêu cầu mới ghi đè cả hành động lẫn payload của yêu cầu đang mở.
 
 ## b. Sequence
 
-### b1. Nhân viên sửa và gửi duyệt
+### b1. Gửi và duyệt
 
 ```mermaid
 sequenceDiagram
-    actor NV as Nhân viên (user)
-    participant API as Go /products
-    participant DB as Postgres
-    NV->>API: POST /products (token, content:write)
-    API->>DB: INSERT status=draft
-    NV->>API: PUT /products/{id} (sửa nội dung)
-    API->>DB: UPDATE, ghi lại cây biến thể nếu payload có variants
-    NV->>API: POST /products/{id}/submit
-    API->>DB: UPDATE status=proposed
-    Note over API: nếu không phải draft thì lỗi validation (types.go:353)
-```
-
-### b2. Quản trị duyệt
-
-```mermaid
-sequenceDiagram
-    actor QT as Quản trị (admin, super_admin)
-    participant API as Go /products
+    actor NV as Người soạn
+    actor QT as Người duyệt
+    participant API as Go
     participant DB as Postgres
     participant U as bảng urls (trigger)
-    alt duyệt
-        QT->>API: POST /{id}/approve (content:publish)
-        API->>DB: status=published
-        DB->>U: trigger: dòng /san-pham/slug thành live
-    else từ chối
-        QT->>API: POST /{id}/reject {reason}
-        API->>DB: một transaction: status=draft,<br/>INSERT product_rejections (ai, lúc nào, lý do)
-    end
+    NV->>API: PUT /products/{id}
+    API->>DB: chạy thử rồi rollback, lưu content_changes pending
+    API-->>NV: 202 {change_id, entity_id}
+    QT->>API: POST /changes/{change_id}/approve {version}
+    API->>DB: một transaction: ghi products, đánh dấu applied
+    DB->>U: trigger: đổi slug thì slug cũ thành redirect (308)
 ```
 
-Lịch sử trả về (#96): mỗi lần trả về thêm một dòng `product_rejections` (`rejected_by` = người trả về, `revision_id` null khi trả về bản gốc). Duyệt không xoá dòng nào; lý do đọc qua `GET /products/{id}/rejections`. Cột `products.rejection_reason` đã bỏ (#102). Dòng backfill từ cột cũ có `rejected_by` null (product/migrations/000025_product_rejections.up.sql).
-
-Nguồn: types.go:364-390; trạng thái `urls`: `published` của sản phẩm là `status = 'published'` (redirect/migrations/000003_url_ledger.up.sql:38), `live` khi chưa xoá và published, `draft` khi chưa xoá nhưng chưa published (redirect/migrations/000010_unique_path.up.sql:90-96); trigger theo cột `status` của `products` (000003:132).
+Nội dung gốc đã đổi từ lúc gửi: `409 BASE_CHANGED`. Trùng đường dẫn hoặc dữ liệu không còn hợp lệ: `409 APPLY_FAILED`, sản phẩm giữ nguyên, yêu cầu vẫn `pending`.
 
 ### b3. Khách đọc trang công khai
 
@@ -149,6 +94,6 @@ Chỗ khác đã kiểm: `capacity_siblings` tự lọc published (infrastructur
 
 ## c. Điểm đã biết (chỉ ghi, chưa sửa)
 
-1. **Sửa sản phẩm đang `published` lên website ngay, không qua duyệt.** `UpdateProduct` không kiểm trạng thái (application/update_product.go:14-103), route `PUT` chỉ cần `content:write` (routes.go:29), và `repo.Update` ghi thẳng vào dòng sản phẩm (postgres_repository.go:528). Dòng `urls` vẫn `live` vì trạng thái không đổi.
-2. **`PUT` tạo lại id biến thể mỗi lần lưu.** Khi payload có `variants`, repo xoá cả cây rồi chèn lại (postgres_repository.go:572-583; variant_repository.go:278-282), nên `product_variants.id` đổi. Ghi chú trong code: chưa có module đơn hàng hay giá bám vào id này (postgres_repository.go:565-572).
-3. Xoá mềm và restore không đổi `status` (postgres_repository.go:624-638): sản phẩm `published` bị xoá rồi restore quay lại `published` ngay.
+1. `PUT` có `variants` thì xoá cả cây rồi chèn lại, nên `product_variants.id` đổi mỗi lần duyệt. API không trả `cost_price`, nên payload không gửi `cost_price` thì giá vốn bị xoá.
+2. Xoá mềm và khôi phục không đổi `status`: sản phẩm `published` khôi phục xong là `published`.
+3. Script SQL chạy tay vẫn ghi thẳng, không qua pool.

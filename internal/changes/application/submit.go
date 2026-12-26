@@ -24,6 +24,11 @@ func (s *Service) Submit(ctx context.Context, in SubmitInput) (*domain.Change, e
 	if in.Action == domain.ActionCreate {
 		in.EntityID = uuid.NewString()
 	}
+	payload, err := s.normalize(in.EntityType, in.Action, in.Payload)
+	if err != nil {
+		return nil, err
+	}
+	in.Payload = payload
 	before, title, err := s.dryRun(ctx, in.EntityType, in.Action, in.EntityID, in.Payload)
 	if err != nil {
 		return nil, err
@@ -59,6 +64,10 @@ func (s *Service) Edit(ctx context.Context, id, actor string, version int, paylo
 	}
 	if current.Action != domain.ActionCreate && current.Action != domain.ActionUpdate {
 		payload = nil
+	}
+	payload, err = s.normalize(current.EntityType, current.Action, payload)
+	if err != nil {
+		return nil, err
 	}
 	before, title, err := s.dryRun(ctx, current.EntityType, current.Action, current.EntityID, payload)
 	if err != nil {

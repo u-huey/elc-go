@@ -69,6 +69,7 @@ func TestProductWritesWaitForApproval(t *testing.T) {
 		},
 	})
 	router := chi.NewRouter()
+	RegisterRoutes(router, NewProductHandler(infrastructure.NewPostgresProductRepository(pool), svc), tokenIsUser{})
 	changespresentation.RegisterRoutes(router, changespresentation.NewHandler(svc), tokenIsUser{})
 
 	call := func(actor, method, path, body string, want int) map[string]any {
@@ -84,16 +85,11 @@ func TestProductWritesWaitForApproval(t *testing.T) {
 		_ = json.Unmarshal(rec.Body.Bytes(), &out)
 		return out
 	}
-	submit := func(action changes.Action, id, payload string) *changes.Change {
+	pending := func(method, path, body string) *changes.Change {
 		t.Helper()
-		in := changesapplication.SubmitInput{EntityType: application.ProductEntity, EntityID: id, Action: action, Actor: writer}
-		if payload != "" {
-			in.Payload = json.RawMessage(payload)
-		}
-		c, err := svc.Submit(ctx, in)
-		if err != nil {
-			t.Fatalf("submit %s: %v", action, err)
-		}
+		out := call(writer, method, path, body, http.StatusAccepted)
+		c := &changes.Change{ID: out["change_id"].(string), EntityID: out["entity_id"].(string)}
+		c.Version = int(call(writer, http.MethodGet, "/changes/"+c.ID, "", http.StatusOK)["version"].(float64))
 		return c
 	}
 	decide := func(c *changes.Change, want int) map[string]any {
@@ -120,8 +116,8 @@ func TestProductWritesWaitForApproval(t *testing.T) {
 			{"mpn":"A-OUT","sku":"A-OUT","original_price":0,"is_component_only":true,"is_active":true}],
 		"attribute_values":[{"attribute_definition_id":%q,"value_text":"x"}]}`, categoryID, brandID, slug, attributeID)
 
-	created := submit(changes.ActionCreate, "", create)
-	twin := submit(changes.ActionCreate, "", create)
+	created := pending(http.MethodPost, "/products", create)
+	twin := pending(http.MethodPost, "/products", create)
 	id := created.EntityID
 	if got := state(id); got != "" {
 		t.Fatalf("create wrote early: %q", got)
@@ -141,7 +137,8 @@ func TestProductWritesWaitForApproval(t *testing.T) {
 		t.Fatalf("failed apply must stay pending: %v", got["status"])
 	}
 
-	update := submit(changes.ActionUpdate, id, fmt.Sprintf(`{"name":"Máy B","slug":%q}`, slug+"-b"))
+	path := "/products/" + id
+	update := pending(http.MethodPut, path, fmt.Sprintf(`{"name":"Máy B","Slug":"lén","extra":1,"slug":%q}`, slug+"-b"))
 	if got := state(id); got != slug+"|published|f" {
 		t.Fatalf("update wrote early: %q", got)
 	}
@@ -156,6 +153,14 @@ func TestProductWritesWaitForApproval(t *testing.T) {
 	if _, leaked := set["cost_price"]; leaked {
 		t.Fatal("before must not expose cost_price")
 	}
+	if got := detail["payload"].(map[string]any); len(got) != 2 {
+		t.Fatalf("approver must see exactly what gets applied: %v", got)
+	}
+	edited := call(writer, http.MethodPut, "/changes/"+update.ID, fmt.Sprintf(`{"version":1,"payload":{"name":"Máy B","slug":%q,"Is_Featured":true}}`, slug+"-b"), http.StatusOK)
+	update.Version = int(edited["version"].(float64))
+	if got := call(approver, http.MethodGet, "/changes/"+update.ID, "", http.StatusOK)["payload"].(map[string]any); len(got) != 2 {
+		t.Fatalf("edited payload keeps unknown keys: %v", got)
+	}
 	decide(update, http.StatusOK)
 	if got := state(id); got != slug+"-b|published|f" {
 		t.Fatalf("after update: %q", got)
@@ -164,7 +169,7 @@ func TestProductWritesWaitForApproval(t *testing.T) {
 		t.Fatalf("old url: %q", got)
 	}
 
-	stale := submit(changes.ActionArchive, id, "")
+	stale := pending(http.MethodPost, path+"/archive", "")
 	if _, err := pool.Exec(ctx, "UPDATE products SET order_index = 7 WHERE id = $1", id); err != nil {
 		t.Fatal(err)
 	}
@@ -172,29 +177,29 @@ func TestProductWritesWaitForApproval(t *testing.T) {
 		t.Fatalf("stale: %v", got)
 	}
 	steps := []struct {
-		action changes.Action
-		want   string
+		method, path, want string
 	}{
-		{changes.ActionArchive, "archived|f"},
-		{changes.ActionUnarchive, "published|f"},
-		{changes.ActionDelete, "published|t"},
-		{changes.ActionRestore, "published|f"},
+		{http.MethodPost, path + "/archive", "archived|f"},
+		{http.MethodPost, path + "/unarchive", "published|f"},
+		{http.MethodDelete, path, "published|t"},
+		{http.MethodPost, path + "/restore", "published|f"},
 	}
 	for _, step := range steps {
 		previous := state(id)
-		c := submit(step.action, id, "")
+		c := pending(step.method, step.path, "")
 		if got := state(id); got != previous {
-			t.Fatalf("%s wrote early: %q", step.action, got)
+			t.Fatalf("%s %s wrote early: %q", step.method, step.path, got)
 		}
 		decide(c, http.StatusOK)
 		if got := state(id); got != slug+"-b|"+step.want {
-			t.Fatalf("after %s: %q", step.action, got)
+			t.Fatalf("after %s %s: %q", step.method, step.path, got)
 		}
 	}
 
-	for _, action := range []changes.Action{changes.ActionRestore, changes.ActionUnarchive} {
-		if _, err := svc.Submit(ctx, changesapplication.SubmitInput{EntityType: application.ProductEntity, EntityID: id, Action: action, Actor: writer}); err == nil {
-			t.Fatalf("%s on a live published product must fail at submit", action)
-		}
+	call(writer, http.MethodPost, path+"/restore", "", http.StatusNotFound)
+	call(writer, http.MethodPost, path+"/unarchive", "", http.StatusBadRequest)
+	call(writer, http.MethodPut, path, `[]`, http.StatusBadRequest)
+	for _, gone := range []string{"/submit", "/approve", "/reject", "/rejections", "/revision", "/revision/approve", "/revision/reject"} {
+		call(writer, http.MethodPost, path+gone, "{}", http.StatusNotFound)
 	}
 }

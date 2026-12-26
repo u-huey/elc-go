@@ -10,6 +10,7 @@ Lưu trong admin là web đổi ngay, không ai xem lại.
 - Quyền duyệt là cột `users.can_approve`, chỉ super_admin cấp, đọc từ database mỗi lần duyệt.
 - Không ai duyệt hay trả về yêu cầu mình đã viết hoặc sửa. Use case chặn và database chặn (`content_changes_no_self_approval`).
 - Module nối vào bằng hai hàm: `Snapshot` và `Apply`, đều nhận `db.Querier`. `Apply` và đánh dấu `applied` chung một transaction.
+- Module có payload tự do (sản phẩm) thêm `Normalize`: bỏ khoá lạ cả lúc gửi lẫn lúc sửa, nên người duyệt thấy đúng thứ được áp.
 - Kiểm dữ liệu lúc gửi là chạy `Apply` rồi huỷ transaction, không viết bộ kiểm thứ hai.
 - Sản phẩm: duyệt tạo là đăng luôn (`published`), id chính là `entity_id`.
 - Bản gốc đổi: so `Snapshot` hiện tại với bản lưu lúc gửi (`before`).

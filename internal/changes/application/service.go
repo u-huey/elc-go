@@ -1,6 +1,8 @@
 package application
 
 import (
+	"encoding/json"
+
 	"github.com/u-huey/elc-go/internal/changes/domain"
 	"github.com/u-huey/elc-go/internal/platform/apperr"
 )
@@ -17,6 +19,13 @@ func NewService(store domain.Store, approvers domain.Approvers) *Service {
 
 func (s *Service) Register(entityType string, m domain.Module) {
 	s.modules[entityType] = m
+}
+
+func (s *Service) normalize(entityType string, action domain.Action, payload json.RawMessage) (json.RawMessage, error) {
+	if n, ok := s.modules[entityType].(domain.Normalizer); ok {
+		return n.Normalize(action, payload)
+	}
+	return payload, nil
 }
 
 func (s *Service) module(entityType string) (domain.Module, error) {

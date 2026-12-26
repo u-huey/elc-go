@@ -141,63 +141,21 @@ func TestProduct_SetFeaturedReorder(t *testing.T) {
 }
 
 func TestProduct_StatusTransitions(t *testing.T) {
-	t.Run("happy path: draft -> proposed -> published -> archived -> published", func(t *testing.T) {
-		p := newTestProduct(t)
-
-		if err := p.SubmitForReview(); err != nil {
-			t.Fatalf("unexpected error: %v", err)
-		}
-		if p.Status() != ProductStatusProposed {
-			t.Errorf("expected proposed, got %s", p.Status())
-		}
-
-		if err := p.Approve(); err != nil {
-			t.Fatalf("unexpected error: %v", err)
-		}
-		if p.Status() != ProductStatusPublished {
-			t.Errorf("expected published, got %s", p.Status())
-		}
-
-		if err := p.Archive(); err != nil {
-			t.Fatalf("unexpected error: %v", err)
-		}
-		if p.Status() != ProductStatusArchived {
-			t.Errorf("expected archived, got %s", p.Status())
-		}
-
-		if err := p.Unarchive(); err != nil {
-			t.Fatalf("unexpected error: %v", err)
-		}
-		if p.Status() != ProductStatusPublished {
-			t.Errorf("expected published after unarchive, got %s", p.Status())
-		}
-	})
-
-	t.Run("reject sends a proposed product back to draft", func(t *testing.T) {
-		p := newTestProduct(t)
-		if err := p.SubmitForReview(); err != nil {
-			t.Fatalf("unexpected error: %v", err)
-		}
-
-		if err := p.Reject(); err != nil {
-			t.Fatalf("unexpected error: %v", err)
-		}
-		if p.Status() != ProductStatusDraft {
-			t.Errorf("expected draft after reject, got %s", p.Status())
-		}
-	})
-
-	t.Run("invalid transitions fail", func(t *testing.T) {
-		p := newTestProduct(t)
-
-		if err := p.Approve(); err == nil {
-			t.Error("expected error approving a draft product")
-		}
-		if err := p.Archive(); err == nil {
-			t.Error("expected error archiving a draft product")
-		}
-		if err := p.Unarchive(); err == nil {
-			t.Error("expected error unarchiving a draft product")
-		}
-	})
+	p := &Product{}
+	p.PublishAs("id")
+	if p.ID() != "id" || p.Status() != ProductStatusPublished {
+		t.Fatalf("publish: %s %s", p.ID(), p.Status())
+	}
+	if err := p.Unarchive(); err == nil {
+		t.Error("unarchive a published product must fail")
+	}
+	if err := p.Archive(); err != nil || p.Status() != ProductStatusArchived {
+		t.Fatalf("archive: %v %s", err, p.Status())
+	}
+	if err := p.Archive(); err == nil {
+		t.Error("archive twice must fail")
+	}
+	if err := p.Unarchive(); err != nil || p.Status() != ProductStatusPublished {
+		t.Fatalf("unarchive: %v %s", err, p.Status())
+	}
 }

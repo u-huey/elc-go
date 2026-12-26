@@ -24,9 +24,6 @@ func UpdateProduct(ctx context.Context, repo domain.ProductRepository, attribute
 	return repo.Update(ctx, u.product, u.options, u.variants, u.attributeValues)
 }
 
-// preparedUpdate is an edit applied to an in-memory product and fully
-// validated, not yet written — so the same checks serve a direct save, a
-// revision waiting for review (#95), and applying that revision later.
 type preparedUpdate struct {
 	product         *domain.Product
 	options         *[]domain.ProductOptionInput
@@ -34,8 +31,6 @@ type preparedUpdate struct {
 	attributeValues *[]domain.ProductAttributeValueInput
 }
 
-// prepareUpdate mutates existing.Product; callers that must not change the
-// live product only persist the result through a revision.
 func prepareUpdate(ctx context.Context, attributeRepo attributedomain.AttributeDefinitionRepository, existing *domain.ProductWithRelations, input domain.UpdateProductInput) (*preparedUpdate, error) {
 	product := existing.Product
 
