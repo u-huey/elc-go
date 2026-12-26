@@ -13,10 +13,10 @@ import (
 )
 
 type AttributeDefinitionHandler struct {
-	repo domain.AttributeDefinitionRepository
+	repo AttributeStore
 }
 
-func NewAttributeDefinitionHandler(repo domain.AttributeDefinitionRepository) *AttributeDefinitionHandler {
+func NewAttributeDefinitionHandler(repo AttributeStore) *AttributeDefinitionHandler {
 	return &AttributeDefinitionHandler{repo: repo}
 }
 
@@ -63,17 +63,17 @@ func (h *AttributeDefinitionHandler) Create(w http.ResponseWriter, r *http.Reque
 
 	input := toCreateInput(req)
 
-	d, err := application.CreateAttributeDefinition(r.Context(), h.repo, input)
+	var d *domain.AttributeDefinition
+	err := h.repo.InTx(r.Context(), func(repo domain.AttributeDefinitionRepository) error {
+		var err error
+		if d, err = application.CreateAttributeDefinition(r.Context(), repo, input); err != nil || len(req.CategoryIDs) == 0 {
+			return err
+		}
+		return application.AttachAttributeDefinitionCategories(r.Context(), repo, d.ID(), req.CategoryIDs)
+	})
 	if err != nil {
 		httpserver.WriteError(w, err)
 		return
-	}
-
-	if len(req.CategoryIDs) > 0 {
-		if err := application.AttachAttributeDefinitionCategories(r.Context(), h.repo, d.ID(), req.CategoryIDs); err != nil {
-			httpserver.WriteError(w, err)
-			return
-		}
 	}
 
 	h.writeSaved(w, r, http.StatusCreated, d.ID())
@@ -90,17 +90,17 @@ func (h *AttributeDefinitionHandler) Update(w http.ResponseWriter, r *http.Reque
 
 	input := toUpdateInput(id, req)
 
-	d, err := application.UpdateAttributeDefinition(r.Context(), h.repo, input)
+	var d *domain.AttributeDefinition
+	err := h.repo.InTx(r.Context(), func(repo domain.AttributeDefinitionRepository) error {
+		var err error
+		if d, err = application.UpdateAttributeDefinition(r.Context(), repo, input); err != nil || req.CategoryIDs == nil {
+			return err
+		}
+		return application.SetAttributeDefinitionCategories(r.Context(), repo, d.ID(), *req.CategoryIDs)
+	})
 	if err != nil {
 		httpserver.WriteError(w, err)
 		return
-	}
-
-	if req.CategoryIDs != nil {
-		if err := application.SetAttributeDefinitionCategories(r.Context(), h.repo, d.ID(), *req.CategoryIDs); err != nil {
-			httpserver.WriteError(w, err)
-			return
-		}
 	}
 
 	h.writeSaved(w, r, http.StatusOK, d.ID())

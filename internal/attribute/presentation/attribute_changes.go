@@ -18,6 +18,7 @@ const AttributeEntity = "attribute_definition"
 type AttributeStore interface {
 	domain.AttributeDefinitionRepository
 	Lock(ctx context.Context, id string) (*domain.AttributeDefinitionWithCategories, error)
+	InTx(ctx context.Context, fn func(domain.AttributeDefinitionRepository) error) error
 }
 
 func NewAttributeStore(q db.Querier) AttributeStore {

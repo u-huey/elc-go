@@ -88,6 +88,21 @@ func (r *PostgresAttributeDefinitionRepository) GetByID(ctx context.Context, id 
 	return withCategories[0], nil
 }
 
+func (r *PostgresAttributeDefinitionRepository) InTx(ctx context.Context, fn func(domain.AttributeDefinitionRepository) error) error {
+	tx, err := r.pool.Begin(ctx)
+	if err != nil {
+		return fmt.Errorf("attribute definition repository begin: %w", err)
+	}
+	defer tx.Rollback(ctx)
+	if err := fn(NewPostgresAttributeDefinitionRepository(tx)); err != nil {
+		return err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return fmt.Errorf("attribute definition repository commit: %w", err)
+	}
+	return nil
+}
+
 func (r *PostgresAttributeDefinitionRepository) Lock(ctx context.Context, id string) (*domain.AttributeDefinitionWithCategories, error) {
 	d, err := scanAttributeDefinition(r.pool.QueryRow(ctx, "SELECT "+attributeDefinitionColumns+" FROM attribute_definitions WHERE id = $1 FOR UPDATE", id))
 	if errors.Is(err, pgx.ErrNoRows) {
