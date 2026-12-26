@@ -20,6 +20,7 @@ func CreateProductLine(ctx context.Context, repo domain.ProductLineRepository, i
 	if err != nil {
 		return nil, err
 	}
+	line.AssignID(input.ID)
 	return repo.Create(ctx, line)
 }
 

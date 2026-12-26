@@ -7,6 +7,9 @@ import (
 	"github.com/go-chi/chi/v5"
 
 	authdomain "github.com/u-huey/elc-go/internal/auth/domain"
+	changesapplication "github.com/u-huey/elc-go/internal/changes/application"
+	changes "github.com/u-huey/elc-go/internal/changes/domain"
+	changespresentation "github.com/u-huey/elc-go/internal/changes/presentation"
 	"github.com/u-huey/elc-go/internal/platform/apperr"
 	"github.com/u-huey/elc-go/internal/platform/httpserver"
 	"github.com/u-huey/elc-go/internal/product/application"
@@ -18,11 +21,12 @@ import (
 // CRUD lookup, same shape as brand/category's handlers, not something that
 // needs Product's richer filter/facet machinery.
 type ProductLineHandler struct {
-	repo domain.ProductLineRepository
+	repo    domain.ProductLineRepository
+	changes *changesapplication.Service
 }
 
-func NewProductLineHandler(repo domain.ProductLineRepository) *ProductLineHandler {
-	return &ProductLineHandler{repo: repo}
+func NewProductLineHandler(repo domain.ProductLineRepository, changes *changesapplication.Service) *ProductLineHandler {
+	return &ProductLineHandler{repo: repo, changes: changes}
 }
 
 func (h *ProductLineHandler) List(w http.ResponseWriter, r *http.Request) {
@@ -56,59 +60,33 @@ func (h *ProductLineHandler) GetByID(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *ProductLineHandler) Create(w http.ResponseWriter, r *http.Request) {
-	var req createProductLineRequest
+	var req application.ProductLineCreate
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		httpserver.WriteError(w, apperr.NewValidationError("invalid JSON body", nil))
 		return
 	}
-
-	l, err := application.CreateProductLine(r.Context(), h.repo, domain.CreateProductLineInput{
-		BrandID: req.BrandID, CategoryID: req.CategoryID, Code: req.Code, Name: req.Name,
-		TierRank: req.TierRank, Description: req.Description, MpnPrefixes: req.MpnPrefixes,
-	})
-	if err != nil {
-		httpserver.WriteError(w, err)
-		return
-	}
-	httpserver.WriteJSON(w, http.StatusCreated, toProductLineResponse(l))
+	h.submit(w, r, changes.ActionCreate, req)
 }
 
 func (h *ProductLineHandler) Update(w http.ResponseWriter, r *http.Request) {
-	id := chi.URLParam(r, "id")
-
-	var req updateProductLineRequest
+	var req application.ProductLineUpdate
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		httpserver.WriteError(w, apperr.NewValidationError("invalid JSON body", nil))
 		return
 	}
-
-	l, err := application.UpdateProductLine(r.Context(), h.repo, domain.UpdateProductLineInput{
-		ID: id, CategoryID: req.CategoryID, Name: req.Name, TierRank: req.TierRank,
-		Description: req.Description, MpnPrefixes: req.MpnPrefixes,
-	})
-	if err != nil {
-		httpserver.WriteError(w, err)
-		return
-	}
-	httpserver.WriteJSON(w, http.StatusOK, toProductLineResponse(l))
+	h.submit(w, r, changes.ActionUpdate, req)
 }
 
 func (h *ProductLineHandler) Delete(w http.ResponseWriter, r *http.Request) {
-	id := chi.URLParam(r, "id")
-	if err := application.DeleteProductLine(r.Context(), h.repo, id); err != nil {
-		httpserver.WriteError(w, err)
-		return
-	}
-	w.WriteHeader(http.StatusNoContent)
+	h.submit(w, r, changes.ActionDelete, nil)
 }
 
 func (h *ProductLineHandler) Restore(w http.ResponseWriter, r *http.Request) {
-	id := chi.URLParam(r, "id")
-	if err := application.RestoreProductLine(r.Context(), h.repo, id); err != nil {
-		httpserver.WriteError(w, err)
-		return
-	}
-	w.WriteHeader(http.StatusNoContent)
+	h.submit(w, r, changes.ActionRestore, nil)
+}
+
+func (h *ProductLineHandler) submit(w http.ResponseWriter, r *http.Request, action changes.Action, payload any) {
+	changespresentation.Submit(w, r, h.changes, application.ProductLineEntity, action, chi.URLParam(r, "id"), payload)
 }
 
 func RegisterProductLineRoutes(r chi.Router, h *ProductLineHandler, verifier httpserver.TokenVerifier) {
@@ -121,12 +99,8 @@ func RegisterProductLineRoutes(r chi.Router, h *ProductLineHandler, verifier htt
 			r.Use(httpserver.RequirePermission(authdomain.CanWriteContent))
 			r.Post("/", h.Create)
 			r.Put("/{id}", h.Update)
-			r.Post("/{id}/restore", h.Restore)
-		})
-		r.Group(func(r chi.Router) {
-			r.Use(httpserver.RequireAuth(verifier))
-			r.Use(httpserver.RequirePermission(authdomain.CanDeleteContent))
 			r.Delete("/{id}", h.Delete)
+			r.Post("/{id}/restore", h.Restore)
 		})
 	})
 }

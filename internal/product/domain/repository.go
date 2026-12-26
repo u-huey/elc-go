@@ -93,6 +93,7 @@ type CatalogPageRepository interface {
 type ProductLineRepository interface {
 	List(ctx context.Context, brandID *string, includeDeleted bool) ([]*ProductLine, error)
 	GetByID(ctx context.Context, id string) (*ProductLine, error)
+	Lock(ctx context.Context, id string) (*ProductLine, error)
 	Create(ctx context.Context, line *ProductLine) (*ProductLine, error)
 	Update(ctx context.Context, line *ProductLine) (*ProductLine, error)
 	SoftDelete(ctx context.Context, id string) error

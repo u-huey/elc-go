@@ -54,6 +54,8 @@ import (
 	"github.com/u-huey/elc-go/internal/platform/httpserver"
 	"github.com/u-huey/elc-go/internal/platform/logger"
 	"github.com/u-huey/elc-go/internal/platform/zalobot"
+	productApplication "github.com/u-huey/elc-go/internal/product/application"
+	productDomain "github.com/u-huey/elc-go/internal/product/domain"
 	productInfra "github.com/u-huey/elc-go/internal/product/infrastructure"
 	productPresentation "github.com/u-huey/elc-go/internal/product/presentation"
 	projecttypeinfra "github.com/u-huey/elc-go/internal/project-type/infrastructure"
@@ -370,7 +372,10 @@ func main() {
 	secureCookies := env == "production"
 
 	productLineRepo := productInfra.NewPostgresProductLineRepository(pool)
-	productLineHandler := productPresentation.NewProductLineHandler(productLineRepo)
+	productLineHandler := productPresentation.NewProductLineHandler(productLineRepo, changeService)
+	changeService.Register(productApplication.ProductLineEntity, productApplication.ProductLineChanges{Repo: func(q db.Querier) productDomain.ProductLineRepository {
+		return productInfra.NewPostgresProductLineRepository(q)
+	}})
 	productPresentation.RegisterProductLineRoutes(router, productLineHandler, tokenIssuer)
 
 	catalogPageRepo := productInfra.NewPostgresCatalogPageRepository(pool)
