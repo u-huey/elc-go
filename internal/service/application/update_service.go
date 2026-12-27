@@ -24,6 +24,11 @@ func UpdateService(ctx context.Context, repo domain.ServiceRepository, input dom
 	if err := service.Update(input); err != nil {
 		return nil, err
 	}
+	if input.ShortTitle != nil {
+		if err := service.SetShortTitle(input.ShortTitle); err != nil {
+			return nil, err
+		}
+	}
 
 	updated, err := repo.Update(ctx, service)
 	if err != nil {

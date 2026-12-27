@@ -33,5 +33,9 @@ func UpdatePage(ctx context.Context, repo domain.PageRepository, input domain.Up
 		return nil, err
 	}
 
+	if err := p.SetShortTitle(input.ShortTitle); err != nil {
+		return nil, err
+	}
+
 	return repo.Update(ctx, p)
 }

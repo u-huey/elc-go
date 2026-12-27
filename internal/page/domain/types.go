@@ -6,12 +6,14 @@ import (
 
 	"github.com/u-huey/elc-go/internal/platform/apperr"
 	"github.com/u-huey/elc-go/internal/platform/seo"
+	"github.com/u-huey/elc-go/internal/platform/shorttitle"
 	"github.com/u-huey/elc-go/internal/platform/titlealign"
 )
 
 type Page struct {
 	id              string
 	title           string
+	shortTitle      *string
 	titleAlign      string
 	slug            string
 	content         json.RawMessage
@@ -177,6 +179,7 @@ func (p *Page) Update(
 type CreatePageInput struct {
 	ID              string          `json:"-"`
 	Title           string          `json:"title"`
+	ShortTitle      *string         `json:"short_title"`
 	TitleAlign      string          `json:"title_align"`
 	Slug            string          `json:"slug"`
 	Content         json.RawMessage `json:"content"`
@@ -189,6 +192,7 @@ type CreatePageInput struct {
 type UpdatePageInput struct {
 	ID              string          `json:"id"`
 	Title           string          `json:"title"`
+	ShortTitle      *string         `json:"short_title"`
 	TitleAlign      string          `json:"title_align"`
 	Slug            string          `json:"slug"`
 	Content         json.RawMessage `json:"content"`
@@ -196,4 +200,15 @@ type UpdatePageInput struct {
 	MetaTitle       *string         `json:"meta_title"`
 	MetaDescription *string         `json:"meta_description"`
 	OrderIndex      int             `json:"order_index"`
+}
+
+func (p *Page) ShortTitle() *string { return p.shortTitle }
+
+func (p *Page) SetShortTitle(v *string) error {
+	shortTitle, err := shorttitle.Normalize(v)
+	if err != nil {
+		return err
+	}
+	p.shortTitle = shortTitle
+	return nil
 }

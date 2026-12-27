@@ -24,7 +24,7 @@ func NewPostgresPageRepository(pool db.Querier) *PostgresPageRepository {
 
 func (r *PostgresPageRepository) GetAll(ctx context.Context, filter domain.PageFilter) ([]*domain.Page, error) {
 	query := `
-		SELECT id, title, title_align, slug, content, is_published, meta_title, meta_description, order_index, created_at, updated_at, deleted_at
+		SELECT id, title, title_align, slug, content, is_published, meta_title, meta_description, order_index, created_at, updated_at, deleted_at, short_title
 		FROM pages
 		WHERE 1=1`
 	args := []any{}
@@ -117,7 +117,7 @@ func (r *PostgresPageRepository) Count(ctx context.Context, filter domain.PageFi
 
 func (r *PostgresPageRepository) GetByID(ctx context.Context, id string) (*domain.Page, error) {
 	query := `
-		SELECT id, title, title_align, slug, content, is_published, meta_title, meta_description, order_index, created_at, updated_at, deleted_at
+		SELECT id, title, title_align, slug, content, is_published, meta_title, meta_description, order_index, created_at, updated_at, deleted_at, short_title
 		FROM pages
 		WHERE id = $1 AND deleted_at IS NULL`
 
@@ -134,7 +134,7 @@ func (r *PostgresPageRepository) GetByID(ctx context.Context, id string) (*domai
 
 func (r *PostgresPageRepository) GetBySlug(ctx context.Context, slug string) (*domain.Page, error) {
 	query := `
-		SELECT id, title, title_align, slug, content, is_published, meta_title, meta_description, order_index, created_at, updated_at, deleted_at
+		SELECT id, title, title_align, slug, content, is_published, meta_title, meta_description, order_index, created_at, updated_at, deleted_at, short_title
 		FROM pages
 		WHERE slug = $1 AND deleted_at IS NULL`
 
@@ -151,36 +151,36 @@ func (r *PostgresPageRepository) GetBySlug(ctx context.Context, slug string) (*d
 
 func (r *PostgresPageRepository) Create(ctx context.Context, p *domain.Page) (*domain.Page, error) {
 	query := `
-		INSERT INTO pages (title, title_align, slug, content, is_published, meta_title, meta_description, order_index, id, created_at, updated_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, COALESCE(NULLIF($9, '')::uuid, gen_random_uuid()), NOW(), NOW())
+		INSERT INTO pages (title, title_align, slug, content, is_published, meta_title, meta_description, order_index, id, created_at, updated_at, short_title)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, COALESCE(NULLIF($9, '')::uuid, gen_random_uuid()), NOW(), NOW(), $10)
 		RETURNING id, created_at, updated_at`
 
 	var id string
 	var createdAt, updatedAt time.Time
 
 	err := r.pool.QueryRow(ctx, query,
-		p.Title(), p.TitleAlign(), p.Slug(), p.Content(), p.IsPublished(), p.MetaTitle(), p.MetaDescription(), p.OrderIndex(), p.ID(),
+		p.Title(), p.TitleAlign(), p.Slug(), p.Content(), p.IsPublished(), p.MetaTitle(), p.MetaDescription(), p.OrderIndex(), p.ID(), p.ShortTitle(),
 	).Scan(&id, &createdAt, &updatedAt)
 	if err != nil {
 		return nil, fmt.Errorf("page repository create: %w", err)
 	}
 
-	return domain.RehydratePage(
+	return withShortTitle(domain.RehydratePage(
 		id, p.Title(), p.TitleAlign(), p.Slug(), p.Content(), p.IsPublished(), p.MetaTitle(), p.MetaDescription(), p.OrderIndex(),
 		createdAt, updatedAt, nil,
-	), nil
+	), p.ShortTitle())
 }
 
 func (r *PostgresPageRepository) Update(ctx context.Context, p *domain.Page) (*domain.Page, error) {
 	query := `
 		UPDATE pages
-		SET title = $1, title_align = $2, slug = $3, content = $4, is_published = $5, meta_title = $6, meta_description = $7, order_index = $8, updated_at = NOW()
+		SET title = $1, title_align = $2, slug = $3, content = $4, is_published = $5, meta_title = $6, meta_description = $7, order_index = $8, short_title = $10, updated_at = NOW()
 		WHERE id = $9 AND deleted_at IS NULL
 		RETURNING updated_at`
 
 	var updatedAt time.Time
 	err := r.pool.QueryRow(ctx, query,
-		p.Title(), p.TitleAlign(), p.Slug(), p.Content(), p.IsPublished(), p.MetaTitle(), p.MetaDescription(), p.OrderIndex(), p.ID(),
+		p.Title(), p.TitleAlign(), p.Slug(), p.Content(), p.IsPublished(), p.MetaTitle(), p.MetaDescription(), p.OrderIndex(), p.ID(), p.ShortTitle(),
 	).Scan(&updatedAt)
 	if err != nil {
 		// The application layer already checked existence via GetByID before
@@ -192,10 +192,10 @@ func (r *PostgresPageRepository) Update(ctx context.Context, p *domain.Page) (*d
 		return nil, fmt.Errorf("page repository update: %w", err)
 	}
 
-	return domain.RehydratePage(
+	return withShortTitle(domain.RehydratePage(
 		p.ID(), p.Title(), p.TitleAlign(), p.Slug(), p.Content(), p.IsPublished(), p.MetaTitle(), p.MetaDescription(), p.OrderIndex(),
 		p.CreatedAt(), updatedAt, nil,
-	), nil
+	), p.ShortTitle())
 }
 
 func (r *PostgresPageRepository) Delete(ctx context.Context, id string) error {
@@ -218,7 +218,7 @@ func (r *PostgresPageRepository) Restore(ctx context.Context, id string) error {
 
 func (r *PostgresPageRepository) Lock(ctx context.Context, id string) (*domain.Page, error) {
 	found, err := r.scanRow(r.pool.QueryRow(ctx, `
-		SELECT id, title, title_align, slug, content, is_published, meta_title, meta_description, order_index, created_at, updated_at, deleted_at
+		SELECT id, title, title_align, slug, content, is_published, meta_title, meta_description, order_index, created_at, updated_at, deleted_at, short_title
 		FROM pages
 		WHERE id = $1 FOR UPDATE`, id))
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -247,15 +247,23 @@ func (r *PostgresPageRepository) scanRow(scanner rowScanner) (*domain.Page, erro
 	var createdAt time.Time
 	var updatedAt time.Time
 	var deletedAt *time.Time
+	var shortTitle *string
 
 	err := scanner.Scan(
-		&id, &title, &titleAlign, &slug, &content, &isPublished, &metaTitle, &metaDescription, &orderIndex, &createdAt, &updatedAt, &deletedAt,
+		&id, &title, &titleAlign, &slug, &content, &isPublished, &metaTitle, &metaDescription, &orderIndex, &createdAt, &updatedAt, &deletedAt, &shortTitle,
 	)
 	if err != nil {
 		return nil, err
 	}
 
-	return domain.RehydratePage(
+	return withShortTitle(domain.RehydratePage(
 		id, title, titleAlign, slug, content, isPublished, metaTitle, metaDescription, orderIndex, createdAt, updatedAt, deletedAt,
-	), nil
+	), shortTitle)
+}
+
+func withShortTitle(p *domain.Page, shortTitle *string) (*domain.Page, error) {
+	if err := p.SetShortTitle(shortTitle); err != nil {
+		return nil, fmt.Errorf("page repository scan: %w", err)
+	}
+	return p, nil
 }

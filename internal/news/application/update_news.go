@@ -66,5 +66,11 @@ func UpdateNews(ctx context.Context, repo domain.NewsRepository, input domain.Up
 		news.Reorder(*input.OrderIndex)
 	}
 
+	if input.ShortTitle != nil {
+		if err := news.SetShortTitle(input.ShortTitle); err != nil {
+			return nil, err
+		}
+	}
+
 	return repo.Update(ctx, news)
 }

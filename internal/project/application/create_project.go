@@ -45,6 +45,10 @@ func CreateProject(ctx context.Context, repo domain.ProjectRepository, input dom
 		}
 	}
 
+	if err := project.SetShortTitle(input.ShortTitle); err != nil {
+		return nil, err
+	}
+
 	project.AssignID(input.ID)
 	return repo.Create(ctx, project, input.Categories, input.ServiceIDs)
 }
