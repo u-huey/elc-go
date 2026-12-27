@@ -9,6 +9,7 @@ import (
 	"github.com/u-huey/elc-go/internal/platform/apperr"
 	"github.com/u-huey/elc-go/internal/platform/media"
 	"github.com/u-huey/elc-go/internal/platform/seo"
+	"github.com/u-huey/elc-go/internal/platform/shorttitle"
 	"github.com/u-huey/elc-go/internal/platform/titlealign"
 )
 
@@ -34,6 +35,7 @@ const (
 type News struct {
 	id              string
 	title           string
+	shortTitle      *string
 	titleAlign      string
 	slug            string
 	images          []ImageAsset
@@ -282,6 +284,7 @@ func validateSlug(slug string) []string {
 type CreateNewsInput struct {
 	ID              string
 	Title           string
+	ShortTitle      *string
 	TitleAlign      string
 	Slug            string
 	Images          []ImageAsset
@@ -297,6 +300,7 @@ type CreateNewsInput struct {
 type UpdateNewsInput struct {
 	ID              string
 	Title           *string
+	ShortTitle      *string
 	TitleAlign      *string
 	Slug            *string
 	Images          []ImageAsset
@@ -319,4 +323,15 @@ type NewsFilter struct {
 	IncludeDeleted bool
 	SortBy         string // "created_at" | "order_index"
 	SortOrder      string // "asc" | "desc"
+}
+
+func (n *News) ShortTitle() *string { return n.shortTitle }
+
+func (n *News) SetShortTitle(v *string) error {
+	shortTitle, err := shorttitle.Normalize(v)
+	if err != nil {
+		return err
+	}
+	n.shortTitle = shortTitle
+	return nil
 }

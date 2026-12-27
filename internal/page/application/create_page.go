@@ -25,6 +25,10 @@ func CreatePage(ctx context.Context, repo domain.PageRepository, input domain.Cr
 		return nil, err
 	}
 
+	if err := p.SetShortTitle(input.ShortTitle); err != nil {
+		return nil, err
+	}
+
 	p.AssignID(input.ID)
 	return repo.Create(ctx, p)
 }

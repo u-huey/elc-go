@@ -65,6 +65,7 @@ func toBriefFieldDomainList(dtos []briefFieldDTO) []domain.BriefField {
 type serviceResponse struct {
 	ID              string          `json:"id"`
 	Title           string          `json:"title"`
+	ShortTitle      *string         `json:"short_title,omitempty"`
 	TitleAlign      string          `json:"title_align"`
 	Slug            string          `json:"slug"`
 	Labels          []string        `json:"labels"`
@@ -88,6 +89,7 @@ func toServiceResponse(sr *domain.ServiceWithRelations) serviceResponse {
 	resp := serviceResponse{
 		ID:              sr.ID(),
 		Title:           sr.Title(),
+		ShortTitle:      sr.ShortTitle(),
 		TitleAlign:      sr.TitleAlign(),
 		Slug:            sr.Slug(),
 		Labels:          sr.Labels(),
@@ -119,6 +121,7 @@ func toServiceResponseList(services []*domain.ServiceWithRelations) []serviceRes
 
 type createServiceRequest struct {
 	Title           string          `json:"title"`
+	ShortTitle      *string         `json:"short_title"`
 	TitleAlign      string          `json:"title_align"`
 	Slug            string          `json:"slug"`
 	Labels          []string        `json:"labels"`
@@ -137,6 +140,7 @@ type createServiceRequest struct {
 
 type updateServiceRequest struct {
 	Title           *string         `json:"title"`
+	ShortTitle      *string         `json:"short_title"`
 	TitleAlign      *string         `json:"title_align"`
 	Slug            *string         `json:"slug"`
 	Labels          []string        `json:"labels"`

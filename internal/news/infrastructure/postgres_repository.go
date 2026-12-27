@@ -25,7 +25,7 @@ func NewPostgresNewsRepository(pool db.Querier) *PostgresNewsRepository {
 	return &PostgresNewsRepository{pool: pool}
 }
 
-const newsColumns = "id, title, title_align, slug, images, content, excerpt, category_id, is_published, meta_title, meta_description, order_index, created_at, updated_at, deleted_at"
+const newsColumns = "id, title, title_align, slug, images, content, excerpt, category_id, is_published, meta_title, meta_description, order_index, created_at, updated_at, deleted_at, short_title"
 
 type rowScanner interface {
 	Scan(dest ...any) error
@@ -43,12 +43,13 @@ func scanNews(row rowScanner) (*domain.News, error) {
 		orderIndex                  int
 		createdAt, updatedAt        time.Time
 		deletedAt                   *time.Time
+		shortTitle                  *string
 	)
 
 	if err := row.Scan(
 		&id, &title, &titleAlign, &slug, &imagesRaw, &content, &excerpt, &categoryID,
 		&isPublished, &metaTitle, &metaDescription, &orderIndex,
-		&createdAt, &updatedAt, &deletedAt,
+		&createdAt, &updatedAt, &deletedAt, &shortTitle,
 	); err != nil {
 		return nil, err
 	}
@@ -58,11 +59,15 @@ func scanNews(row rowScanner) (*domain.News, error) {
 		return nil, fmt.Errorf("scan news (unmarshal images): %w", err)
 	}
 
-	return domain.RehydrateNews(
+	news := domain.RehydrateNews(
 		id, title, titleAlign, slug, images, content, excerpt, categoryID,
 		isPublished, metaTitle, metaDescription, orderIndex,
 		createdAt, updatedAt, deletedAt,
-	), nil
+	)
+	if err := news.SetShortTitle(shortTitle); err != nil {
+		return nil, fmt.Errorf("scan news: %w", err)
+	}
+	return news, nil
 }
 
 func buildNewsConditions(filter domain.NewsFilter) ([]string, []any) {
@@ -222,22 +227,22 @@ func (r *PostgresNewsRepository) Create(ctx context.Context, news *domain.News) 
 			UPDATE news
 			SET title = $1, title_align = $2, slug = $3, images = $4, content = $5, excerpt = $6, category_id = $7,
 				is_published = $8, meta_title = $9, meta_description = $10, order_index = $11,
-				deleted_at = NULL, updated_at = $12
+				deleted_at = NULL, updated_at = $12, short_title = $14
 			WHERE id = $13
 			RETURNING ` + newsColumns
 		row = tx.QueryRow(ctx, query,
 			news.Title(), news.TitleAlign(), news.Slug(), imagesJSON, news.Content(), news.Excerpt(), news.CategoryID(),
 			news.IsPublished(), news.MetaTitle(), news.MetaDescription(), news.OrderIndex(),
-			time.Now(), existingID,
+			time.Now(), existingID, news.ShortTitle(),
 		)
 	} else {
 		query := `
-			INSERT INTO news (title, title_align, slug, images, content, excerpt, category_id, is_published, meta_title, meta_description, order_index, id)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, COALESCE(NULLIF($12, '')::uuid, gen_random_uuid()))
+			INSERT INTO news (title, title_align, slug, images, content, excerpt, category_id, is_published, meta_title, meta_description, order_index, id, short_title)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, COALESCE(NULLIF($12, '')::uuid, gen_random_uuid()), $13)
 			RETURNING ` + newsColumns
 		row = tx.QueryRow(ctx, query,
 			news.Title(), news.TitleAlign(), news.Slug(), imagesJSON, news.Content(), news.Excerpt(), news.CategoryID(),
-			news.IsPublished(), news.MetaTitle(), news.MetaDescription(), news.OrderIndex(), news.ID(),
+			news.IsPublished(), news.MetaTitle(), news.MetaDescription(), news.OrderIndex(), news.ID(), news.ShortTitle(),
 		)
 	}
 
@@ -264,7 +269,7 @@ func (r *PostgresNewsRepository) Update(ctx context.Context, news *domain.News) 
 		UPDATE news
 		SET title = $1, title_align = $2, slug = $3, images = $4, content = $5, excerpt = $6, category_id = $7,
 			is_published = $8, meta_title = $9, meta_description = $10, order_index = $11,
-			updated_at = $12
+			updated_at = $12, short_title = $14
 		WHERE id = $13
 		RETURNING ` + newsColumns
 
@@ -276,7 +281,7 @@ func (r *PostgresNewsRepository) Update(ctx context.Context, news *domain.News) 
 	row := tx.QueryRow(ctx, query,
 		news.Title(), news.TitleAlign(), news.Slug(), imagesJSON, news.Content(), news.Excerpt(), news.CategoryID(),
 		news.IsPublished(), news.MetaTitle(), news.MetaDescription(), news.OrderIndex(),
-		news.UpdatedAt(), news.ID(),
+		news.UpdatedAt(), news.ID(), news.ShortTitle(),
 	)
 	updated, err := scanNews(row)
 	if err != nil {

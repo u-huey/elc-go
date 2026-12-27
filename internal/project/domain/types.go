@@ -9,6 +9,7 @@ import (
 	"github.com/u-huey/elc-go/internal/platform/blank"
 	"github.com/u-huey/elc-go/internal/platform/media"
 	"github.com/u-huey/elc-go/internal/platform/seo"
+	"github.com/u-huey/elc-go/internal/platform/shorttitle"
 	"github.com/u-huey/elc-go/internal/platform/titlealign"
 )
 
@@ -19,6 +20,7 @@ type ImageAsset = media.ImageAsset
 type Project struct {
 	id                string
 	title             string
+	shortTitle        *string
 	titleAlign        string
 	slug              string
 	description       json.RawMessage
@@ -437,6 +439,7 @@ func ValidateCondition(condition string) []string {
 type CreateProjectInput struct {
 	ID                string
 	Title             string
+	ShortTitle        *string
 	TitleAlign        string
 	Slug              string
 	Description       json.RawMessage
@@ -460,6 +463,7 @@ type CreateProjectInput struct {
 type UpdateProjectInput struct {
 	ID              string
 	Title           *string
+	ShortTitle      *string
 	TitleAlign      *string
 	Slug            *string
 	Description     json.RawMessage
@@ -513,4 +517,15 @@ type CategoryRef struct {
 	ID   string
 	Name string
 	Slug string
+}
+
+func (p *Project) ShortTitle() *string { return p.shortTitle }
+
+func (p *Project) SetShortTitle(v *string) error {
+	shortTitle, err := shorttitle.Normalize(v)
+	if err != nil {
+		return err
+	}
+	p.shortTitle = shortTitle
+	return nil
 }

@@ -10,6 +10,7 @@ import (
 type PageDTO struct {
 	ID              string          `json:"id"`
 	Title           string          `json:"title"`
+	ShortTitle      *string         `json:"short_title,omitempty"`
 	TitleAlign      string          `json:"title_align"`
 	Slug            string          `json:"slug"`
 	Content         json.RawMessage `json:"content"`
@@ -26,6 +27,7 @@ func toPageDTO(p *domain.Page) PageDTO {
 	return PageDTO{
 		ID:              p.ID(),
 		Title:           p.Title(),
+		ShortTitle:      p.ShortTitle(),
 		TitleAlign:      p.TitleAlign(),
 		Slug:            p.Slug(),
 		Content:         p.Content(),

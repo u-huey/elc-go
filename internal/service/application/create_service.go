@@ -22,6 +22,10 @@ func CreateService(ctx context.Context, repo domain.ServiceRepository, input dom
 		return nil, err
 	}
 
+	if err := service.SetShortTitle(input.ShortTitle); err != nil {
+		return nil, err
+	}
+
 	service.AssignID(input.ID)
 	created, err := repo.Create(ctx, service)
 	if err != nil {

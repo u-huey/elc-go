@@ -104,6 +104,7 @@ func (d factsDTO) toDomain() domain.ProjectFacts {
 type projectResponse struct {
 	ID                string          `json:"id"`
 	Title             string          `json:"title"`
+	ShortTitle        *string         `json:"short_title,omitempty"`
 	TitleAlign        string          `json:"title_align"`
 	Slug              string          `json:"slug"`
 	Description       json.RawMessage `json:"description"`
@@ -190,6 +191,7 @@ func renderProject(p *domain.ProjectWithRelations, admin, withGaps bool) project
 	return projectResponse{
 		ID:                p.ID(),
 		Title:             p.Title(),
+		ShortTitle:        p.ShortTitle(),
 		TitleAlign:        p.TitleAlign(),
 		Slug:              p.Slug(),
 		Description:       p.Description(),
@@ -265,6 +267,7 @@ func toCategoryConditionDomainPtr(dtos *[]categoryConditionDTO) *[]domain.Catego
 
 type createProjectRequest struct {
 	Title             string                 `json:"title"`
+	ShortTitle        *string                `json:"short_title"`
 	TitleAlign        string                 `json:"title_align"`
 	Slug              string                 `json:"slug"`
 	Description       json.RawMessage        `json:"description"`
@@ -287,6 +290,7 @@ type createProjectRequest struct {
 
 type updateProjectRequest struct {
 	Title             *string                 `json:"title"`
+	ShortTitle        *string                 `json:"short_title"`
 	TitleAlign        *string                 `json:"title_align"`
 	Slug              *string                 `json:"slug"`
 	Description       json.RawMessage         `json:"description"`

@@ -8,6 +8,7 @@ import (
 	"github.com/u-huey/elc-go/internal/platform/apperr"
 	"github.com/u-huey/elc-go/internal/platform/media"
 	"github.com/u-huey/elc-go/internal/platform/seo"
+	"github.com/u-huey/elc-go/internal/platform/shorttitle"
 	"github.com/u-huey/elc-go/internal/platform/titlealign"
 )
 
@@ -18,6 +19,7 @@ type ImageAsset = media.ImageAsset
 type Service struct {
 	id              string
 	title           string
+	shortTitle      *string
 	titleAlign      string
 	slug            string
 	labels          []string
@@ -339,6 +341,7 @@ func validateSlug(slug string) []string {
 type CreateServiceInput struct {
 	ID           string
 	Title        string
+	ShortTitle   *string
 	TitleAlign   string
 	Slug         string
 	Labels       []string
@@ -359,6 +362,7 @@ type CreateServiceInput struct {
 type UpdateServiceInput struct {
 	ID           string
 	Title        *string
+	ShortTitle   *string
 	TitleAlign   *string
 	Slug         *string
 	Labels       []string
@@ -380,4 +384,15 @@ type ServiceFilter struct {
 	IsPublished    *bool
 	Search         string
 	IncludeDeleted bool
+}
+
+func (s *Service) ShortTitle() *string { return s.shortTitle }
+
+func (s *Service) SetShortTitle(v *string) error {
+	shortTitle, err := shorttitle.Normalize(v)
+	if err != nil {
+		return err
+	}
+	s.shortTitle = shortTitle
+	return nil
 }

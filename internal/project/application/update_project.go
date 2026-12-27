@@ -26,6 +26,12 @@ func UpdateProject(ctx context.Context, repo domain.ProjectRepository, input dom
 		return nil, err
 	}
 
+	if input.ShortTitle != nil {
+		if err := project.SetShortTitle(input.ShortTitle); err != nil {
+			return nil, err
+		}
+	}
+
 	if input.Categories != nil {
 		if errs := validateCategoryConditions(*input.Categories); len(errs) > 0 {
 			return nil, apperr.NewValidationError("validation failed", map[string][]string{"categories": errs})

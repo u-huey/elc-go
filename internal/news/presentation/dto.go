@@ -35,6 +35,7 @@ func toImageAssetDomainList(dtos []imageAssetDTO) []domain.ImageAsset {
 type newsResponse struct {
 	ID              string          `json:"id"`
 	Title           string          `json:"title"`
+	ShortTitle      *string         `json:"short_title,omitempty"`
 	TitleAlign      string          `json:"title_align"`
 	Slug            string          `json:"slug"`
 	Images          []imageAssetDTO `json:"images"`
@@ -54,6 +55,7 @@ func toNewsResponse(n *domain.News) newsResponse {
 	return newsResponse{
 		ID:              n.ID(),
 		Title:           n.Title(),
+		ShortTitle:      n.ShortTitle(),
 		TitleAlign:      n.TitleAlign(),
 		Slug:            n.Slug(),
 		Images:          toImageAssetDTOList(n.Images()),
@@ -80,6 +82,7 @@ func toNewsResponseList(items []*domain.News) []newsResponse {
 
 type createNewsRequest struct {
 	Title           string          `json:"title"`
+	ShortTitle      *string         `json:"short_title"`
 	TitleAlign      string          `json:"title_align"`
 	Slug            string          `json:"slug"`
 	Images          []imageAssetDTO `json:"images"`
@@ -94,6 +97,7 @@ type createNewsRequest struct {
 
 type updateNewsRequest struct {
 	Title           *string         `json:"title"`
+	ShortTitle      *string         `json:"short_title"`
 	TitleAlign      *string         `json:"title_align"`
 	Slug            *string         `json:"slug"`
 	Images          []imageAssetDTO `json:"images"`
