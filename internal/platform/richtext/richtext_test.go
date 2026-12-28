@@ -44,9 +44,30 @@ func TestValidate(t *testing.T) {
 	}
 }
 
-func TestEveryWriteRejectsStringBody(t *testing.T) {
+func TestValidateImages(t *testing.T) {
+	for raw, rejected := range map[string]bool{
+		`{"type":"doc","content":[{"type":"image","attrs":{"src":"https://cdn/a.webp"}}]}`:            false,
+		`{"type":"doc","content":[{"type":"image","attrs":{"alt":"a"}}]}`:                             true,
+		`{"type":"doc","content":[{"type":"image","attrs":{"src":null}}]}`:                            true,
+		`{"type":"doc","content":[{"type":"image","attrs":{"src":"  "}}]}`:                            true,
+		`{"type":"doc","content":[{"type":"image"}]}`:                                                 true,
+		`{"type":"doc","content":[{"type":"table","content":[{"type":"image","attrs":{"src":""}}]}]}`: true,
+		`{"type":"doc","content":[{"type":"paragraph","attrs":{"level":1}}]}`:                         false,
+	} {
+		if err := richtext.Validate("content", json.RawMessage(raw)); (err != nil) != rejected {
+			t.Errorf("%s: %v", raw, err)
+		}
+	}
+}
+
+func TestEveryWriteRejectsBadBody(t *testing.T) {
+	for _, raw := range []string{`"<p>x</p>"`, `{"type":"doc","content":[{"type":"image","attrs":{"alt":"a"}}]}`} {
+		assertEveryWriteRejects(t, json.RawMessage(raw))
+	}
+}
+
+func assertEveryWriteRejects(t *testing.T, body json.RawMessage) {
 	ctx := context.Background()
-	body := json.RawMessage(`"<p>x</p>"`)
 	writes := map[string]func() error{
 		"create branch": func() error {
 			_, err := branchapp.CreateBranch(ctx, nil, branch.CreateBranchInput{Description: body})
