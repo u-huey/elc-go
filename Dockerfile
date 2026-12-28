@@ -10,6 +10,7 @@ RUN go mod download
 
 COPY . .
 RUN CGO_ENABLED=0 GOOS=linux go build -o /bin/server ./cmd/server
+RUN CGO_ENABLED=0 GOOS=linux go build -o /bin/watermark ./cmd/watermark
 
 FROM alpine:3.23
 # libwebp-tools: gives internal/upload/infrastructure's crop-on-upload
@@ -18,6 +19,7 @@ FROM alpine:3.23
 # so this shells out to the reference tool instead.
 RUN apk add --no-cache ca-certificates curl libwebp-tools
 COPY --from=build /bin/server /bin/server
+COPY --from=build /bin/watermark /bin/watermark
 
 EXPOSE 8090
 # Cho phep "docker compose up --wait" / deploy pipeline biet khi nao container
