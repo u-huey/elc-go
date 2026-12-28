@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"fmt"
+	"slices"
 
 	"github.com/u-huey/elc-go/internal/platform/watermark"
 )
@@ -59,8 +60,16 @@ func restore(ctx context.Context, public, private bucket, write bool, logf func(
 	if err != nil {
 		return err
 	}
+	published, err := public.List(ctx, publicPrefix)
+	if err != nil {
+		return err
+	}
 	for i, savedKey := range saved {
 		key := savedKey[len(originalPrefix):]
+		if !slices.Contains(published, key) {
+			logf("%d/%d %s skipped: no longer public", i+1, len(saved), key)
+			continue
+		}
 		data, contentType, found, err := private.Get(ctx, savedKey)
 		if err != nil || !found {
 			return fmt.Errorf("%s: read original: found=%t %w", key, found, err)

@@ -101,3 +101,14 @@ func TestApplyKeepsThePublicPhotoWhenTheOriginalCannotBeSaved(t *testing.T) {
 		t.Fatal("public photo changed without a saved original")
 	}
 }
+
+func TestRestoreNeverBringsBackAPhotoThatIsNoLongerPublic(t *testing.T) {
+	public, private := buckets()
+	private.objects["originals/projects/removed.png"] = photo()
+	if err := restore(context.Background(), public, private, true, silent); err != nil {
+		t.Fatal(err)
+	}
+	if _, found := public.objects["projects/removed.png"]; found {
+		t.Fatal("restore published a removed photo")
+	}
+}

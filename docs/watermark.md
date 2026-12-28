@@ -14,6 +14,8 @@ docker compose exec elc-go watermark restore -write
 
 Không có `-write` thì chỉ đọc và in ra. `apply` luôn đóng từ bản gốc đã lưu, nên chạy lại không đóng chồng.
 
+`restore` bỏ qua ảnh không còn trong bucket công khai. Thay tay một object ngay trên R2 thì phải thay cả bản gốc ở `originals/`, nếu không `apply` và `restore` sẽ ghi đè bằng bản cũ.
+
 Sau khi ghi: purge cache Cloudflare cho `img.dienmayelc.com.vn` và `dienmayelc.com.vn/_next/image`. Cache ảnh của Next trên server và cache trình duyệt tự làm mới sau tối đa 4 giờ.
 
 Xem thử trên máy, chỉ tải ảnh công khai (cần `cwebp`):
