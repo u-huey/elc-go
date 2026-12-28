@@ -448,7 +448,7 @@ func main() {
 	changeService.Register(newspresentation.NewsEntity, newspresentation.NewsChanges{Repo: newspresentation.NewNewsStore})
 	newspresentation.RegisterRoutes(router, newsHandler, tokenIssuer)
 
-	uploadHandler := uploadpresentation.NewUploadHandler(uploader, uploadinfra.NewImageCropper())
+	uploadHandler := uploadpresentation.NewUploadHandler(uploader, uploadinfra.NewImageCropper(), fileStore)
 	uploadpresentation.RegisterRoutes(router, uploadHandler, tokenIssuer)
 
 	port := os.Getenv("PORT")

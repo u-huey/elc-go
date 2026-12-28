@@ -6,6 +6,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"fmt"
+	"io"
 	"log"
 	"mime/multipart"
 	"net/http"
@@ -15,6 +16,7 @@ import (
 
 	"github.com/u-huey/elc-go/internal/platform/apperr"
 	"github.com/u-huey/elc-go/internal/platform/httpserver"
+	"github.com/u-huey/elc-go/internal/platform/watermark"
 	"github.com/u-huey/elc-go/internal/upload/domain"
 )
 
@@ -32,10 +34,11 @@ const cropVariantsFolder = "products"
 type UploadHandler struct {
 	uploader  domain.Uploader
 	processor domain.ImageProcessor
+	originals domain.FileStore
 }
 
-func NewUploadHandler(uploader domain.Uploader, processor domain.ImageProcessor) *UploadHandler {
-	return &UploadHandler{uploader: uploader, processor: processor}
+func NewUploadHandler(uploader domain.Uploader, processor domain.ImageProcessor, originals domain.FileStore) *UploadHandler {
+	return &UploadHandler{uploader: uploader, processor: processor, originals: originals}
 }
 
 func (h *UploadHandler) Upload(w http.ResponseWriter, r *http.Request) {
@@ -88,13 +91,43 @@ func (h *UploadHandler) Upload(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	url, err := h.uploader.Upload(r.Context(), folder, filename, contentType, file)
+	var content io.Reader = file
+	if isProjectPhoto(folder) {
+		if content, err = h.stampKeepingOriginal(r.Context(), folder+"/"+filename, contentType, file); err != nil {
+			httpserver.WriteError(w, err)
+			return
+		}
+	}
+
+	url, err := h.uploader.Upload(r.Context(), folder, filename, contentType, content)
 	if err != nil {
 		httpserver.WriteError(w, err)
 		return
 	}
 
 	httpserver.WriteJSON(w, http.StatusOK, uploadResponse{URL: url, CropVariants: cropVariants})
+}
+
+func isProjectPhoto(folder string) bool {
+	return folder == "projects" || strings.HasPrefix(folder, "projects/")
+}
+
+func (h *UploadHandler) stampKeepingOriginal(ctx context.Context, key, contentType string, file io.Reader) (io.Reader, error) {
+	original, err := io.ReadAll(file)
+	if err != nil {
+		return nil, apperr.NewInternalError(err)
+	}
+	stamped, err := watermark.Stamp(original)
+	if err != nil {
+		log.Printf("upload: %s: %v", key, err)
+		return nil, apperr.NewValidationError("validation failed", map[string][]string{
+			"file": {"cannot read this image"},
+		})
+	}
+	if err := h.originals.Put(ctx, "originals/"+key, contentType, bytes.NewReader(original)); err != nil {
+		return nil, apperr.NewInternalError(fmt.Errorf("keep original %s: %w", key, err))
+	}
+	return bytes.NewReader(stamped), nil
 }
 
 // uploadCropVariants best-efforts the extra aspect-ratio crops — a decode

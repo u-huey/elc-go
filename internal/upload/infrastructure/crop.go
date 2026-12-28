@@ -2,15 +2,13 @@ package infrastructure
 
 import (
 	"bytes"
-	"context"
 	"fmt"
 	"image"
 	"io"
-	"os/exec"
-	"time"
 
 	"github.com/kovidgoyal/imaging"
 
+	"github.com/u-huey/elc-go/internal/platform/media"
 	"github.com/u-huey/elc-go/internal/upload/domain"
 )
 
@@ -48,7 +46,7 @@ func fitRatio(srcW, srcH, targetW, targetH int) (int, int) {
 }
 
 // generateCropVariants center-crops decoded into cropTargets' ratios and
-// converts each to WebP via cwebp (see encodeWebP) — imaging's pure-Go
+// converts each to WebP via cwebp (see media.EncodeWebP) — imaging's pure-Go
 // Encode has no WEBP case (only JPEG/PNG/GIF/TIFF/BMP), and no pure-Go
 // lossy WebP encoder here has libwebp's track record, so this shells out to
 // the real thing instead, keeping the Go binary itself cgo-free.
@@ -67,33 +65,13 @@ func generateCropVariants(decoded image.Image) (map[string][]byte, error) {
 			return nil, fmt.Errorf("encode %s crop (png intermediate): %w", label, err)
 		}
 
-		webp, err := encodeWebP(png.Bytes(), cwebpQuality)
+		webp, err := media.EncodeWebP(png.Bytes(), cwebpQuality)
 		if err != nil {
 			return nil, fmt.Errorf("encode %s crop (webp): %w", label, err)
 		}
 		variants[label] = webp
 	}
 	return variants, nil
-}
-
-// encodeWebP shells out to cwebp (libwebp's own CLI, apk package
-// libwebp-tools) — "-- -" reads the source from stdin, "-o -" writes the
-// encoded result to stdout, both confirmed to round-trip correctly against
-// a real product photo before this shipped.
-func encodeWebP(pngBytes []byte, quality int) ([]byte, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer cancel()
-
-	cmd := exec.CommandContext(ctx, "cwebp", "-quiet", "-q", fmt.Sprintf("%d", quality), "-o", "-", "--", "-")
-	cmd.Stdin = bytes.NewReader(pngBytes)
-	var stdout, stderr bytes.Buffer
-	cmd.Stdout = &stdout
-	cmd.Stderr = &stderr
-
-	if err := cmd.Run(); err != nil {
-		return nil, fmt.Errorf("cwebp: %w (stderr: %s)", err, stderr.String())
-	}
-	return stdout.Bytes(), nil
 }
 
 // ImageCropper is the domain.ImageProcessor implementation backing the
