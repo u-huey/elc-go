@@ -30,6 +30,8 @@ func UpdateService(ctx context.Context, repo domain.ServiceRepository, input dom
 		}
 	}
 
+	service.SetTopicLabels(input.TopicLabels)
+
 	updated, err := repo.Update(ctx, service)
 	if err != nil {
 		return nil, err

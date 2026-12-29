@@ -72,5 +72,7 @@ func UpdateNews(ctx context.Context, repo domain.NewsRepository, input domain.Up
 		}
 	}
 
+	news.SetTopicLabels(input.TopicLabels)
+
 	return repo.Update(ctx, news)
 }

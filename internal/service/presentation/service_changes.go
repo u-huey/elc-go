@@ -8,6 +8,7 @@ import (
 	changes "github.com/u-huey/elc-go/internal/changes/domain"
 	"github.com/u-huey/elc-go/internal/platform/apperr"
 	"github.com/u-huey/elc-go/internal/platform/db"
+	"github.com/u-huey/elc-go/internal/platform/topiclabel"
 	"github.com/u-huey/elc-go/internal/service/application"
 	"github.com/u-huey/elc-go/internal/service/domain"
 	"github.com/u-huey/elc-go/internal/service/infrastructure"
@@ -46,7 +47,7 @@ func (c ServiceChanges) Normalize(action changes.Action, payload json.RawMessage
 	if err != nil {
 		return nil, err
 	}
-	return changes.DropNulls(out, "content", "images", "labels", "brief_prompts", "brief_fields", "category_ids")
+	return changes.DropNulls(out, "content", "images", "labels", "topic_labels", "brief_prompts", "brief_fields", "category_ids")
 }
 
 func (c ServiceChanges) Apply(ctx context.Context, q db.Querier, action changes.Action, id string, payload json.RawMessage) error {
@@ -54,6 +55,9 @@ func (c ServiceChanges) Apply(ctx context.Context, q db.Querier, action changes.
 	if action == changes.ActionCreate {
 		var req createServiceRequest
 		if err := changes.Decode(payload, &req); err != nil {
+			return err
+		}
+		if err := topiclabel.Check(ctx, q, req.TopicLabels); err != nil {
 			return err
 		}
 		input := toCreateServiceInput(req)
@@ -73,6 +77,9 @@ func (c ServiceChanges) Apply(ctx context.Context, q db.Querier, action changes.
 	case changes.ActionUpdate:
 		var req updateServiceRequest
 		if err := changes.Decode(payload, &req); err != nil {
+			return err
+		}
+		if err := topiclabel.Check(ctx, q, req.TopicLabels); err != nil {
 			return err
 		}
 		_, err := application.UpdateService(ctx, repo, toUpdateServiceInput(id, req))

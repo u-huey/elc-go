@@ -280,6 +280,7 @@ func (h *ProjectHandler) GetCategoriesByProjectType(w http.ResponseWriter, r *ht
 
 func toCreateProjectInput(req createProjectRequest) domain.CreateProjectInput {
 	return domain.CreateProjectInput{
+		TopicLabels:       req.TopicLabels,
 		Title:             req.Title,
 		ShortTitle:        req.ShortTitle,
 		TitleAlign:        req.TitleAlign,
@@ -306,6 +307,7 @@ func toCreateProjectInput(req createProjectRequest) domain.CreateProjectInput {
 func toUpdateProjectInput(id string, req updateProjectRequest) domain.UpdateProjectInput {
 	input := domain.UpdateProjectInput{
 		ID:                id,
+		TopicLabels:       req.TopicLabels,
 		Title:             req.Title,
 		ShortTitle:        req.ShortTitle,
 		TitleAlign:        req.TitleAlign,

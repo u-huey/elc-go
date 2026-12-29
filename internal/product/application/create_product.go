@@ -29,6 +29,7 @@ func CreateProduct(ctx context.Context, repo domain.ProductRepository, attribute
 		return nil, err
 	}
 
+	product.SetTopicLabels(input.TopicLabels)
 	if input.ApprovedID != "" {
 		product.PublishAs(input.ApprovedID)
 	}

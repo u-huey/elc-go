@@ -33,6 +33,7 @@ const (
 )
 
 type News struct {
+	topicLabels     []string
 	id              string
 	title           string
 	shortTitle      *string
@@ -282,6 +283,7 @@ func validateSlug(slug string) []string {
 }
 
 type CreateNewsInput struct {
+	TopicLabels     []string
 	ID              string
 	Title           string
 	ShortTitle      *string
@@ -298,6 +300,7 @@ type CreateNewsInput struct {
 }
 
 type UpdateNewsInput struct {
+	TopicLabels     []string
 	ID              string
 	Title           *string
 	ShortTitle      *string
@@ -334,4 +337,12 @@ func (n *News) SetShortTitle(v *string) error {
 	}
 	n.shortTitle = shortTitle
 	return nil
+}
+
+func (x *News) TopicLabels() []string { return append([]string{}, x.topicLabels...) }
+
+func (x *News) SetTopicLabels(v []string) {
+	if v != nil {
+		x.topicLabels = v
+	}
 }

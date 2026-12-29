@@ -18,6 +18,7 @@ import (
 type ImageAsset = media.ImageAsset
 
 type Project struct {
+	topicLabels       []string
 	id                string
 	title             string
 	shortTitle        *string
@@ -437,6 +438,7 @@ func ValidateCondition(condition string) []string {
 }
 
 type CreateProjectInput struct {
+	TopicLabels       []string
 	ID                string
 	Title             string
 	ShortTitle        *string
@@ -461,6 +463,7 @@ type CreateProjectInput struct {
 }
 
 type UpdateProjectInput struct {
+	TopicLabels     []string
 	ID              string
 	Title           *string
 	ShortTitle      *string
@@ -528,4 +531,12 @@ func (p *Project) SetShortTitle(v *string) error {
 	}
 	p.shortTitle = shortTitle
 	return nil
+}
+
+func (x *Project) TopicLabels() []string { return append([]string{}, x.topicLabels...) }
+
+func (x *Project) SetTopicLabels(v []string) {
+	if v != nil {
+		x.topicLabels = v
+	}
 }

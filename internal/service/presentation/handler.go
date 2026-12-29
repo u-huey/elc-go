@@ -122,6 +122,7 @@ func (h *ServiceHandler) Restore(w http.ResponseWriter, r *http.Request) {
 
 func toCreateServiceInput(req createServiceRequest) domain.CreateServiceInput {
 	return domain.CreateServiceInput{
+		TopicLabels:     req.TopicLabels,
 		Title:           req.Title,
 		ShortTitle:      req.ShortTitle,
 		TitleAlign:      req.TitleAlign,
@@ -144,6 +145,7 @@ func toCreateServiceInput(req createServiceRequest) domain.CreateServiceInput {
 func toUpdateServiceInput(id string, req updateServiceRequest) domain.UpdateServiceInput {
 	return domain.UpdateServiceInput{
 		ID:              id,
+		TopicLabels:     req.TopicLabels,
 		Title:           req.Title,
 		ShortTitle:      req.ShortTitle,
 		TitleAlign:      req.TitleAlign,

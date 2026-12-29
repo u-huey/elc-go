@@ -53,5 +53,7 @@ func UpdateProject(ctx context.Context, repo domain.ProjectRepository, input dom
 		}
 	}
 
+	project.SetTopicLabels(input.TopicLabels)
+
 	return repo.Update(ctx, project, input.Categories, input.ServiceIDs)
 }

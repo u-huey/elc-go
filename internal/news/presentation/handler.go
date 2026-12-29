@@ -134,6 +134,7 @@ func (h *NewsHandler) Restore(w http.ResponseWriter, r *http.Request) {
 
 func toCreateNewsInput(req createNewsRequest) domain.CreateNewsInput {
 	return domain.CreateNewsInput{
+		TopicLabels:     req.TopicLabels,
 		Title:           req.Title,
 		ShortTitle:      req.ShortTitle,
 		TitleAlign:      req.TitleAlign,
@@ -152,6 +153,7 @@ func toCreateNewsInput(req createNewsRequest) domain.CreateNewsInput {
 func toUpdateNewsInput(id string, req updateNewsRequest) domain.UpdateNewsInput {
 	return domain.UpdateNewsInput{
 		ID:              id,
+		TopicLabels:     req.TopicLabels,
 		Title:           req.Title,
 		ShortTitle:      req.ShortTitle,
 		TitleAlign:      req.TitleAlign,

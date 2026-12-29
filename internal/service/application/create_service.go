@@ -26,6 +26,7 @@ func CreateService(ctx context.Context, repo domain.ServiceRepository, input dom
 		return nil, err
 	}
 
+	service.SetTopicLabels(input.TopicLabels)
 	service.AssignID(input.ID)
 	created, err := repo.Create(ctx, service)
 	if err != nil {

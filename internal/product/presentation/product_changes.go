@@ -9,6 +9,7 @@ import (
 	changes "github.com/u-huey/elc-go/internal/changes/domain"
 	"github.com/u-huey/elc-go/internal/platform/apperr"
 	"github.com/u-huey/elc-go/internal/platform/db"
+	"github.com/u-huey/elc-go/internal/platform/topiclabel"
 	"github.com/u-huey/elc-go/internal/product/application"
 	"github.com/u-huey/elc-go/internal/product/domain"
 )
@@ -50,6 +51,12 @@ func (p ProductChanges) Apply(ctx context.Context, q db.Querier, action changes.
 		if err != nil {
 			return apperr.NewValidationError("dữ liệu yêu cầu sai định dạng", nil)
 		}
+		if err := topiclabel.CheckOwn(input.TopicLabels); err != nil {
+			return err
+		}
+		if err := topiclabel.Check(ctx, q, input.TopicLabels); err != nil {
+			return err
+		}
 		input.ApprovedID = id
 		_, err = application.CreateProduct(ctx, repo, p.Attributes(q), input)
 		return err
@@ -67,6 +74,12 @@ func (p ProductChanges) Apply(ctx context.Context, q db.Querier, action changes.
 		input, err := decodeUpdatePayload(id, payload)
 		if err != nil {
 			return apperr.NewValidationError("dữ liệu yêu cầu sai định dạng", nil)
+		}
+		if err := topiclabel.CheckOwn(input.TopicLabels); err != nil {
+			return err
+		}
+		if err := topiclabel.Check(ctx, q, input.TopicLabels); err != nil {
+			return err
 		}
 		_, err = application.UpdateProduct(ctx, repo, p.Attributes(q), input)
 		return err
