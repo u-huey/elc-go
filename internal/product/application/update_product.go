@@ -98,6 +98,8 @@ func prepareUpdate(ctx context.Context, attributeRepo attributedomain.AttributeD
 		product.UpdateHighlights(input.Highlights)
 	}
 
+	product.SetTopicLabels(input.TopicLabels)
+
 	var variants *[]domain.ProductVariantInput
 	if input.Variants != nil {
 		resolved, err := resolveDefaultVariant(*input.Variants)

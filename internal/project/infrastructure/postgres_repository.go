@@ -36,7 +36,7 @@ const projectColumns = `p.id, p.title, p.title_align, p.description, p.images,
 	COALESCE(p.is_featured, false), p.deleted_at, p.meta_title, p.meta_description, p.project_type_id,
 	p.client_name, p.location, p.completed_at, p.testimonial_quote, p.testimonial_author,
 	p.province, p.ward, p.completed_precision, p.client_kind, p.client_consent_at, p.client_consent_note,
-	p.indoor_units, p.capacity_hp, p.airflow_m3h, p.area_m2, p.floors, p.duration_days, p.warranty_months, p.brands, p.short_title`
+	p.indoor_units, p.capacity_hp, p.airflow_m3h, p.area_m2, p.floors, p.duration_days, p.warranty_months, p.brands, p.short_title, p.topic_labels`
 
 // factsDest returns Scan destinations for the facts columns of projectColumns,
 // in column order.
@@ -88,6 +88,7 @@ func scanProject(row rowScanner) (*domain.Project, error) {
 		testimonialQuote, testimonialAuthor string
 		facts                               domain.ProjectFacts
 		shortTitle                          *string
+		topicLabels                         []string
 	)
 
 	dest := []any{
@@ -96,7 +97,7 @@ func scanProject(row rowScanner) (*domain.Project, error) {
 		&isFeatured, &deletedAt, &metaTitle, &metaDescription, &projectTypeID,
 		&clientName, &location, &completedAt, &testimonialQuote, &testimonialAuthor,
 	}
-	if err := row.Scan(append(append(dest, factsDest(&facts)...), &shortTitle)...); err != nil {
+	if err := row.Scan(append(append(dest, factsDest(&facts)...), &shortTitle, &topicLabels)...); err != nil {
 		return nil, err
 	}
 
@@ -113,6 +114,7 @@ func scanProject(row rowScanner) (*domain.Project, error) {
 		facts,
 		createdAt, updatedAt, deletedAt,
 	)
+	project.SetTopicLabels(topicLabels)
 	if err := project.SetShortTitle(shortTitle); err != nil {
 		return nil, fmt.Errorf("scan project: %w", err)
 	}
@@ -139,6 +141,7 @@ func scanProjectWithType(row rowScanner) (*domain.Project, *domain.ProjectTypeRe
 		testimonialQuote, testimonialAuthor string
 		facts                               domain.ProjectFacts
 		shortTitle                          *string
+		topicLabels                         []string
 		ptID, ptName, ptSlug                *string
 		ptHidden                            bool
 	)
@@ -149,7 +152,7 @@ func scanProjectWithType(row rowScanner) (*domain.Project, *domain.ProjectTypeRe
 		&isFeatured, &deletedAt, &metaTitle, &metaDescription, &projectTypeID,
 		&clientName, &location, &completedAt, &testimonialQuote, &testimonialAuthor,
 	}
-	dest = append(append(dest, factsDest(&facts)...), &shortTitle)
+	dest = append(append(dest, factsDest(&facts)...), &shortTitle, &topicLabels)
 	if err := row.Scan(append(dest, &ptID, &ptName, &ptSlug, &ptHidden)...); err != nil {
 		return nil, nil, err
 	}
@@ -168,6 +171,7 @@ func scanProjectWithType(row rowScanner) (*domain.Project, *domain.ProjectTypeRe
 		createdAt, updatedAt, deletedAt,
 	)
 
+	project.SetTopicLabels(topicLabels)
 	if err := project.SetShortTitle(shortTitle); err != nil {
 		return nil, nil, fmt.Errorf("scan project with type: %w", err)
 	}
@@ -559,7 +563,7 @@ func (r *PostgresProjectRepository) Create(ctx context.Context, project *domain.
 				province = $19, ward = $20, completed_precision = $21, client_kind = $22,
 				client_consent_at = $23, client_consent_note = $24, indoor_units = $25,
 				capacity_hp = $26, airflow_m3h = $27, area_m2 = $28, floors = $29,
-				duration_days = $30, warranty_months = $31, brands = $32, short_title = $33
+				duration_days = $30, warranty_months = $31, brands = $32, short_title = $33, topic_labels = $34
 			WHERE id = $18
 			RETURNING id`
 		// Every facts column must be rewritten here: a resurrected row would
@@ -571,7 +575,7 @@ func (r *PostgresProjectRepository) Create(ctx context.Context, project *domain.
 			project.ProjectTypeID(), project.ClientName(), project.Location(), project.CompletedAt(),
 			project.TestimonialQuote(), project.TestimonialAuthor(), time.Now(), existingID,
 		}, factsArgs(project.Facts())...)
-		resurrectArgs = append(resurrectArgs, project.ShortTitle())
+		resurrectArgs = append(resurrectArgs, project.ShortTitle(), project.TopicLabels())
 		if err := tx.QueryRow(ctx, query, resurrectArgs...).Scan(&createdID); err != nil {
 			return nil, fmt.Errorf("project repository create (resurrect): %w", err)
 		}
@@ -588,9 +592,9 @@ func (r *PostgresProjectRepository) Create(ctx context.Context, project *domain.
 	} else {
 		query := `
 			INSERT INTO projects (title, title_align, description, images, is_published, order_index, slug, is_featured, meta_title, meta_description, project_type_id, client_name, location, completed_at, testimonial_quote, testimonial_author,
-				province, ward, completed_precision, client_kind, client_consent_at, client_consent_note, indoor_units, capacity_hp, airflow_m3h, area_m2, floors, duration_days, warranty_months, brands, id, short_title)
+				province, ward, completed_precision, client_kind, client_consent_at, client_consent_note, indoor_units, capacity_hp, airflow_m3h, area_m2, floors, duration_days, warranty_months, brands, id, short_title, topic_labels)
 			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16,
-				$17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27, $28, $29, $30, COALESCE(NULLIF($31, '')::uuid, gen_random_uuid()), $32)
+				$17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27, $28, $29, $30, COALESCE(NULLIF($31, '')::uuid, gen_random_uuid()), $32, $33)
 			RETURNING id`
 		args := append([]any{
 			project.Title(), project.TitleAlign(), project.Description(), imagesJSON,
@@ -599,7 +603,7 @@ func (r *PostgresProjectRepository) Create(ctx context.Context, project *domain.
 			project.ProjectTypeID(), project.ClientName(), project.Location(), project.CompletedAt(),
 			project.TestimonialQuote(), project.TestimonialAuthor(),
 		}, factsArgs(project.Facts())...)
-		args = append(args, project.ID(), project.ShortTitle())
+		args = append(args, project.ID(), project.ShortTitle(), project.TopicLabels())
 		if err := tx.QueryRow(ctx, query, args...).Scan(&createdID); err != nil {
 			return nil, fmt.Errorf("project repository create: %w", err)
 		}
@@ -648,7 +652,7 @@ func (r *PostgresProjectRepository) Update(ctx context.Context, project *domain.
 			province = $19, ward = $20, completed_precision = $21, client_kind = $22,
 			client_consent_at = $23, client_consent_note = $24, indoor_units = $25,
 			capacity_hp = $26, airflow_m3h = $27, area_m2 = $28, floors = $29,
-			duration_days = $30, warranty_months = $31, brands = $32, short_title = $33
+			duration_days = $30, warranty_months = $31, brands = $32, short_title = $33, topic_labels = $34
 		WHERE p.id = $18
 		RETURNING ` + projectColumns
 
@@ -659,7 +663,7 @@ func (r *PostgresProjectRepository) Update(ctx context.Context, project *domain.
 		project.ProjectTypeID(), project.ClientName(), project.Location(), project.CompletedAt(),
 		project.TestimonialQuote(), project.TestimonialAuthor(), project.UpdatedAt(), project.ID(),
 	}, factsArgs(project.Facts())...)
-	updateArgs = append(updateArgs, project.ShortTitle())
+	updateArgs = append(updateArgs, project.ShortTitle(), project.TopicLabels())
 	row := tx.QueryRow(ctx, query, updateArgs...)
 	updated, err := scanProject(row)
 	if err != nil {

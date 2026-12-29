@@ -45,7 +45,7 @@ const productColumns = `p.id, p.category_id, p.brand_id, p.name, p.name_align, p
 	p.images,
 	p.is_featured, p.status, p.order_index,
 	p.meta_title, p.meta_description,
-	p.product_line_id, p.highlights,
+	p.product_line_id, p.highlights, p.topic_labels,
 	p.default_variant_id, p.display_price, p.display_stock_status, p.price_min, p.price_max, p.variant_mpns,
 	p.created_at, p.updated_at, p.deleted_at,
 	c.id, c.name, c.slug, c.meta_title, c.meta_description,
@@ -70,7 +70,7 @@ const plainProductColumns = `id, category_id, brand_id, name, name_align, slug, 
 	images,
 	is_featured, status, order_index,
 	meta_title, meta_description,
-	product_line_id, highlights,
+	product_line_id, highlights, topic_labels,
 	default_variant_id, display_price, display_stock_status, price_min, price_max, variant_mpns,
 	created_at, updated_at, deleted_at`
 
@@ -476,9 +476,9 @@ func (r *PostgresProductRepository) Create(ctx context.Context, product *domain.
 			images,
 			is_featured, status, order_index,
 			meta_title, meta_description,
-			product_line_id, highlights, id
+			product_line_id, highlights, id, topic_labels
 		)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14, COALESCE(NULLIF($15, '')::uuid, gen_random_uuid()))
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14, COALESCE(NULLIF($15, '')::uuid, gen_random_uuid()), $16)
 		RETURNING ` + plainProductColumns
 
 	imagesJSON, err := media.MarshalImages(product.Images())
@@ -492,7 +492,7 @@ func (r *PostgresProductRepository) Create(ctx context.Context, product *domain.
 		imagesJSON,
 		product.IsFeatured(), string(product.Status()), product.OrderIndex(),
 		product.MetaTitle(), product.MetaDescription(),
-		product.ProductLineID(), product.Highlights(), product.ID(),
+		product.ProductLineID(), product.Highlights(), product.ID(), product.TopicLabels(),
 	)
 	created, err := scanProduct(row)
 	if err != nil {
@@ -536,7 +536,7 @@ func (r *PostgresProductRepository) Update(ctx context.Context, product *domain.
 			images = $7,
 			is_featured = $8, order_index = $9,
 			meta_title = $10, meta_description = $11,
-			product_line_id = $12, highlights = $13
+			product_line_id = $12, highlights = $13, topic_labels = $15
 		WHERE id = $14
 		RETURNING ` + plainProductColumns
 
@@ -552,7 +552,7 @@ func (r *PostgresProductRepository) Update(ctx context.Context, product *domain.
 		product.IsFeatured(), product.OrderIndex(),
 		product.MetaTitle(), product.MetaDescription(),
 		product.ProductLineID(), product.Highlights(),
-		product.ID(),
+		product.ID(), product.TopicLabels(),
 	)
 	updated, err := scanProduct(row)
 	if err != nil {
@@ -674,6 +674,7 @@ func scanProduct(row rowScanner) (*domain.Product, error) {
 		metaTitle, metaDescription                     *string
 		productLineID                                  *string
 		highlights                                     []string
+		topicLabels                                    []string
 		defaultVariantID, displayStockStatus           *string
 		displayPrice, priceMin, priceMax               *int64
 		variantMpns                                    string
@@ -687,7 +688,7 @@ func scanProduct(row rowScanner) (*domain.Product, error) {
 		&imagesRaw,
 		&isFeatured, &status, &orderIndex,
 		&metaTitle, &metaDescription,
-		&productLineID, &highlights,
+		&productLineID, &highlights, &topicLabels,
 		&defaultVariantID, &displayPrice, &displayStockStatus, &priceMin, &priceMax, &variantMpns,
 		&createdAt, &updatedAt, &deletedAt,
 	); err != nil {
@@ -699,7 +700,7 @@ func scanProduct(row rowScanner) (*domain.Product, error) {
 		return nil, fmt.Errorf("scan product (unmarshal images): %w", err)
 	}
 
-	return domain.RehydrateProduct(
+	product := domain.RehydrateProduct(
 		id, categoryID, brandID, name, nameAlign, slug,
 		description,
 		images,
@@ -708,7 +709,9 @@ func scanProduct(row rowScanner) (*domain.Product, error) {
 		productLineID, highlights,
 		defaultVariantID, displayPrice, displayStockStatus, priceMin, priceMax, variantMpns,
 		createdAt, updatedAt, deletedAt,
-	), nil
+	)
+	product.SetTopicLabels(topicLabels)
+	return product, nil
 }
 
 func scanProductWithRelationsRow(row rowScanner) (*domain.ProductWithRelations, error) {
@@ -722,6 +725,7 @@ func scanProductWithRelationsRow(row rowScanner) (*domain.ProductWithRelations, 
 		metaTitle, metaDescription                     *string
 		productLineID                                  *string
 		highlights                                     []string
+		topicLabels                                    []string
 		defaultVariantID, displayStockStatus           *string
 		displayPrice, priceMin, priceMax               *int64
 		variantMpns                                    string
@@ -742,7 +746,7 @@ func scanProductWithRelationsRow(row rowScanner) (*domain.ProductWithRelations, 
 		&imagesRaw,
 		&isFeatured, &status, &orderIndex,
 		&metaTitle, &metaDescription,
-		&productLineID, &highlights,
+		&productLineID, &highlights, &topicLabels,
 		&defaultVariantID, &displayPrice, &displayStockStatus, &priceMin, &priceMax, &variantMpns,
 		&createdAt, &updatedAt, &deletedAt,
 		&catID, &catName, &catSlug, &catMetaTitle, &catMetaDescription,
@@ -770,6 +774,7 @@ func scanProductWithRelationsRow(row rowScanner) (*domain.ProductWithRelations, 
 		createdAt, updatedAt, deletedAt,
 	)
 
+	product.SetTopicLabels(topicLabels)
 	result := &domain.ProductWithRelations{Product: product}
 	if catID != nil {
 		result.Category = &domain.CategoryRef{

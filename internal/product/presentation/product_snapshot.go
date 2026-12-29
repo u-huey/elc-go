@@ -23,6 +23,7 @@ type productSnapshot struct {
 	MetaDescription *string                    `json:"meta_description"`
 	ProductLineID   *string                    `json:"product_line_id"`
 	Highlights      []string                   `json:"highlights"`
+	TopicLabels     []string                   `json:"topic_labels,omitempty"`
 	Options         []productOptionRequestDTO  `json:"options"`
 	Variants        []variantSnapshot          `json:"variants"`
 	AttributeValues []attributeValueRequestDTO `json:"attribute_values"`
@@ -53,7 +54,7 @@ func toProductSnapshot(p *domain.ProductWithRelations) productSnapshot {
 		CategoryID: p.CategoryID(), BrandID: p.BrandID(), Name: p.Name(), NameAlign: p.NameAlign(), Slug: p.Slug(),
 		Description: p.Description(), Images: toImageAssetDTOList(p.Images()), IsFeatured: p.IsFeatured(),
 		OrderIndex: p.OrderIndex(), MetaTitle: p.MetaTitle(), MetaDescription: p.MetaDescription(),
-		ProductLineID: p.ProductLineID(), Highlights: p.Highlights(),
+		ProductLineID: p.ProductLineID(), Highlights: p.Highlights(), TopicLabels: p.TopicLabels(),
 		Options: []productOptionRequestDTO{}, Variants: []variantSnapshot{}, AttributeValues: []attributeValueRequestDTO{},
 		Status: string(p.Status()), UpdatedAt: p.UpdatedAt(), DeletedAt: p.DeletedAt(),
 	}

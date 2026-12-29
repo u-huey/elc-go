@@ -10,6 +10,7 @@ import (
 	changes "github.com/u-huey/elc-go/internal/changes/domain"
 	"github.com/u-huey/elc-go/internal/platform/apperr"
 	"github.com/u-huey/elc-go/internal/platform/db"
+	"github.com/u-huey/elc-go/internal/platform/topiclabel"
 	"github.com/u-huey/elc-go/internal/project/application"
 	"github.com/u-huey/elc-go/internal/project/domain"
 	"github.com/u-huey/elc-go/internal/project/infrastructure"
@@ -75,7 +76,7 @@ func (c ProjectChanges) Normalize(action changes.Action, payload json.RawMessage
 	if err != nil {
 		return nil, err
 	}
-	out, err = changes.DropNulls(out, "description", "images", "service_ids", "categories")
+	out, err = changes.DropNulls(out, "description", "images", "service_ids", "categories", "topic_labels")
 	if err != nil || action != changes.ActionCreate {
 		return out, err
 	}
@@ -100,6 +101,9 @@ func (c ProjectChanges) Apply(ctx context.Context, q db.Querier, action changes.
 		if string(req.Description) == "null" {
 			req.Description = nil
 		}
+		if err := topiclabel.Check(ctx, q, req.TopicLabels); err != nil {
+			return err
+		}
 		input := toCreateProjectInput(req)
 		input.ID = id
 		_, err := application.CreateProject(ctx, repo, input)
@@ -122,6 +126,9 @@ func (c ProjectChanges) Apply(ctx context.Context, q db.Querier, action changes.
 		}
 		var req updateProjectRequest
 		if err := changes.Decode(payload, &req); err != nil {
+			return err
+		}
+		if err := topiclabel.Check(ctx, q, req.TopicLabels); err != nil {
 			return err
 		}
 		input := toUpdateProjectInput(id, req)

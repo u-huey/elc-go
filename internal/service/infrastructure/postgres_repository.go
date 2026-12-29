@@ -29,7 +29,7 @@ const serviceColumns = `s.id, s.title, s.title_align, s.slug, s.labels,
 	s.line, s.brief_prompts, s.brief_fields,
 	s.description, s.content, s.images, s.meta_title, s.meta_description,
 	s.is_published, s.order_index,
-	s.created_at, s.updated_at, s.deleted_at, s.short_title,
+	s.created_at, s.updated_at, s.deleted_at, s.short_title, s.topic_labels,
 	ARRAY(SELECT sc.category_id::text FROM service_categories sc WHERE sc.service_id = s.id ORDER BY sc.category_id)`
 
 // selectWithRelations is the shared SELECT for the read queries.
@@ -112,11 +112,11 @@ func (r *PostgresServiceRepository) Create(ctx context.Context, service *domain.
 	query := `
 		INSERT INTO services (
 			title, title_align, slug, labels, line, brief_prompts, description, content, images,
-			meta_title, meta_description, is_published, order_index, brief_fields, id, short_title
+			meta_title, meta_description, is_published, order_index, brief_fields, id, short_title, topic_labels
 		)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, COALESCE(NULLIF($15, '')::uuid, gen_random_uuid()), $16)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, COALESCE(NULLIF($15, '')::uuid, gen_random_uuid()), $16, $17)
 		RETURNING id, title, title_align, slug, labels, line, brief_prompts, brief_fields, description, content, images,
-			meta_title, meta_description, is_published, order_index, created_at, updated_at, deleted_at, short_title`
+			meta_title, meta_description, is_published, order_index, created_at, updated_at, deleted_at, short_title, topic_labels`
 
 	imagesJSON, err := media.MarshalImages(service.Images())
 	if err != nil {
@@ -132,7 +132,7 @@ func (r *PostgresServiceRepository) Create(ctx context.Context, service *domain.
 		service.Labels(), service.Line(), service.BriefPrompts(),
 		service.Description(), service.Content(), imagesJSON,
 		service.MetaTitle(), service.MetaDescription(), service.IsPublished(), service.OrderIndex(),
-		briefFieldsJSON, service.ID(), service.ShortTitle(),
+		briefFieldsJSON, service.ID(), service.ShortTitle(), service.TopicLabels(),
 	)
 	created, err := scanService(row)
 	if err != nil {
@@ -147,10 +147,10 @@ func (r *PostgresServiceRepository) Update(ctx context.Context, service *domain.
 		SET title = $1, title_align = $2, slug = $3, labels = $4,
 			line = $5, brief_prompts = $6, description = $7, content = $8, images = $9,
 			meta_title = $10, meta_description = $11, is_published = $12, order_index = $13, updated_at = $14,
-			brief_fields = $16, short_title = $17
+			brief_fields = $16, short_title = $17, topic_labels = $18
 		WHERE id = $15
 		RETURNING id, title, title_align, slug, labels, line, brief_prompts, brief_fields, description, content, images,
-			meta_title, meta_description, is_published, order_index, created_at, updated_at, deleted_at, short_title`
+			meta_title, meta_description, is_published, order_index, created_at, updated_at, deleted_at, short_title, topic_labels`
 
 	imagesJSON, err := media.MarshalImages(service.Images())
 	if err != nil {
@@ -166,7 +166,7 @@ func (r *PostgresServiceRepository) Update(ctx context.Context, service *domain.
 		service.Labels(), service.Line(), service.BriefPrompts(),
 		service.Description(), service.Content(), imagesJSON,
 		service.MetaTitle(), service.MetaDescription(), service.IsPublished(), service.OrderIndex(),
-		service.UpdatedAt(), service.ID(), briefFieldsJSON, service.ShortTitle(),
+		service.UpdatedAt(), service.ID(), briefFieldsJSON, service.ShortTitle(), service.TopicLabels(),
 	)
 	updated, err := scanService(row)
 	if err != nil {
@@ -249,6 +249,7 @@ func scanService(row rowScanner) (*domain.Service, error) {
 		createdAt, updatedAt        time.Time
 		deletedAt                   *time.Time
 		shortTitle                  *string
+		topicLabels                 []string
 	)
 
 	if err := row.Scan(
@@ -256,7 +257,7 @@ func scanService(row rowScanner) (*domain.Service, error) {
 		&line, &briefPrompts, &briefFieldsRaw,
 		&description, &content, &imagesRaw, &metaTitle, &metaDescription,
 		&isPublished, &orderIndex,
-		&createdAt, &updatedAt, &deletedAt, &shortTitle,
+		&createdAt, &updatedAt, &deletedAt, &shortTitle, &topicLabels,
 	); err != nil {
 		return nil, err
 	}
@@ -275,6 +276,7 @@ func scanService(row rowScanner) (*domain.Service, error) {
 		images, metaTitle, metaDescription, isPublished, orderIndex,
 		createdAt, updatedAt, deletedAt,
 	)
+	service.SetTopicLabels(topicLabels)
 	if err := service.SetShortTitle(shortTitle); err != nil {
 		return nil, fmt.Errorf("scan service: %w", err)
 	}
@@ -296,6 +298,7 @@ func scanServiceWithRelations(row rowScanner) (*domain.ServiceWithRelations, err
 		createdAt, updatedAt        time.Time
 		deletedAt                   *time.Time
 		shortTitle                  *string
+		topicLabels                 []string
 		categoryIDs                 []string
 	)
 
@@ -304,7 +307,7 @@ func scanServiceWithRelations(row rowScanner) (*domain.ServiceWithRelations, err
 		&line, &briefPrompts, &briefFieldsRaw,
 		&description, &content, &imagesRaw, &metaTitle, &metaDescription,
 		&isPublished, &orderIndex,
-		&createdAt, &updatedAt, &deletedAt, &shortTitle,
+		&createdAt, &updatedAt, &deletedAt, &shortTitle, &topicLabels,
 		&categoryIDs,
 	); err != nil {
 		return nil, err
@@ -325,6 +328,7 @@ func scanServiceWithRelations(row rowScanner) (*domain.ServiceWithRelations, err
 		createdAt, updatedAt, deletedAt,
 	)
 
+	service.SetTopicLabels(topicLabels)
 	if err := service.SetShortTitle(shortTitle); err != nil {
 		return nil, fmt.Errorf("scan service with relations: %w", err)
 	}

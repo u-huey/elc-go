@@ -32,6 +32,7 @@ func CreateNews(ctx context.Context, repo domain.NewsRepository, input domain.Cr
 		return nil, err
 	}
 
+	news.SetTopicLabels(input.TopicLabels)
 	news.AssignID(input.ID)
 	return repo.Create(ctx, news)
 }

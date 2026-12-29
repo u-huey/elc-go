@@ -58,6 +58,7 @@ type brandRefResponse struct {
 }
 
 type productResponse struct {
+	TopicLabels        []string                  `json:"topic_labels,omitempty"`
 	ID                 string                    `json:"id"`
 	CategoryID         string                    `json:"category_id"`
 	BrandID            string                    `json:"brand_id"`
@@ -125,6 +126,7 @@ func toProductResponse(p *domain.ProductWithRelations, staff bool) productRespon
 func toPlainProductResponse(p *domain.Product) productResponse {
 	return productResponse{
 		ID:                 p.ID(),
+		TopicLabels:        p.TopicLabels(),
 		CategoryID:         p.CategoryID(),
 		BrandID:            p.BrandID(),
 		Name:               p.Name(),
@@ -548,6 +550,7 @@ func toCapacitySiblingResponseList(siblings []domain.CapacitySibling) []capacity
 }
 
 type createProductRequest struct {
+	TopicLabels     []string                  `json:"topic_labels"`
 	CategoryID      string                    `json:"category_id"`
 	BrandID         string                    `json:"brand_id"`
 	Name            string                    `json:"name"`
@@ -571,6 +574,7 @@ type createProductRequest struct {
 // moves through the dedicated submit/approve/reject/archive endpoints, see
 // domain.UpdateProductInput's doc comment.
 type updateProductRequest struct {
+	TopicLabels     []string        `json:"topic_labels"`
 	CategoryID      *string         `json:"category_id"`
 	BrandID         *string         `json:"brand_id"`
 	Name            *string         `json:"name"`

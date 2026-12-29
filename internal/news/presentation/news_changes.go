@@ -11,6 +11,7 @@ import (
 	"github.com/u-huey/elc-go/internal/news/infrastructure"
 	"github.com/u-huey/elc-go/internal/platform/apperr"
 	"github.com/u-huey/elc-go/internal/platform/db"
+	"github.com/u-huey/elc-go/internal/platform/topiclabel"
 )
 
 const NewsEntity = "news"
@@ -47,7 +48,7 @@ func (c NewsChanges) Normalize(action changes.Action, payload json.RawMessage) (
 	if err != nil {
 		return nil, err
 	}
-	out, err = changes.DropNulls(out, "content", "images")
+	out, err = changes.DropNulls(out, "content", "images", "topic_labels")
 	if err != nil || action != changes.ActionCreate {
 		return out, err
 	}
@@ -72,6 +73,9 @@ func (c NewsChanges) Apply(ctx context.Context, q db.Querier, action changes.Act
 		if string(req.Content) == "null" {
 			req.Content = nil
 		}
+		if err := topiclabel.Check(ctx, q, req.TopicLabels); err != nil {
+			return err
+		}
 		input := toCreateNewsInput(req)
 		input.ID = id
 		_, err := application.CreateNews(ctx, repo, input)
@@ -93,6 +97,9 @@ func (c NewsChanges) Apply(ctx context.Context, q db.Querier, action changes.Act
 		}
 		var req updateNewsRequest
 		if err := changes.Decode(payload, &req); err != nil {
+			return err
+		}
+		if err := topiclabel.Check(ctx, q, req.TopicLabels); err != nil {
 			return err
 		}
 		_, err = application.UpdateNews(ctx, repo, toUpdateNewsInput(id, req))

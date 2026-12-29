@@ -54,6 +54,7 @@ import (
 	"github.com/u-huey/elc-go/internal/platform/db"
 	"github.com/u-huey/elc-go/internal/platform/httpserver"
 	"github.com/u-huey/elc-go/internal/platform/logger"
+	"github.com/u-huey/elc-go/internal/platform/topiclabel"
 	"github.com/u-huey/elc-go/internal/platform/zalobot"
 	productApplication "github.com/u-huey/elc-go/internal/product/application"
 	productDomain "github.com/u-huey/elc-go/internal/product/domain"
@@ -355,6 +356,8 @@ func main() {
 	eventHandler := eventpresentation.NewEventHandler(eventRepo)
 	eventpresentation.RegisterRoutes(router, eventHandler)
 	eventpresentation.RegisterSearchTermRoutes(router, eventHandler, tokenIssuer)
+
+	topiclabel.RegisterRoutes(router, pool)
 
 	brandRepo := brandinfra.NewPostgresBrandRepository(pool)
 	brandHandler := brandpresentation.NewBrandHandler(brandRepo, changeService)

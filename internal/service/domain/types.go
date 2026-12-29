@@ -17,6 +17,7 @@ import (
 type ImageAsset = media.ImageAsset
 
 type Service struct {
+	topicLabels     []string
 	id              string
 	title           string
 	shortTitle      *string
@@ -339,6 +340,7 @@ func validateSlug(slug string) []string {
 }
 
 type CreateServiceInput struct {
+	TopicLabels  []string
 	ID           string
 	Title        string
 	ShortTitle   *string
@@ -360,6 +362,7 @@ type CreateServiceInput struct {
 }
 
 type UpdateServiceInput struct {
+	TopicLabels  []string
 	ID           string
 	Title        *string
 	ShortTitle   *string
@@ -395,4 +398,12 @@ func (s *Service) SetShortTitle(v *string) error {
 	}
 	s.shortTitle = shortTitle
 	return nil
+}
+
+func (x *Service) TopicLabels() []string { return append([]string{}, x.topicLabels...) }
+
+func (x *Service) SetTopicLabels(v []string) {
+	if v != nil {
+		x.topicLabels = v
+	}
 }

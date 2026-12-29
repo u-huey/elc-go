@@ -15,7 +15,8 @@ var (
 
 func toCreateInput(req createProductRequest) domain.CreateProductInput {
 	return domain.CreateProductInput{
-		CategoryID: req.CategoryID, BrandID: req.BrandID,
+		TopicLabels: req.TopicLabels,
+		CategoryID:  req.CategoryID, BrandID: req.BrandID,
 		Name: req.Name, NameAlign: req.NameAlign, Slug: req.Slug,
 		Description: req.Description,
 		Images:      toImageAssetDomainList(req.Images),
@@ -50,8 +51,9 @@ func decodeUpdatePayload(id string, payload json.RawMessage) (domain.UpdateProdu
 		req.ProductLineID = new(string)
 	}
 	return domain.UpdateProductInput{
-		ID:         id,
-		CategoryID: req.CategoryID, BrandID: req.BrandID,
+		ID:          id,
+		TopicLabels: req.TopicLabels,
+		CategoryID:  req.CategoryID, BrandID: req.BrandID,
 		Name: req.Name, NameAlign: req.NameAlign, Slug: req.Slug,
 		Description: req.Description,
 		Images:      toImageAssetDomainList(req.Images),

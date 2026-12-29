@@ -96,6 +96,7 @@ func (s ProductStatus) IsValid() bool {
 // variants on ProductVariant" hybrid inconsistent with the rest of the
 // variant model (migration 000005). See docs/product-v2-design.md.
 type Product struct {
+	topicLabels     []string
 	id              string
 	categoryID      string
 	brandID         string
@@ -427,6 +428,7 @@ func validateBrandID(brandID string) []string {
 }
 
 type CreateProductInput struct {
+	TopicLabels     []string
 	ApprovedID      string
 	CategoryID      string
 	BrandID         string
@@ -455,6 +457,7 @@ type CreateProductInput struct {
 // clears it). Deliberately no status field — see CreateProductInput's doc
 // comment; status only moves through submit/approve/reject/archive.
 type UpdateProductInput struct {
+	TopicLabels     []string
 	ID              string
 	CategoryID      *string
 	BrandID         *string
@@ -599,4 +602,12 @@ type AttributeFacetOption struct {
 type NumberBucket struct {
 	Min, Max float64
 	Count    int
+}
+
+func (x *Product) TopicLabels() []string { return append([]string{}, x.topicLabels...) }
+
+func (x *Product) SetTopicLabels(v []string) {
+	if v != nil {
+		x.topicLabels = v
+	}
 }
