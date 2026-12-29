@@ -23,7 +23,7 @@ type productSnapshot struct {
 	MetaDescription *string                    `json:"meta_description"`
 	ProductLineID   *string                    `json:"product_line_id"`
 	Highlights      []string                   `json:"highlights"`
-	TopicLabels     []string                   `json:"topic_labels"`
+	TopicLabels     []string                   `json:"topic_labels,omitempty"`
 	Options         []productOptionRequestDTO  `json:"options"`
 	Variants        []variantSnapshot          `json:"variants"`
 	AttributeValues []attributeValueRequestDTO `json:"attribute_values"`

@@ -63,7 +63,7 @@ func toBriefFieldDomainList(dtos []briefFieldDTO) []domain.BriefField {
 }
 
 type serviceResponse struct {
-	TopicLabels     []string        `json:"topic_labels"`
+	TopicLabels     []string        `json:"topic_labels,omitempty"`
 	ID              string          `json:"id"`
 	Title           string          `json:"title"`
 	ShortTitle      *string         `json:"short_title,omitempty"`

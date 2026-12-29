@@ -58,7 +58,7 @@ type brandRefResponse struct {
 }
 
 type productResponse struct {
-	TopicLabels        []string                  `json:"topic_labels"`
+	TopicLabels        []string                  `json:"topic_labels,omitempty"`
 	ID                 string                    `json:"id"`
 	CategoryID         string                    `json:"category_id"`
 	BrandID            string                    `json:"brand_id"`

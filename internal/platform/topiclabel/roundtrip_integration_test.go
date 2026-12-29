@@ -37,7 +37,7 @@ func TestTopicLabelsRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer pool.Close()
+	t.Cleanup(pool.Close)
 
 	suffix := fmt.Sprint(time.Now().UnixNano())
 	insert := func(table string) (id string) {
@@ -48,6 +48,13 @@ func TestTopicLabelsRoundTrip(t *testing.T) {
 		return id
 	}
 	categoryID, brandID := insert("categories"), insert("brands")
+	t.Cleanup(func() {
+		for _, table := range []string{"products", "news", "projects", "services", "categories", "brands"} {
+			if _, err := pool.Exec(context.Background(), "DELETE FROM "+table+" WHERE slug LIKE 'nhan-%-"+suffix+"'"); err != nil {
+				t.Error(err)
+			}
+		}
+	})
 	system, brand := "he:nhan-categories-"+suffix, "hang:nhan-brands-"+suffix
 	all := []string{system, brand, "chu-de:ma-loi", "khong-gian:nha-o"}
 	own := []string{"chu-de:chon-mua", "khong-gian:nha-o"}
