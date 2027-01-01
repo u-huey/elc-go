@@ -3,11 +3,13 @@ package domain
 import (
 	"encoding/json"
 	"fmt"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
 
 	contactdomain "github.com/u-huey/elc-go/internal/contact/domain"
+	newsdomain "github.com/u-huey/elc-go/internal/news/domain"
 )
 
 func CheckLinks(contentType string, shown, payload json.RawMessage) error {
@@ -19,6 +21,11 @@ func CheckLinks(contentType string, shown, payload json.RawMessage) error {
 	if err != nil {
 		return err
 	}
+	if slices.Contains(typesWithCheckedSlug, contentType) && old["slug"] != sent["slug"] {
+		if err := checkSlug(sent["slug"]); err != nil {
+			return err
+		}
+	}
 	switch contentType {
 	case "branch":
 		return checkMapsURL(old["maps_url"], sent["maps_url"])
@@ -29,6 +36,19 @@ func CheckLinks(contentType string, shown, payload json.RawMessage) error {
 		return checkContactLink(sent)
 	}
 	return nil
+}
+
+var (
+	typesWithCheckedSlug = []string{"brand", "category", "group", "hp_page", "product", "project", "project_type"}
+	slugShape            = regexp.MustCompile(`^[a-z0-9-]+$`)
+)
+
+func checkSlug(value any) error {
+	slug, _ := value.(string)
+	if len(slug) <= newsdomain.MaxSlugLength && slugShape.MatchString(slug) {
+		return nil
+	}
+	return invalid(fmt.Sprintf("slug: chỉ được chứa chữ thường, số và dấu gạch ngang, tối đa %d ký tự", newsdomain.MaxSlugLength))
 }
 
 func checkMapsURL(was, is any) error {

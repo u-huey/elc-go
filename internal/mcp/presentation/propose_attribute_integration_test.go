@@ -57,7 +57,7 @@ func TestProposeAttributeAndItsCategories(t *testing.T) {
 		code string
 		args map[string]any
 	}{
-		"unknown category": {"CONFLICT", args("update", map[string]any{"category_ids": slices.Concat(categories, []string{"00000000-0000-4000-8000-000000000000"})})},
+		"unknown category": {"VALIDATION_ERROR", args("update", map[string]any{"category_ids": slices.Concat(categories, []string{"00000000-0000-4000-8000-000000000000"})})},
 		"change code":      {"VALIDATION_ERROR", args("update", map[string]any{"code": "khac"})},
 		"change data_type": {"VALIDATION_ERROR", args("update", map[string]any{"data_type": "text"})},
 		"bad data_type":    {"VALIDATION_ERROR", with(create, map[string]any{"fields": map[string]any{"code": d.slug + "-x", "name": "X", "data_type": "khac"}})},

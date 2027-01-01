@@ -80,7 +80,9 @@ func describeFields(ctx context.Context, q db.Querier, contentType string) ([]do
 		return nil, err
 	}
 	for _, label := range labels {
-		fields[i].Options = append(fields[i].Options, label.Value)
+		if contentType != "product" || topiclabel.CheckOwn([]string{label.Value}) == nil {
+			fields[i].Options = append(fields[i].Options, label.Value)
+		}
 	}
 	return fields, nil
 }

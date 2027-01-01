@@ -47,6 +47,10 @@ func TestDescribeFollowsTheRole(t *testing.T) {
 				strings.Contains(out, "chu-de:chon-mua") != (contentType == "news" || contentType == "service" || contentType == "project" || contentType == "product") {
 				t.Errorf("%s %s: %s", role, contentType, out)
 			}
+			labelled := contentType == "news" || contentType == "service" || contentType == "project"
+			if strings.Contains(out, `"he:`) != labelled || strings.Contains(out, `"hang:`) != labelled {
+				t.Errorf("%s %s derived labels: %s", role, contentType, out)
+			}
 		}
 	}
 	session, _ := g.openWriter(t, "user")

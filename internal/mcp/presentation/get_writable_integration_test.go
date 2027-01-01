@@ -113,7 +113,7 @@ func TestGetReturnsEveryWritableFieldAndExactTime(t *testing.T) {
 				writable[field.Name] = nil
 			}
 		}
-		readable := map[string]any{"title": item["name"], "question": item["name"], "content": item["body"], "description": item["body"]}
+		readable := map[string]any{"question": item["name"], "content": item["body"], "description": item["body"]}
 		if kind == "product" {
 			variants, _ := item["variants"].([]any)
 			variant, _ := variants[0].(map[string]any)

@@ -52,3 +52,16 @@ func ItemExists(ctx context.Context, q db.Querier, contentType, id string) (exis
 	err = q.QueryRow(ctx, "SELECT EXISTS (SELECT 1 FROM ("+findSources[contentType].sql+") m WHERE m.id = $1 AND m.state <> 'deleted')", id).Scan(&exists)
 	return exists, err
 }
+
+func NotAlive(ctx context.Context, q db.Querier, contentType string, ids []string) (gone []string, err error) {
+	for _, id := range ids {
+		alive, err := ItemExists(ctx, q, contentType, id)
+		if err != nil {
+			return nil, err
+		}
+		if !alive {
+			gone = append(gone, id)
+		}
+	}
+	return gone, nil
+}

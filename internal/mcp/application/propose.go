@@ -86,7 +86,7 @@ func (p Proposer) payload(ctx context.Context, rule domain.WriteRule, in Proposa
 		}
 		return payload, err
 	case string(changes.ActionUpdate):
-		return p.update(rule, in, from)
+		return p.update(ctx, rule, in, from)
 	case domain.ActionReorder:
 		payload, guard.ExpectedIDs, err = newOrder(in, from)
 		return payload, err
