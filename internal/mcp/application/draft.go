@@ -113,6 +113,11 @@ func (p Proposer) patch(shown json.RawMessage, in Proposal, from startingPoint) 
 		return nil, err
 	}
 	domain.NullCleared(in.Type, patch)
+	if in.Type == "project" {
+		if err := domain.ShapeProject(patch, shown); err != nil {
+			return nil, err
+		}
+	}
 	body, err := p.article(shown, in, from.open != nil)
 	if err != nil {
 		return nil, invalid("bài viết: " + err.Error())

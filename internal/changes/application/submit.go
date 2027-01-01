@@ -104,7 +104,7 @@ func (s *Service) refuseOverwrite(ctx context.Context, in SubmitInput) error {
 	if err != nil || deleted == "" {
 		return err
 	}
-	return domain.OverwritesDeleted(deleted)
+	return domain.OverwritesDeleted(in.EntityType, deleted)
 }
 
 func (s *Service) lockOpen(ctx context.Context, repo domain.Repository, q db.Querier, in SubmitInput) (*domain.Change, error) {

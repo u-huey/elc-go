@@ -139,7 +139,7 @@ func TestChangesQuoteHiddenFieldsLongValuesAndHistory(t *testing.T) {
 		"description":"` + same + `CŨ","variants":[{"mpn":"A"}],"facts":{"floors":2}}`
 	payload := `{"testimonial_quote":"Gọi tôi 0987.654.321 hoặc a@b.vn ` + strings.Repeat("q", 600) + `",
 		"client_name":"Khách Hai","email":"moi@khach.vn","hotline":"0283 999 888","description":"` + same + `MỚI",
-		"variants":[{"mpn":"A","cost_price":7391845002}],"facts":{"floors":2,"client_consent_note":"bí mật"}}`
+		"variants":[{"mpn":"A","cost_price":7391845002}],"facts":{"floors":3,"client_consent_note":"bí mật","client_kind":"business","client_consent_at":"2026-01-03T00:00:00Z"}}`
 	var id string
 	if err := g.pool.QueryRow(context.Background(), `INSERT INTO content_changes
 		(entity_type, entity_id, action, title, payload, before, status, version, authors, requested_by)
@@ -167,23 +167,20 @@ func TestChangesQuoteHiddenFieldsLongValuesAndHistory(t *testing.T) {
 		fields[f["field"].(string)] = f
 	}
 
-	quote := fields["testimonial_quote"]
-	after, _ := quote["untrusted_after"].(string)
-	if quote["untrusted_before"] != "Tốt" || quote["before"] != nil || quote["after"] != nil ||
-		!strings.Contains(after, "[SĐT ẩn]") || !strings.Contains(after, "[email ẩn]") || utf8.RuneCountInString(after) > 302 {
-		t.Errorf("quote = %v", quote)
-	}
 	long := fields["description"]
 	if long["truncated"] != true || !strings.Contains(fmt.Sprint(long["before"]), "CŨ") || !strings.Contains(fmt.Sprint(long["after"]), "MỚI") {
 		t.Errorf("long value = %.80v", long)
 	}
-	for _, name := range []string{"client_name", "email", "variants", "facts"} {
+	for _, name := range []string{"client_name", "email", "variants", "testimonial_quote", "client_consent_note", "client_kind", "client_consent_at"} {
 		if fields[name]["hidden_change"] != true {
 			t.Errorf("%s: want hidden_change, got %v", name, fields[name])
 		}
 	}
 	if fields["variants"]["note"] != "yêu cầu có gửi giá trị ẩn" {
 		t.Errorf("variants = %v", fields["variants"])
+	}
+	if asJSON(fields["floors"]) != `{"after":3,"before":2,"field":"floors"}` {
+		t.Errorf("floors = %v", fields["floors"])
 	}
 	if fields["hotline"]["after"] != "0283 999 888" {
 		t.Errorf("company number must stay: %v", fields["hotline"])
@@ -192,7 +189,7 @@ func TestChangesQuoteHiddenFieldsLongValuesAndHistory(t *testing.T) {
 	if len(history) != 20 || !strings.HasPrefix(history[0].Reason, "lần-6;") || utf8.RuneCountInString(history[19].Reason) > 301 {
 		t.Errorf("history: %d entries, first %.20q", len(history), history[0].Reason)
 	}
-	for _, secret := range []string{"654.321", "345 678", "a@b.vn", "Khách", "bí mật", "7391845002"} {
+	for _, secret := range []string{"654.321", "345 678", "a@b.vn", "Khách", "Gọi tôi", "Tốt", "business", "2026-01-03", "bí mật", "7391845002"} {
 		if strings.Contains(out, secret) {
 			t.Errorf("leaks %q", secret)
 		}

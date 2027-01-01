@@ -38,24 +38,24 @@ var getSources = map[string]string{
 		FROM services x`,
 	"project": `
 		SELECT x.id::text AS id, x.description AS body, ` + seoFields + ` AS seo, ` + gallery + ` AS images, NULL::jsonb AS variants,
-			jsonb_build_object('short_title', x.short_title, 'topic_labels', x.topic_labels, 'location', x.location,
-				'ward', x.ward, 'completed_at', x.completed_at, 'completed_precision', x.completed_precision,
-				'client_kind', x.client_kind,
-				'client_name', CASE WHEN x.client_kind = 'business' OR x.client_consent_at IS NOT NULL THEN x.client_name END,
+			jsonb_build_object(` + articleFields + `, 'is_featured', x.is_featured, 'topic_labels', x.topic_labels, 'location', x.location,
+				'project_type_id', x.project_type_id, 'ward', x.ward, 'completed_at', x.completed_at, 'completed_precision', x.completed_precision,
 				'indoor_units', x.indoor_units, 'capacity_hp', x.capacity_hp, 'airflow_m3h', x.airflow_m3h,
 				'area_m2', x.area_m2, 'floors', x.floors, 'duration_days', x.duration_days,
 				'warranty_months', x.warranty_months, 'brands', x.brands,
-				'untrusted_testimonial', x.testimonial_quote,
+				'service_ids', (SELECT jsonb_agg(l.service_id ORDER BY l.service_id) FROM project_service l WHERE l.project_id = x.id),
 				'services', (SELECT jsonb_agg(s.title ORDER BY s.title) FROM project_service l
 					JOIN services s ON s.id = l.service_id WHERE l.project_id = x.id),
-				'categories', (SELECT jsonb_agg(jsonb_build_object('name', c.name, 'condition', l.condition) ORDER BY c.name)
+				'categories', (SELECT jsonb_agg(jsonb_build_object('category_id', c.id, 'name', c.name, 'condition', l.condition) ORDER BY c.name)
 					FROM project_category l JOIN categories c ON c.id = l.category_id WHERE l.project_id = x.id)) AS details
 		FROM projects x`,
 	"project_type": `
 		SELECT x.id::text AS id, x.content AS body, ` + seoFields + ` AS seo,
 			CASE WHEN COALESCE(x.image, '') <> '' THEN jsonb_build_array(jsonb_build_object('url', x.image)) END AS images,
 			NULL::jsonb AS variants,
-			jsonb_build_object('categories', (SELECT jsonb_agg(c.name ORDER BY c.name) FROM project_type_category l
+			jsonb_build_object(` + catalogFields + `, 'image', x.image,
+				'category_ids', (SELECT jsonb_agg(l.category_id ORDER BY l.category_id) FROM project_type_category l WHERE l.project_type_id = x.id),
+				'categories', (SELECT jsonb_agg(c.name ORDER BY c.name) FROM project_type_category l
 				JOIN categories c ON c.id = l.category_id WHERE l.project_type_id = x.id)) AS details
 		FROM project_type x`,
 	"product": `

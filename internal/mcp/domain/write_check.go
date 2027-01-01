@@ -6,12 +6,15 @@ import (
 	"math"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/google/uuid"
 )
 
 var objectKeys = map[string]map[string]string{
 	"image":            {"url": "text", "alt": "text", "caption": "text"},
+	"project_image":    {"url": "text", "alt": "text", "caption": "text", "role": "text"},
+	"project_category": {"category_id": "id", "condition": "text"},
 	"attribute_value":  {attributeIDKey: "id", "remove": "boolean", "value_text": "text", "value_number": "number", "value_boolean": "boolean", "value_options": "text[]"},
 	"variant":          VariantKeys,
 	"option_selection": {"option_name": "text", "value": "text"},
@@ -104,6 +107,9 @@ func matchesKind(kind string, value any) bool {
 	case "number":
 		_, ok := value.(float64)
 		return ok
+	case "date":
+		_, err := time.Parse(time.DateOnly, text)
+		return isText && err == nil
 	case "money":
 		number, ok := value.(float64)
 		return ok && number == math.Trunc(number) && number >= 0 && number < 1e15

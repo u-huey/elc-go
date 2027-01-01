@@ -21,10 +21,21 @@ import (
 	newsapplication "github.com/u-huey/elc-go/internal/news/application"
 	pagedomain "github.com/u-huey/elc-go/internal/page/domain"
 	productapplication "github.com/u-huey/elc-go/internal/product/application"
+	projecttypeapplication "github.com/u-huey/elc-go/internal/project-type/application"
+	projectapplication "github.com/u-huey/elc-go/internal/project/application"
 	serviceapplication "github.com/u-huey/elc-go/internal/service/application"
 )
 
 var fillWritable = []string{
+	`UPDATE projects SET short_title = 'Ngắn', topic_labels = '{chủ đề}', images = '[{"url":"https://cdn.example.com/da.webp"}]', meta_title = 'SEO', meta_description = 'Mô tả',
+		location = 'Quận 1', completed_at = '2026-01-02', completed_precision = 'day', ward = 'Gò Vấp', indoor_units = 4, capacity_hp = 2.5, airflow_m3h = 9, area_m2 = 10.5,
+		floors = 2, duration_days = 3, warranty_months = 12, description = '{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"Thân"}]}]}'
+		WHERE slug = 'mcp-doc-du-an'`,
+	`INSERT INTO project_service (project_id, service_id) SELECT p.id, s.id FROM projects p, services s WHERE p.slug = 'mcp-doc-du-an' AND s.slug = 'mcp-doc-dich-vu'`,
+	`INSERT INTO project_category (project_id, category_id, condition) SELECT p.id, c.id, 'used' FROM projects p, categories c WHERE p.slug = 'mcp-doc-du-an' AND c.slug = 'mcp-doc-danh-muc'`,
+	`UPDATE project_type SET image = 'https://cdn.example.com/loai.webp', meta_title = 'SEO', meta_description = 'Mô tả',
+		content = '{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"Thân"}]}]}' WHERE slug = 'mcp-doc-loai'`,
+	`INSERT INTO project_type_category (project_type_id, category_id) SELECT t.id, c.id FROM project_type t, categories c WHERE t.slug = 'mcp-doc-loai' AND c.slug = 'mcp-doc-danh-muc'`,
 	`UPDATE product_lines SET description = 'Tả', mpn_prefixes = '{FT}', category_id = (SELECT id FROM categories WHERE slug = 'mcp-doc-danh-muc') WHERE code = 'mcp-doc-dong'`,
 	`UPDATE hp_pages SET image_url = 'https://cdn.example.com/hp.webp', meta_title = 'SEO', meta_description = 'Mô tả', attribute_code = 'hp', attribute_values = '{1 HP}',
 		category_ids = ARRAY(SELECT id FROM categories WHERE slug = 'mcp-doc-danh-muc'), brand_ids = ARRAY(SELECT id FROM brands WHERE slug = 'mcp-doc-hang'),
@@ -82,10 +93,19 @@ func TestGetReturnsEveryWritableFieldAndExactTime(t *testing.T) {
 		"product_line": {productapplication.ProductLineCreate{}, "product_lines", "mcpdoc", []string{}},
 		"hp_page":      {hppageapplication.UpdateHpPageRequest{}, "hp_pages", "mcpdoc", []string{"body", "seo"}},
 		"catalog_page": {productapplication.UpdateCatalogPageRequest{}, "product_catalog_page", "", []string{"body", "seo"}},
+		"project":      {projectapplication.UpdateProjectRequest{}, "projects", "mcpdoc", []string{"body", "seo", "images"}},
+		"project_type": {projecttypeapplication.UpdateProjectTypeRequest{}, "project_type", "mcpdoc", []string{"body", "seo"}},
 		"faq":          {faqapplication.CreateFAQRequest{}, "faqs", "mcpdoc", []string{}},
 		"product":      {productapplication.UpdateProductRequest{}, "products", "mcpdoc", []string{"body", "seo", "images", "variants"}},
 	} {
 		item := r.open(kind, c.query, c.include...)
+		writable := changes.JSONFields(reflect.TypeOf(c.request))
+		if kind == "project" {
+			writable = map[string]reflect.Type{}
+			for _, field := range domain.WriteFields(kind) {
+				writable[field.Name] = nil
+			}
+		}
 		readable := map[string]any{"title": item["name"], "question": item["name"], "content": item["body"]}
 		if kind == "product" {
 			variants, _ := item["variants"].([]any)
@@ -103,7 +123,7 @@ func TestGetReturnsEveryWritableFieldAndExactTime(t *testing.T) {
 		if seo, ok := item["seo"].(map[string]any); ok {
 			readable["meta_title"], readable["meta_description"] = seo["meta_title"], seo["meta_description"]
 		}
-		for field := range changes.JSONFields(reflect.TypeOf(c.request)) {
+		for field := range writable {
 			if readable[field] == nil {
 				t.Errorf("%s: %s can be written but not read", kind, field)
 			}

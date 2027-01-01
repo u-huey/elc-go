@@ -43,6 +43,7 @@ var writeFields = map[string][]WriteField{
 	"brand": brandFields, "category": categoryFields, "group": groupFields, "attribute": attributeFields,
 	"product_line": productLineFields, "hp_page": hpPageFields, "catalog_page": catalogPageFields,
 	"product": productFields,
+	"project": slices.Concat(projectFields, projectFactFields), "project_type": projectTypeFields,
 	"news": {
 		{Name: "title", Kind: "text", Actions: onSave, RequiredFor: onCreate, Max: newsdomain.MaxTitleLength},
 		{Name: "slug", Kind: "text", Actions: onSave, RequiredFor: onCreate, Max: newsdomain.MaxSlugLength, Note: "chữ thường, số, gạch ngang"},
@@ -91,5 +92,5 @@ func WriteFields(contentType string) []WriteField {
 }
 
 func HasArticle(contentType string) bool {
-	return slices.Contains([]string{"news", "page", "service", "brand", "category", "group", "hp_page", "catalog_page", "product"}, contentType)
+	return slices.Contains([]string{"news", "page", "service", "brand", "category", "group", "hp_page", "catalog_page", "product", "project", "project_type"}, contentType)
 }

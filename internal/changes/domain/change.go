@@ -80,7 +80,12 @@ func OpenExists(changeID string) error {
 	return fail(http.StatusConflict, "OPEN_EXISTS", "nội dung này đang có yêu cầu mở của bạn (change_id "+changeID+"), xem yêu cầu đó rồi gửi kèm đúng change_id và version để sửa")
 }
 
-func OverwritesDeleted(entityID string) error {
+var typesWithoutRestore = []string{"project_type"}
+
+func OverwritesDeleted(entityType, entityID string) error {
+	if slices.Contains(typesWithoutRestore, entityType) {
+		return apperr.NewValidationError("slug trùng mục đã xoá (id "+entityID+"), tạo mới sẽ ghi đè mục đó: loại này chỉ mở lại được trên trang quản trị, hoặc dùng slug khác", nil)
+	}
 	return apperr.NewValidationError("slug trùng mục đã xoá (id "+entityID+"), tạo mới sẽ ghi đè mục đó: đề xuất restore mục này, chờ duyệt rồi update, hoặc dùng slug khác", nil)
 }
 
