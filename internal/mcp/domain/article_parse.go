@@ -24,6 +24,7 @@ var (
 	errListItem    = errors.New("mỗi mục danh sách phải bắt đầu bằng một dòng chữ")
 	errStrayMarks  = errors.New("còn dấu ** hoặc ~~ không thành cặp; đặt dấu cách ngoài cặp dấu, hoặc viết \\* và \\~ nếu là chữ thường")
 	errTableAlign  = errors.New("bảng không nhận căn giữa hoặc căn phải")
+	errTableSize   = errors.New("bảng quá lớn, hãy chia thành nhiều bảng hoặc nhiều lần sửa")
 	errTableCells  = errors.New("có hàng trong bảng nhiều ô hơn hàng đầu; dấu | trong chữ viết là \\|")
 )
 
@@ -43,7 +44,21 @@ func (p doubleTilde) Parse(parent ast.Node, block text.Reader, pc parser.Context
 	return p.InlineParser.Parse(parent, block, pc)
 }
 
+const maxTableCells = 20_000
+
+func maxCells(markdown string) int {
+	widest, lines := 0, 0
+	for line := range strings.Lines(markdown) {
+		widest = max(widest, strings.Count(line, "|"))
+		lines++
+	}
+	return widest * lines
+}
+
 func parseMarkdown(markdown string) ([]articleNode, error) {
+	if maxCells(markdown) > maxTableCells {
+		return nil, errTableSize
+	}
 	r := markdownReader{source: []byte(markdown)}
 	return r.blocks(markdownParser.Parse(text.NewReader(r.source)))
 }
