@@ -20,7 +20,7 @@ func (g gateway) openWriter(t *testing.T, role string) (*sdk.ClientSession, staf
 
 func TestDescribeFollowsTheRole(t *testing.T) {
 	on := startGatewayWith(t, writesConfig, nil)
-	g := startGatewayWith(t, writesConfig, presentation.Tools(on.pool, nil))
+	g := startGatewayWith(t, writesConfig, presentation.WriteTools(on.pool, nil, "", ""))
 	for role, want := range map[string]string{
 		"user": `{"types":[{"actions":["create","update","restore"],"type":"news"},{"actions":["create","update","restore"],"type":"page"},` +
 			`{"actions":["create","update","restore"],"type":"service"},{"actions":["create","update","reorder"],"type":"faq"}]}`,
