@@ -1,0 +1,131 @@
+package domain_test
+
+import (
+	"errors"
+	"maps"
+	"reflect"
+	"slices"
+	"strings"
+	"testing"
+
+	changes "github.com/u-huey/elc-go/internal/changes/domain"
+	faqapplication "github.com/u-huey/elc-go/internal/faq/application"
+	"github.com/u-huey/elc-go/internal/mcp/domain"
+	newsapplication "github.com/u-huey/elc-go/internal/news/application"
+	pagedomain "github.com/u-huey/elc-go/internal/page/domain"
+	"github.com/u-huey/elc-go/internal/platform/apperr"
+	serviceapplication "github.com/u-huey/elc-go/internal/service/application"
+)
+
+func codeOf(err error) string {
+	var appErr *apperr.AppError
+	if errors.As(err, &appErr) {
+		return appErr.Code
+	}
+	return ""
+}
+
+func TestWhoMayProposeWhat(t *testing.T) {
+	everyone, admins := []string{"user", "admin", "super_admin"}, []string{"admin", "super_admin"}
+	want := map[string][]string{
+		"news create": everyone, "news update": everyone, "news restore": everyone, "news delete": admins,
+		"page create": everyone, "page update": everyone, "page restore": everyone, "page delete": admins,
+		"service create": everyone, "service update": everyone, "service restore": everyone, "service delete": admins,
+		"faq create": everyone, "faq update": everyone, "faq reorder": everyone, "faq delete": admins,
+	}
+	types := append([]string{"", "user", "changes", "redirect_release", "upload"}, domain.ContentTypes...)
+	for _, role := range []string{"", "member", "user", "admin", "super_admin"} {
+		for _, contentType := range types {
+			for _, action := range []string{"create", "update", "delete", "restore", "reorder", "archive", "approve", "reject", ""} {
+				roles, listed := want[contentType+" "+action]
+				_, err := domain.FindWriteRule(contentType, action, role)
+				switch {
+				case !listed && codeOf(err) != "VALIDATION_ERROR":
+					t.Errorf("%s %s %s: want VALIDATION_ERROR, got %v", role, action, contentType, err)
+				case listed && slices.Contains(roles, role) != (err == nil):
+					t.Errorf("%s %s %s: got %v", role, action, contentType, err)
+				case listed && err != nil && codeOf(err) != "FORBIDDEN":
+					t.Errorf("%s %s %s: want FORBIDDEN, got %v", role, action, contentType, err)
+				case slices.Contains(domain.AllowedActions(contentType, role), action) != (err == nil):
+					t.Errorf("%s %s %s: describe and propose disagree", role, action, contentType)
+				}
+			}
+		}
+	}
+}
+
+func TestWriteFieldsMatchWhatTheModulesKeep(t *testing.T) {
+	for key, request := range map[string]any{
+		"news create": newsapplication.CreateNewsRequest{}, "news update": newsapplication.UpdateNewsRequest{},
+		"page create": pagedomain.CreatePageInput{}, "page update": pagedomain.CreatePageInput{},
+		"service create": serviceapplication.CreateServiceRequest{}, "service update": serviceapplication.UpdateServiceRequest{},
+		"faq create": faqapplication.CreateFAQRequest{}, "faq update": faqapplication.UpdateFAQRequest{},
+	} {
+		contentType, action, _ := strings.Cut(key, " ")
+		kept := changes.JSONFields(reflect.TypeOf(request))
+		delete(kept, "content")
+		var described []string
+		for _, field := range domain.WriteFields(contentType) {
+			if slices.Contains(field.Actions, action) {
+				described = append(described, field.Name)
+			}
+		}
+		slices.Sort(described)
+		if want := slices.Sorted(maps.Keys(kept)); !slices.Equal(described, want) {
+			t.Errorf("%s:\nmodule %v\ntable  %v", key, want, described)
+		}
+	}
+}
+
+func TestCheckFieldsIsStrictAtEveryLevel(t *testing.T) {
+	id := "11111111-1111-4111-8111-111111111111"
+	list := func(item any) []any { return []any{item} }
+	valid := []struct {
+		contentType, action string
+		sent                map[string]any
+	}{
+		{"news", "update", map[string]any{"excerpt": "", "images": []any{}, "category_id": "", "order_index": 3.0}},
+		{"news", "create", map[string]any{"title": "Tin", "slug": "tin", "images": list(map[string]any{"url": "x", "alt": ""})}},
+		{"service", "update", map[string]any{"brief_fields": list(map[string]any{"label": "A", "options": list("b")}), "category_ids": list(id)}},
+		{"faq", "reorder", map[string]any{"owner_type": "news", "ids": list(id), "expected_ids": list(id)}},
+	}
+	for _, c := range valid {
+		if err := domain.CheckFields(c.contentType, c.action, c.sent); err != nil {
+			t.Errorf("%v: %v", c, err)
+		}
+	}
+	bad := []struct {
+		contentType, action, field string
+		value                      any
+	}{
+		{"news", "update", "content", map[string]any{}},
+		{"news", "update", "Title", "hoa"},
+		{"news", "update", "cost_price", 1.0},
+		{"news", "update", "deleted_at", ""},
+		{"news", "update", "title", nil},
+		{"news", "update", "title", 1.0},
+		{"news", "update", "title", "a\x00b"},
+		{"news", "update", "order_index", 1.5},
+		{"news", "update", "order_index", 1e12},
+		{"news", "update", "is_published", "true"},
+		{"news", "update", "category_id", "urn:uuid:" + id},
+		{"news", "create", "category_id", ""},
+		{"news", "update", "images", "x"},
+		{"news", "update", "images", list("x")},
+		{"news", "update", "images", list(map[string]any{"url": "x", "cost_price": 1.0})},
+		{"news", "update", "images", list(map[string]any{"url": nil})},
+		{"service", "update", "brief_fields", list(map[string]any{"options": list(map[string]any{"cost_price": 1.0})})},
+		{"service", "update", "category_ids", list("")},
+		{"faq", "update", "owner_id", id},
+		{"news", "delete", "title", "x"},
+	}
+	for _, c := range bad {
+		err := domain.CheckFields(c.contentType, c.action, map[string]any{c.field: c.value})
+		if codeOf(err) != "VALIDATION_ERROR" || !strings.HasPrefix(err.Error(), c.field) {
+			t.Errorf("%s %s %s=%v: got %v", c.action, c.contentType, c.field, c.value, err)
+		}
+	}
+	if err := domain.CheckFields("news", "create", map[string]any{"title": "Tin"}); codeOf(err) != "VALIDATION_ERROR" {
+		t.Errorf("missing slug: %v", err)
+	}
+}

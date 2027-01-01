@@ -1,0 +1,74 @@
+package domain
+
+import (
+	"slices"
+	"strings"
+
+	authdomain "github.com/u-huey/elc-go/internal/auth/domain"
+	changes "github.com/u-huey/elc-go/internal/changes/domain"
+	"github.com/u-huey/elc-go/internal/platform/apperr"
+)
+
+const (
+	actionCreate  = string(changes.ActionCreate)
+	actionUpdate  = string(changes.ActionUpdate)
+	actionDelete  = string(changes.ActionDelete)
+	actionRestore = string(changes.ActionRestore)
+	ActionReorder = "reorder"
+)
+
+type WriteRule struct {
+	Name   string
+	Entity string
+	Action changes.Action
+	allow  func(role string) bool
+}
+
+var (
+	WritableTypes = []string{"news", "page", "service", "faq"}
+	writeRules    = map[string][]WriteRule{
+		"news":    contentRules("news"),
+		"page":    contentRules("page"),
+		"service": contentRules("service"),
+		"faq": {
+			{actionCreate, "faq", changes.ActionCreate, authdomain.CanWriteContent},
+			{actionUpdate, "faq", changes.ActionUpdate, authdomain.CanWriteContent},
+			{ActionReorder, "faq_order", changes.ActionUpdate, authdomain.CanWriteContent},
+			{actionDelete, "faq", changes.ActionDelete, authdomain.CanDeleteContent},
+		},
+	}
+)
+
+func contentRules(entity string) []WriteRule {
+	return []WriteRule{
+		{actionCreate, entity, changes.ActionCreate, authdomain.CanWriteContent},
+		{actionUpdate, entity, changes.ActionUpdate, authdomain.CanWriteContent},
+		{actionRestore, entity, changes.ActionRestore, authdomain.CanWriteContent},
+		{actionDelete, entity, changes.ActionDelete, authdomain.CanDeleteContent},
+	}
+}
+
+func AllowedActions(contentType, role string) []string {
+	var allowed []string
+	for _, rule := range writeRules[contentType] {
+		if rule.allow(role) {
+			allowed = append(allowed, rule.Name)
+		}
+	}
+	return allowed
+}
+
+func FindWriteRule(contentType, action, role string) (WriteRule, error) {
+	rules, known := writeRules[contentType]
+	if !known {
+		return WriteRule{}, invalid("type phải là một trong: " + strings.Join(WritableTypes, ", "))
+	}
+	i := slices.IndexFunc(rules, func(rule WriteRule) bool { return rule.Name == action })
+	if i < 0 {
+		return WriteRule{}, invalid(contentType + " không có action này, dùng describe để xem")
+	}
+	if !rules[i].allow(role) {
+		return WriteRule{}, apperr.NewForbiddenError("vai của bạn không được đề xuất " + action + " " + contentType)
+	}
+	return rules[i], nil
+}

@@ -17,6 +17,11 @@ import (
 // identical alias for why this is centralized rather than duplicated.
 type ImageAsset = media.ImageAsset
 
+const (
+	MaxTitleLength = 200
+	MaxSlugLength  = 200
+)
+
 var slugRegex = regexp.MustCompile("^[a-z0-9-]+$")
 
 // TitleAlignLeft/Center/Right re-export platform/titlealign so every
@@ -263,7 +268,7 @@ func validateTitle(title string) []string {
 	if title == "" {
 		return []string{"Tiêu đề tin tức không được để trống"}
 	}
-	if utf8.RuneCountInString(title) > 200 {
+	if utf8.RuneCountInString(title) > MaxTitleLength {
 		return []string{"Tiêu đề tin tức không được quá 200 ký tự"}
 	}
 	return nil
@@ -273,7 +278,7 @@ func validateSlug(slug string) []string {
 	if slug == "" {
 		return []string{"Slug không được để trống"}
 	}
-	if utf8.RuneCountInString(slug) > 200 {
+	if utf8.RuneCountInString(slug) > MaxSlugLength {
 		return []string{"Slug không được quá 200 ký tự"}
 	}
 	if !slugRegex.MatchString(slug) {
