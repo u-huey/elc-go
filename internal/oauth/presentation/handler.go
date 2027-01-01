@@ -55,7 +55,7 @@ func (h *Handler) ProtectedResource(w http.ResponseWriter, _ *http.Request) {
 		Resource:             h.config.Resource(),
 		ResourceName:         "Điện máy ELC",
 		AuthorizationServers: []string{h.config.PublicURL},
-		Scopes:               []string{domain.ReadScope},
+		Scopes:               h.config.Scopes(),
 		BearerMethods:        []string{"header"},
 	})
 }
@@ -66,7 +66,7 @@ func (h *Handler) AuthorizationServer(w http.ResponseWriter, _ *http.Request) {
 		AuthorizationEndpoint: h.config.PublicURL + "/oauth/authorize",
 		TokenEndpoint:         h.config.PublicURL + "/oauth/token",
 		RegistrationEndpoint:  h.config.PublicURL + "/oauth/register",
-		Scopes:                []string{domain.ReadScope},
+		Scopes:                h.config.Scopes(),
 		ResponseTypes:         responseTypes,
 		GrantTypes:            grantTypes,
 		CodeChallengeMethods:  []string{"S256"},

@@ -16,12 +16,6 @@ type Tool struct {
 	addTo func(server *sdk.Server)
 }
 
-type ChangeRef struct {
-	EntityType string
-	EntityID   string
-	ChangeID   string
-}
-
 func (t Tool) allows(caller oauthdomain.Identity) bool {
 	return slices.Contains(caller.Scopes, t.scope) && t.allow(caller.Role)
 }
@@ -57,7 +51,8 @@ func WriteTool[In, Out any](
 	hints := &sdk.ToolAnnotations{DestructiveHint: new(true), OpenWorldHint: new(false)}
 	return Tool{name: name, scope: oauthdomain.WriteScope, allow: allow,
 		addTo: adder(name, description, hints, withCode, func(ctx context.Context, in In) (Out, error) {
-			out, _, err := run(ctx, in)
+			out, ref, err := run(ctx, in)
+			reportChange(ctx, ref)
 			return out, err
 		})}
 }
