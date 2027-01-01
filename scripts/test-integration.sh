@@ -36,7 +36,8 @@ WITH want(kind, name) AS (
     ('branches','trg_slug_redirect'), ('brands','trg_slug_redirect'), ('categories','trg_slug_redirect'),
     ('group_categories','trg_slug_redirect'), ('hp_pages','trg_slug_redirect'), ('news','trg_slug_redirect'),
     ('pages','trg_slug_redirect'), ('products','trg_slug_redirect'), ('project_type','trg_slug_redirect'),
-    ('projects','trg_slug_redirect'), ('services','trg_slug_redirect')
+    ('projects','trg_slug_redirect'), ('services','trg_slug_redirect'),
+    ('users','trg_mcp_revoke_grants')
   ) AS v(t, n)
   UNION ALL SELECT 'table', 'urls'
   UNION ALL SELECT 'function', 'update_updated_at_column'
