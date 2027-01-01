@@ -1,7 +1,6 @@
 package application
 
 import (
-	"maps"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -53,9 +52,8 @@ func (p Proposal) check(rule domain.WriteRule) (readAt time.Time, err error) {
 		return readAt, invalid("confirm_name: chỉ dùng khi delete faq")
 	}
 	fields := p.Fields
-	if p.Type == "news" && creates && edits && fields["category_id"] == "" {
-		fields = maps.Clone(fields)
-		delete(fields, "category_id")
+	if creates && edits {
+		fields = domain.WithoutClearedIDs(p.Type, fields)
 	}
 	if err := domain.CheckFields(p.Type, p.Action, fields); err != nil {
 		return readAt, err

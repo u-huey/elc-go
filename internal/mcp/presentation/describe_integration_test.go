@@ -21,16 +21,18 @@ func TestDescribeFollowsTheRole(t *testing.T) {
 	g := d.gateway
 	for role, want := range map[string]string{
 		"user": `{"limits":{"open_left":20,"writes_left_today":50},"types":[{"actions":["create","update","restore"],"type":"news"},{"actions":["create","update","restore"],"type":"page"},` +
-			`{"actions":["create","update","restore"],"type":"service"},{"actions":["create","update","reorder"],"type":"faq"}]}`,
+			`{"actions":["create","update","restore"],"type":"service"},{"actions":["create","update","reorder"],"type":"faq"},` +
+			`{"actions":["create","update","restore"],"type":"brand"},{"actions":["create","update","restore"],"type":"category"},{"actions":["create","update","restore"],"type":"group"}]}`,
 		"admin": `{"limits":{"open_left":20,"writes_left_today":50},"types":[{"actions":["create","update","restore","delete"],"type":"news"},{"actions":["create","update","restore","delete"],"type":"page"},` +
-			`{"actions":["create","update","restore","delete"],"type":"service"},{"actions":["create","update","reorder","delete"],"type":"faq"}]}`,
+			`{"actions":["create","update","restore","delete"],"type":"service"},{"actions":["create","update","reorder","delete"],"type":"faq"},` +
+			`{"actions":["create","update","restore","delete"],"type":"brand"},{"actions":["create","update","restore","delete"],"type":"category"},{"actions":["create","update","restore","delete"],"type":"group"}]}`,
 	} {
 		session, _ := g.openWriter(t, role)
 		result, err := callWrite(session, "describe", nil)
 		if err != nil || asJSON(result.StructuredContent) != want {
 			t.Errorf("%s: %v\ngot  %s\nwant %s", role, err, asJSON(result.StructuredContent), want)
 		}
-		for _, contentType := range []string{"news", "page", "service", "faq"} {
+		for _, contentType := range []string{"news", "page", "service", "faq", "brand", "category", "group"} {
 			result, err := callWrite(session, "describe", map[string]any{"type": contentType})
 			if err != nil || result.IsError {
 				t.Fatalf("%s %s: %v %s", role, contentType, err, textOf(result))

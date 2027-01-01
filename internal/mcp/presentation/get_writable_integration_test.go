@@ -9,15 +9,23 @@ import (
 	"testing"
 	"time"
 
+	brandapplication "github.com/u-huey/elc-go/internal/brand/application"
+	categoryapplication "github.com/u-huey/elc-go/internal/category/application"
 	changes "github.com/u-huey/elc-go/internal/changes/domain"
 	faqapplication "github.com/u-huey/elc-go/internal/faq/application"
 	faqinfra "github.com/u-huey/elc-go/internal/faq/infrastructure"
+	groupapplication "github.com/u-huey/elc-go/internal/group/application"
 	newsapplication "github.com/u-huey/elc-go/internal/news/application"
 	pagedomain "github.com/u-huey/elc-go/internal/page/domain"
 	serviceapplication "github.com/u-huey/elc-go/internal/service/application"
 )
 
 var fillWritable = []string{
+	`UPDATE brands SET logo_url = 'https://cdn.example.com/logo.webp', warranty_policy = 'Bảo hành', meta_title = 'SEO', meta_description = 'Mô tả',
+		content = '{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"Thân"}]}]}' WHERE slug = 'mcp-doc-hang'`,
+	`UPDATE categories SET image_url = 'https://cdn.example.com/dm.webp', meta_description = 'Mô tả' WHERE slug = 'mcp-doc-danh-muc'`,
+	`UPDATE group_categories SET image_url = 'https://cdn.example.com/nhom.webp', meta_title = 'SEO', meta_description = 'Mô tả',
+		content = '{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"Thân"}]}]}' WHERE slug = 'mcp-doc-nhom'`,
 	`UPDATE news SET short_title = 'Ngắn', topic_labels = '{máy lạnh}', category_id = (SELECT id FROM categories WHERE slug = 'mcp-doc-danh-muc')
 		WHERE slug = 'mcp-doc-tin'`,
 	`UPDATE pages SET short_title = 'Ngắn', meta_title = 'SEO', meta_description = 'Mô tả',
@@ -41,10 +49,13 @@ func TestGetReturnsEveryWritableFieldAndExactTime(t *testing.T) {
 		query   string
 		include []string
 	}{
-		"news":    {newsapplication.UpdateNewsRequest{}, "news", "mcpdoc da dang", []string{"body", "seo", "images"}},
-		"page":    {pagedomain.UpdatePageInput{}, "pages", "mcpdoc", []string{"body", "seo"}},
-		"service": {serviceapplication.UpdateServiceRequest{}, "services", "mcpdoc", []string{"body", "seo", "images"}},
-		"faq":     {faqapplication.CreateFAQRequest{}, "faqs", "mcpdoc", []string{}},
+		"news":     {newsapplication.UpdateNewsRequest{}, "news", "mcpdoc da dang", []string{"body", "seo", "images"}},
+		"page":     {pagedomain.UpdatePageInput{}, "pages", "mcpdoc", []string{"body", "seo"}},
+		"service":  {serviceapplication.UpdateServiceRequest{}, "services", "mcpdoc", []string{"body", "seo", "images"}},
+		"brand":    {brandapplication.UpdateBrandRequest{}, "brands", "mcpdoc", []string{"body", "seo"}},
+		"category": {categoryapplication.UpdateCategoryRequest{}, "categories", "mcpdoc", []string{"body", "seo"}},
+		"group":    {groupapplication.UpdateGroupRequest{}, "group_categories", "mcpdoc", []string{"body", "seo"}},
+		"faq":      {faqapplication.CreateFAQRequest{}, "faqs", "mcpdoc", []string{}},
 	} {
 		item := r.open(kind, c.query, c.include...)
 		readable := map[string]any{"title": item["name"], "question": item["name"], "content": item["body"]}

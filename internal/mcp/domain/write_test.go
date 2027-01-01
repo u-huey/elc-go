@@ -8,8 +8,11 @@ import (
 	"strings"
 	"testing"
 
+	brandapplication "github.com/u-huey/elc-go/internal/brand/application"
+	categoryapplication "github.com/u-huey/elc-go/internal/category/application"
 	changes "github.com/u-huey/elc-go/internal/changes/domain"
 	faqapplication "github.com/u-huey/elc-go/internal/faq/application"
+	groupapplication "github.com/u-huey/elc-go/internal/group/application"
 	"github.com/u-huey/elc-go/internal/mcp/domain"
 	newsapplication "github.com/u-huey/elc-go/internal/news/application"
 	pagedomain "github.com/u-huey/elc-go/internal/page/domain"
@@ -31,6 +34,9 @@ func TestWhoMayProposeWhat(t *testing.T) {
 		"news create": everyone, "news update": everyone, "news restore": everyone, "news delete": admins,
 		"page create": everyone, "page update": everyone, "page restore": everyone, "page delete": admins,
 		"service create": everyone, "service update": everyone, "service restore": everyone, "service delete": admins,
+		"brand create": everyone, "brand update": everyone, "brand restore": everyone, "brand delete": admins,
+		"category create": everyone, "category update": everyone, "category restore": everyone, "category delete": admins,
+		"group create": everyone, "group update": everyone, "group restore": everyone, "group delete": admins,
 		"faq create": everyone, "faq update": everyone, "faq reorder": everyone, "faq delete": admins,
 	}
 	types := append([]string{"", "user", "changes", "redirect_release", "upload"}, domain.ContentTypes...)
@@ -59,6 +65,9 @@ func TestWriteFieldsMatchWhatTheModulesKeep(t *testing.T) {
 		"news create": newsapplication.CreateNewsRequest{}, "news update": newsapplication.UpdateNewsRequest{},
 		"page create": pagedomain.CreatePageInput{}, "page update": pagedomain.CreatePageInput{},
 		"service create": serviceapplication.CreateServiceRequest{}, "service update": serviceapplication.UpdateServiceRequest{},
+		"brand create": brandapplication.CreateBrandRequest{}, "brand update": brandapplication.UpdateBrandRequest{},
+		"category create": categoryapplication.CreateCategoryRequest{}, "category update": categoryapplication.UpdateCategoryRequest{},
+		"group create": groupapplication.CreateGroupRequest{}, "group update": groupapplication.UpdateGroupRequest{},
 		"faq create": faqapplication.CreateFAQRequest{}, "faq update": faqapplication.UpdateFAQRequest{},
 	} {
 		contentType, action, _ := strings.Cut(key, " ")
@@ -87,6 +96,7 @@ func TestCheckFieldsIsStrictAtEveryLevel(t *testing.T) {
 		{"news", "update", map[string]any{"excerpt": "", "images": []any{}, "category_id": "", "order_index": 3.0}},
 		{"news", "create", map[string]any{"title": "Tin", "slug": "tin", "images": list(map[string]any{"url": "x", "alt": ""})}},
 		{"service", "update", map[string]any{"brief_fields": list(map[string]any{"label": "A", "options": list("b")}), "category_ids": list(id)}},
+		{"category", "update", map[string]any{"group_id": "", "image_url": "", "is_hidden": true}},
 		{"faq", "reorder", map[string]any{"owner_type": "news", "ids": list(id), "expected_ids": list(id)}},
 	}
 	for _, c := range valid {
@@ -118,6 +128,10 @@ func TestCheckFieldsIsStrictAtEveryLevel(t *testing.T) {
 		{"service", "update", "category_ids", list("")},
 		{"faq", "update", "owner_id", id},
 		{"news", "delete", "title", "x"},
+		{"category", "create", "group_id", ""},
+		{"group", "update", "group_id", id},
+		{"brand", "update", "logo_url", 1.0},
+		{"brand", "update", "is_hidden", true},
 	}
 	for _, c := range bad {
 		err := domain.CheckFields(c.contentType, c.action, map[string]any{c.field: c.value})
