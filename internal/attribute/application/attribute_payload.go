@@ -1,4 +1,4 @@
-package presentation
+package application
 
 import (
 	"time"
@@ -6,7 +6,7 @@ import (
 	"github.com/u-huey/elc-go/internal/attribute/domain"
 )
 
-type attributeDefinitionResponse struct {
+type AttributeDefinitionView struct {
 	ID          string     `json:"id"`
 	CategoryIDs []string   `json:"category_ids"`
 	Code        string     `json:"code"`
@@ -22,8 +22,8 @@ type attributeDefinitionResponse struct {
 	DeletedAt   *time.Time `json:"deleted_at"`
 }
 
-func toAttributeDefinitionResponse(d *domain.AttributeDefinitionWithCategories) attributeDefinitionResponse {
-	return attributeDefinitionResponse{
+func NewAttributeDefinitionView(d *domain.AttributeDefinitionWithCategories) AttributeDefinitionView {
+	return AttributeDefinitionView{
 		ID:          d.ID(),
 		CategoryIDs: orEmptyStrings(d.CategoryIDs),
 		Code:        d.Code(),
@@ -40,10 +40,10 @@ func toAttributeDefinitionResponse(d *domain.AttributeDefinitionWithCategories) 
 	}
 }
 
-func toAttributeDefinitionResponseList(defs []*domain.AttributeDefinitionWithCategories) []attributeDefinitionResponse {
-	result := make([]attributeDefinitionResponse, len(defs))
+func NewAttributeDefinitionViews(defs []*domain.AttributeDefinitionWithCategories) []AttributeDefinitionView {
+	result := make([]AttributeDefinitionView, len(defs))
 	for i, d := range defs {
-		result[i] = toAttributeDefinitionResponse(d)
+		result[i] = NewAttributeDefinitionView(d)
 	}
 	return result
 }
@@ -55,7 +55,7 @@ func orEmptyStrings(s []string) []string {
 	return s
 }
 
-type createAttributeDefinitionRequest struct {
+type CreateAttributeDefinitionRequest struct {
 	Code        string   `json:"code"`
 	Name        string   `json:"name"`
 	GroupLabel  *string  `json:"group_label"`
@@ -67,7 +67,7 @@ type createAttributeDefinitionRequest struct {
 	CategoryIDs []string `json:"category_ids"`
 }
 
-type updateAttributeDefinitionRequest struct {
+type UpdateAttributeDefinitionRequest struct {
 	Name        *string   `json:"name"`
 	GroupLabel  *string   `json:"group_label"`
 	Unit        *string   `json:"unit"`
@@ -77,6 +77,20 @@ type updateAttributeDefinitionRequest struct {
 	CategoryIDs *[]string `json:"category_ids"`
 }
 
-type attachCategoriesRequest struct {
+type AttachCategoriesRequest struct {
 	CategoryIDs []string `json:"category_ids"`
+}
+
+func toCreateInput(req CreateAttributeDefinitionRequest) domain.CreateAttributeDefinitionInput {
+	return domain.CreateAttributeDefinitionInput{
+		Code: req.Code, Name: req.Name, GroupLabel: req.GroupLabel,
+		DataType: req.DataType, Unit: req.Unit, Options: req.Options, OrderIndex: req.OrderIndex, IsRequired: req.IsRequired,
+	}
+}
+
+func toUpdateInput(id string, req UpdateAttributeDefinitionRequest) domain.UpdateAttributeDefinitionInput {
+	return domain.UpdateAttributeDefinitionInput{
+		ID: id, Name: req.Name, GroupLabel: req.GroupLabel, Unit: req.Unit,
+		Options: req.Options, OrderIndex: req.OrderIndex, IsRequired: req.IsRequired,
+	}
 }
