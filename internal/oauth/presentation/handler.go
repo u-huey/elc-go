@@ -51,6 +51,7 @@ func RegisterRoutes(r chi.Router, h *Handler) {
 }
 
 func (h *Handler) ProtectedResource(w http.ResponseWriter, _ *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
 	httpserver.WriteJSON(w, http.StatusOK, protectedResource{
 		Resource:             h.config.Resource(),
 		ResourceName:         "Điện máy ELC",
@@ -61,6 +62,7 @@ func (h *Handler) ProtectedResource(w http.ResponseWriter, _ *http.Request) {
 }
 
 func (h *Handler) AuthorizationServer(w http.ResponseWriter, _ *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
 	httpserver.WriteJSON(w, http.StatusOK, authorizationServer{
 		Issuer:                h.config.PublicURL,
 		AuthorizationEndpoint: h.config.PublicURL + "/oauth/authorize",
