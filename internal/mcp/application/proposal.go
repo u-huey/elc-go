@@ -1,6 +1,7 @@
 package application
 
 import (
+	"maps"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -51,7 +52,12 @@ func (p Proposal) check(rule domain.WriteRule) (readAt time.Time, err error) {
 	case p.ConfirmName != "" && (p.Type != "faq" || rule.Action != changes.ActionDelete):
 		return readAt, invalid("confirm_name: chỉ dùng khi delete faq")
 	}
-	if err := domain.CheckFields(p.Type, p.Action, p.Fields); err != nil {
+	fields := p.Fields
+	if p.Type == "news" && creates && edits && fields["category_id"] == "" {
+		fields = maps.Clone(fields)
+		delete(fields, "category_id")
+	}
+	if err := domain.CheckFields(p.Type, p.Action, fields); err != nil {
 		return readAt, err
 	}
 	if creates && edits {
