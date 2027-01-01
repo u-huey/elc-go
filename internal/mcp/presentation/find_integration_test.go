@@ -3,6 +3,7 @@
 package presentation_test
 
 import (
+	"context"
 	"strings"
 	"testing"
 
@@ -146,5 +147,31 @@ func TestFindHidesPersonalData(t *testing.T) {
 	review := r.items("find", map[string]any{"type": "review", "query": "Mcpdoc tin"})[0]
 	if review["untrusted_comment"] != "Rất tốt, gọi [đã che] hoặc [đã che], [đã che]" {
 		t.Errorf("review = %v", review)
+	}
+}
+
+func TestFindIsShortByDefaultAndDropsZeroPrice(t *testing.T) {
+	r := startReader(t, "user")
+	exec := func(sql string) {
+		if _, err := r.gateway.pool.Exec(context.Background(), sql); err != nil {
+			t.Fatal(err)
+		}
+	}
+	exec(`INSERT INTO news (title, slug) SELECT 'Mcpgon tin ' || n, 'mcp-gon-' || n FROM generate_series(1, 12) n`)
+	t.Cleanup(func() { exec(`DELETE FROM news WHERE slug LIKE 'mcp-gon-%'`) })
+	exec(`UPDATE products SET price_min = 0, price_max = 0 WHERE slug = 'mcp-doc-san-pham'`)
+
+	for limit, want := range map[int]int{0: 10, 20: 12} {
+		args := map[string]any{"type": "news", "query": "mcpgon"}
+		if limit > 0 {
+			args["limit"] = limit
+		}
+		if got := len(r.items("find", args)); got != want {
+			t.Errorf("limit %d: %d rows, want %d", limit, got, want)
+		}
+	}
+	product := r.items("find", map[string]any{"type": "product", "query": "mcpdoc25"})[0]
+	if product["price_min"] != nil || product["price_max"] != nil {
+		t.Errorf("zero price must be dropped: %v", product)
 	}
 }

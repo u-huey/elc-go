@@ -124,7 +124,7 @@ func TestChangesHidesCostPriceEmailAndCustomer(t *testing.T) {
 			t.Errorf("leaks %.20q: %.1500s", secret, detail)
 		}
 	}
-	for _, want := range []string{`"field":"name"`, `"before":"Cũ"`, `"after":"Mới"`, `"sale_price":20`, "chưa đặt tên", `"role":"user"`} {
+	for _, want := range []string{`"field":"name"`, `"before":"Cũ"`, `"after":"Mới"`, `"sale_price":20`, "chưa đặt tên", `"requested_by":"chưa đặt tên"`} {
 		if !strings.Contains(detail, want) {
 			t.Errorf("want %s in %.1500s", want, detail)
 		}
@@ -196,5 +196,37 @@ func TestChangesQuoteHiddenFieldsLongValuesAndHistory(t *testing.T) {
 		if strings.Contains(out, secret) {
 			t.Errorf("leaks %q", secret)
 		}
+	}
+}
+
+func TestChangesListIsShortByDefault(t *testing.T) {
+	g := startChangesGateway(t)
+	author := g.connect(t, "user")
+	for range 12 {
+		g.pendingChange(t, author)
+	}
+	session := g.openClient(t, author)
+
+	count := func(args map[string]any) int {
+		out, failed := callChanges(t, session, args)
+		var result struct {
+			Total int
+			Items []map[string]any
+		}
+		if err := json.NewDecoder(strings.NewReader(out)).Decode(&result); failed || err != nil || result.Total != 12 {
+			t.Fatalf("%v: %s", err, out)
+		}
+		for _, item := range result.Items {
+			if item["authors"] != nil || item["updated_at"] != nil || len(fmt.Sprint(item["created_at"])) != len("2006-01-02 15:04") {
+				t.Fatalf("list row is not compact: %v", item)
+			}
+		}
+		return len(result.Items)
+	}
+	if got := count(nil); got != 10 {
+		t.Errorf("default rows = %d, want 10", got)
+	}
+	if got := count(map[string]any{"limit": 20}); got != 12 {
+		t.Errorf("limit 20 rows = %d, want 12", got)
 	}
 }

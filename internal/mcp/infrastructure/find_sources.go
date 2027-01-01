@@ -39,7 +39,7 @@ var findSources = map[string]findSource{
 			CASE WHEN x.deleted_at IS NOT NULL THEN 'deleted' ELSE x.status::text END AS state,
 			x.updated_at AS dated, concat_ws(' ', x.name, x.variant_mpns, b.name) AS search,
 			jsonb_build_object('brand', b.name, 'category', c.name, 'mpns', x.variant_mpns,
-				'price_min', x.price_min, 'price_max', x.price_max, 'stock', x.display_stock_status) AS extra
+				'price_min', NULLIF(x.price_min, 0), 'price_max', NULLIF(x.price_max, 0), 'stock', x.display_stock_status) AS extra
 		FROM products x JOIN brands b ON b.id = x.brand_id JOIN categories c ON c.id = x.category_id`},
 	"product_line": {"updated_at", `
 		SELECT x.id::text AS id, 'product_lines' AS tbl, x.name AS name, ` + catalogState + ` AS state,
