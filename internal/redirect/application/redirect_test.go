@@ -3,6 +3,7 @@ package application
 import (
 	"context"
 	"testing"
+	"time"
 
 	"github.com/u-huey/elc-go/internal/redirect/domain"
 )
@@ -128,5 +129,25 @@ func TestListRedirects_ClampsPaging(t *testing.T) {
 	}
 	if _, _, err := ListRedirects(context.Background(), repo, domain.Filter{Source: "garbage"}); err == nil {
 		t.Error("an unknown source filter should be rejected")
+	}
+}
+
+func TestUpdateRedirect_OldSpellingsStayEditable(t *testing.T) {
+	repo := newFakeRepository()
+	const from, to = "/ma\u0301y", "/cu-ma\u0301y"
+	repo.items["cu"] = domain.RehydrateRedirect("cu", from, to, true, domain.SourceManual, "", time.Time{}, time.Time{})
+	edit := func(target string) error {
+		note, off := "ghi chú", false
+		_, err := UpdateRedirect(context.Background(), repo, domain.UpdateRedirectInput{ID: "cu", ToPath: &target, Note: &note, IsActive: &off})
+		return err
+	}
+	if err := edit(to); err != nil || repo.targetOf(from) != to {
+		t.Fatalf("note and switch: %v, %s", err, repo.targetOf(from))
+	}
+	if err := edit("/khac-ma\u0301y"); err == nil {
+		t.Error("a new target must use the composed spelling")
+	}
+	if err := edit("/moi"); err != nil || repo.targetOf(from) != "/moi" {
+		t.Errorf("new target: %v, %s", err, repo.targetOf(from))
 	}
 }

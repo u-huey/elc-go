@@ -88,10 +88,10 @@ func DraftAmend(ctx context.Context, repo domain.ReleaseRepository, actor, fromP
 }
 
 func editDraft(d *domain.Draft, actor string, input domain.UpdateRedirectInput) error {
-	if input.ToPath != nil {
-		to, err := domain.NormalizeTarget(*input.ToPath)
+	if input.ToPath != nil && *input.ToPath != d.ToPath {
+		to, err := domain.TargetForWrite(*input.ToPath)
 		if err != nil {
-			return apperr.NewValidationError("validation failed", map[string][]string{"to_path": {"đích không hợp lệ"}})
+			return err
 		}
 		if to == d.FromPath {
 			return apperr.NewValidationError("validation failed", map[string][]string{"to_path": {"đích trùng với đường dẫn nguồn"}})
@@ -127,14 +127,18 @@ func DraftDelete(ctx context.Context, repo domain.ReleaseRepository, actor, id s
 
 // DiscardDraft drops the draft row for path, or the whole draft when path is "".
 func DiscardDraft(ctx context.Context, repo domain.ReleaseRepository, path string) error {
-	if path != "" {
-		p, err := domain.NormalizePath(path)
+	return repo.WithDraftLock(ctx, func(tx domain.ReleaseRepository) error {
+		stored, err := draftFor(ctx, tx, path)
 		if err != nil {
 			return err
 		}
-		path = p
-	}
-	return repo.WithDraftLock(ctx, func(tx domain.ReleaseRepository) error { return tx.DiscardDrafts(ctx, path) })
+		if path != "" && stored == nil {
+			if path, err = domain.NormalizePath(path); err != nil {
+				return err
+			}
+		}
+		return tx.DiscardDrafts(ctx, path)
+	})
 }
 
 func draftFor(ctx context.Context, repo domain.ReleaseRepository, from string) (*domain.Draft, error) {

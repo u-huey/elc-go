@@ -18,9 +18,11 @@ func UpdateRedirect(ctx context.Context, repo domain.Repository, input domain.Up
 
 	retargeted := false
 	if input.ToPath != nil {
-		to, err := domain.NormalizeTarget(*input.ToPath)
-		if err != nil {
-			return nil, apperr.NewValidationError("validation failed", map[string][]string{"to_path": {"đích không hợp lệ"}})
+		to := *input.ToPath
+		if to != r.ToPath() {
+			if to, err = domain.TargetForWrite(to); err != nil {
+				return nil, err
+			}
 		}
 		final, err := resolveTarget(ctx, repo, r.FromPath(), to)
 		if err != nil {
