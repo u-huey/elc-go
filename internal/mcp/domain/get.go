@@ -13,12 +13,13 @@ const (
 )
 
 var (
-	Sections   = []string{"body", "seo", "images", "variants"}
+	Sections   = []string{"body", "seo", "images", "variants", "faqs"}
 	sectionsOf = map[string][]string{
-		"news": {"body", "seo", "images"}, "page": {"body", "seo"}, "service": {"body", "seo", "images"},
-		"project": {"body", "seo", "images"}, "project_type": {"body", "seo", "images"},
-		"product": Sections, "brand": {"body", "seo", "images"}, "category": {"body", "seo", "images"},
-		"group": {"body", "seo", "images"}, "hp_page": {"body", "seo", "images"}, "branch": {"body", "seo", "images"},
+		"news": {"body", "seo", "images", "faqs"}, "page": {"body", "seo", "faqs"},
+		"service": {"body", "seo", "images", "faqs"}, "project": {"body", "seo", "images", "faqs"},
+		"project_type": {"body", "seo", "images"}, "product": Sections, "brand": {"body", "seo", "images", "faqs"},
+		"category": {"body", "seo", "images", "faqs"}, "group": {"body", "seo", "images", "faqs"},
+		"hp_page": {"body", "seo", "images", "faqs"}, "branch": {"body", "seo", "images", "faqs"},
 	}
 )
 

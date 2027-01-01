@@ -13,11 +13,11 @@ import (
 )
 
 var heavySections = map[string][]string{
-	"news": {"body", "seo", "images"}, "page": {"body", "seo"}, "service": {"body", "seo", "images"},
-	"project": {"body", "seo", "images"}, "project_type": {"body", "seo", "images"},
-	"product": {"body", "seo", "images", "variants"}, "brand": {"body", "seo", "images"},
-	"category": {"body", "seo", "images"}, "group": {"body", "seo", "images"},
-	"hp_page": {"body", "seo", "images"}, "branch": {"body", "seo", "images"},
+	"news": {"body", "seo", "images", "faqs"}, "page": {"body", "seo", "faqs"}, "service": {"body", "seo", "images", "faqs"},
+	"project": {"body", "seo", "images", "faqs"}, "project_type": {"body", "seo", "images"},
+	"product": {"body", "seo", "images", "variants", "faqs"}, "brand": {"body", "seo", "images", "faqs"},
+	"category": {"body", "seo", "images", "faqs"}, "group": {"body", "seo", "images", "faqs"},
+	"hp_page": {"body", "seo", "images", "faqs"}, "branch": {"body", "seo", "images", "faqs"},
 }
 
 func asJSON(value any) string {
@@ -141,6 +141,7 @@ func TestGetRefusesAndReportsMissing(t *testing.T) {
 		"no id":            {"type": "news", "ids": []string{}},
 		"six ids":          {"type": "news", "ids": []string{id, id, id, id, id, id}},
 		"wrong section":    {"type": "news", "ids": []string{id}, "include": []string{"variants"}},
+		"faqs of a type":   {"type": "project_type", "ids": []string{id}, "include": []string{"faqs"}},
 		"section for lead": {"type": "lead", "ids": []string{id}, "include": []string{"body"}},
 	} {
 		if !r.call("get", args).IsError {

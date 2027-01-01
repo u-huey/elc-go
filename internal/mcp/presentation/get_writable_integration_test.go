@@ -1,0 +1,99 @@
+//go:build integration
+
+package presentation_test
+
+import (
+	"context"
+	"reflect"
+	"strings"
+	"testing"
+	"time"
+
+	changes "github.com/u-huey/elc-go/internal/changes/domain"
+	faqapplication "github.com/u-huey/elc-go/internal/faq/application"
+	faqinfra "github.com/u-huey/elc-go/internal/faq/infrastructure"
+	newsapplication "github.com/u-huey/elc-go/internal/news/application"
+	pagedomain "github.com/u-huey/elc-go/internal/page/domain"
+	serviceapplication "github.com/u-huey/elc-go/internal/service/application"
+)
+
+var fillWritable = []string{
+	`UPDATE news SET short_title = 'Ngắn', topic_labels = '{máy lạnh}', category_id = (SELECT id FROM categories WHERE slug = 'mcp-doc-danh-muc')
+		WHERE slug = 'mcp-doc-tin'`,
+	`UPDATE pages SET short_title = 'Ngắn', meta_title = 'SEO', meta_description = 'Mô tả',
+		content = '{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"Thân"}]}]}' WHERE slug = 'mcp-doc-trang'`,
+	`UPDATE services SET short_title = 'Ngắn', meta_title = 'SEO', meta_description = 'Mô tả', description = 'Tóm tắt',
+		labels = '{nhãn}', topic_labels = '{chủ đề}', brief_prompts = '{Diện tích?}', images = '[{"url":"https://cdn.example.com/dv.webp"}]',
+		brief_fields = '[{"key":"so_phong","label":"Số phòng","kind":"number","unit":"phòng"}]',
+		content = '{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"Thân"}]}]}' WHERE slug = 'mcp-doc-dich-vu'`,
+	`INSERT INTO service_categories (service_id, category_id) SELECT s.id, c.id FROM services s, categories c
+		WHERE s.slug = 'mcp-doc-dich-vu' AND c.slug = 'mcp-doc-danh-muc'`,
+}
+
+func TestGetReturnsEveryWritableFieldAndExactTime(t *testing.T) {
+	r := startReader(t, "user")
+	for _, statement := range fillWritable {
+		r.gateway.exec(t, statement)
+	}
+	for kind, c := range map[string]struct {
+		request any
+		table   string
+		query   string
+		include []string
+	}{
+		"news":    {newsapplication.UpdateNewsRequest{}, "news", "mcpdoc da dang", []string{"body", "seo", "images"}},
+		"page":    {pagedomain.UpdatePageInput{}, "pages", "mcpdoc", []string{"body", "seo"}},
+		"service": {serviceapplication.UpdateServiceRequest{}, "services", "mcpdoc", []string{"body", "seo", "images"}},
+		"faq":     {faqapplication.CreateFAQRequest{}, "faqs", "mcpdoc", []string{}},
+	} {
+		item := r.open(kind, c.query, c.include...)
+		readable := map[string]any{"title": item["name"], "question": item["name"], "content": item["body"]}
+		for name, value := range item {
+			readable[name] = value
+		}
+		if seo, ok := item["seo"].(map[string]any); ok {
+			readable["meta_title"], readable["meta_description"] = seo["meta_title"], seo["meta_description"]
+		}
+		for field := range changes.JSONFields(reflect.TypeOf(c.request)) {
+			if readable[field] == nil {
+				t.Errorf("%s: %s can be written but not read", kind, field)
+			}
+		}
+
+		var stored time.Time
+		if err := r.gateway.pool.QueryRow(context.Background(), "SELECT updated_at FROM "+c.table+" WHERE id = $1", item["id"]).Scan(&stored); err != nil {
+			t.Fatal(err)
+		}
+		shown, _ := item["updated_at"].(string)
+		if read, err := time.Parse(time.RFC3339Nano, shown); err != nil || !read.Equal(stored) || !strings.HasSuffix(shown, "Z") {
+			t.Errorf("%s: updated_at = %q, stored %s", kind, shown, stored.UTC().Format(time.RFC3339Nano))
+		}
+	}
+}
+
+func TestGetFAQsInTheOrderReorderExpects(t *testing.T) {
+	r := startReader(t, "user")
+	r.gateway.exec(t, `INSERT INTO faqs (owner_type, owner_id, question, answer, is_published, order_index, created_at)
+		SELECT 'news', id, 'Mcpdoc câu ' || n, 'Đáp', false, 0, now() - n * interval '1 minute'
+		FROM news, generate_series(1, 3) n WHERE slug = 'mcp-doc-tin'`)
+	if light := r.open("news", "mcpdoc da dang"); light["faqs"] != nil {
+		t.Errorf("faqs returned without include: %v", light["faqs"])
+	}
+	news := r.open("news", "mcpdoc da dang", "faqs")
+
+	owner, _ := news["id"].(string)
+	locked, err := faqinfra.NewPostgresFAQRepository(r.gateway.pool).LockOwner(context.Background(), owner)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := make([]any, len(locked))
+	for i, faq := range locked {
+		want[i] = map[string]any{
+			"id": faq.ID(), "question": faq.Question(), "order_index": faq.OrderIndex(),
+			"is_published": faq.IsPublished(), "updated_at": faq.UpdatedAt().UTC().Format("2006-01-02T15:04:05.000000Z"),
+		}
+	}
+	if len(want) != 4 || asJSON(news["faqs"]) != asJSON(want) {
+		t.Errorf("faqs = %v\nwant %v", news["faqs"], want)
+	}
+}
