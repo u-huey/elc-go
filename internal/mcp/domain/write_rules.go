@@ -72,3 +72,12 @@ func FindWriteRule(contentType, action, role string) (WriteRule, error) {
 	}
 	return rules[i], nil
 }
+
+func WriteEntity(contentType, action string) string {
+	for _, rule := range writeRules[contentType] {
+		if rule.Name == action {
+			return rule.Entity
+		}
+	}
+	return ""
+}

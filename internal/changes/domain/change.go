@@ -70,6 +70,12 @@ var (
 	ErrStaleBase       = fail(http.StatusConflict, "BASE_CHANGED", "nội dung gốc đã đổi từ lúc đọc, mở lại bản mới rồi gửi lại")
 )
 
+type OpenBy string
+
+func (userID OpenBy) Error() string {
+	return "open change requested by " + string(userID)
+}
+
 func OpenExists(changeID string) error {
 	return fail(http.StatusConflict, "OPEN_EXISTS", "nội dung này đang có yêu cầu mở của bạn (change_id "+changeID+"), xem yêu cầu đó rồi gửi kèm đúng change_id và version để sửa")
 }
@@ -86,7 +92,10 @@ func (c *Change) CheckAuthor(userID string) error {
 	if c.HasAuthor(userID) {
 		return nil
 	}
-	return fail(http.StatusConflict, "OPEN_BY_OTHER", "nội dung này đang có yêu cầu của "+c.RequestedByName+" chờ xử lý, chỉ người soạn sửa được")
+	return &apperr.AppError{
+		Status: http.StatusConflict, Code: "OPEN_BY_OTHER", Err: OpenBy(c.RequestedBy),
+		Message: "nội dung này đang có yêu cầu của " + c.RequestedByName + " chờ xử lý, chỉ người soạn sửa được",
+	}
 }
 
 func (c *Change) AddAuthors(ids ...string) {

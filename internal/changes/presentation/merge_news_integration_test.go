@@ -13,9 +13,17 @@ import (
 	changes "github.com/u-huey/elc-go/internal/changes/domain"
 )
 
+func (p pool) mergeCurrent(entity, id, patch string) (json.RawMessage, error) {
+	current, err := p.svc.Current(context.Background(), entity, id)
+	if err != nil {
+		return nil, err
+	}
+	return p.svc.Merge(entity, changes.ActionUpdate, current.Data, json.RawMessage(patch))
+}
+
 func (p pool) merge(entity, id, patch string) string {
 	p.t.Helper()
-	payload, err := p.svc.MergeCurrent(context.Background(), entity, id, json.RawMessage(patch))
+	payload, err := p.mergeCurrent(entity, id, patch)
 	if err != nil {
 		p.t.Fatalf("merge %s: %v", entity, err)
 	}
@@ -76,13 +84,15 @@ func TestMergeKeepsAnOpenCreateAndRejectsBadInput(t *testing.T) {
 		t.Fatal(err)
 	}
 	for name, c := range map[string]struct{ entity, id, patch, code string }{
-		"sai kiểu":      {"news", open.EntityID, `{"title":1}`, "VALIDATION_ERROR"},
-		"không có mục":  {"news", "00000000-0000-4000-8000-000000000000", `{}`, "NOT_FOUND"},
-		"id sai":        {"news", "abc", `{}`, "VALIDATION_ERROR"},
-		"loại chưa gộp": {"catalog_page", "00000000-0000-4000-8000-000000000000", `{}`, "VALIDATION_ERROR"},
+		"sai kiểu":     {"news", open.EntityID, `{"title":1}`, "VALIDATION_ERROR"},
+		"không có mục": {"news", "00000000-0000-4000-8000-000000000000", `{}`, "NOT_FOUND"},
+		"id sai":       {"news", "abc", `{}`, "VALIDATION_ERROR"},
 	} {
-		if _, err := p.svc.MergeCurrent(context.Background(), c.entity, c.id, json.RawMessage(c.patch)); code(err) != c.code {
+		if _, err := p.mergeCurrent(c.entity, c.id, c.patch); code(err) != c.code {
 			t.Errorf("%s: want %s got %v", name, c.code, err)
 		}
+	}
+	if _, err := p.svc.Merge("catalog_page", changes.ActionUpdate, nil, json.RawMessage(`{}`)); code(err) != "VALIDATION_ERROR" {
+		t.Errorf("loại chưa gộp: got %v", err)
 	}
 }
