@@ -14,14 +14,14 @@ type Repository interface {
 }
 
 type ClientRepository interface {
-	AddRegisteredClient(ctx context.Context, client Client, maxUnused int) (added bool, err error)
+	AddRegisteredClient(ctx context.Context, client Client, maxIdle int) error
 	SaveDocumentClient(ctx context.Context, client Client) error
 	FindClient(ctx context.Context, id string) (*Client, error)
 }
 
 type RequestRepository interface {
 	IsStaff(ctx context.Context, userID string) (bool, error)
-	AddRequest(ctx context.Context, request AuthRequest, ttl time.Duration, maxPending int) (id string, added bool, err error)
+	AddRequest(ctx context.Context, request AuthRequest, ttl time.Duration, maxPending int) (id string, err error)
 	PendingRequest(ctx context.Context, id string) (*PendingRequest, error)
 	ApproveRequest(ctx context.Context, id, userID, codeHash string, codeTTL time.Duration) (*AuthRequest, error)
 	DenyRequest(ctx context.Context, id, userID string) (*AuthRequest, error)

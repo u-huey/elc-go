@@ -16,16 +16,12 @@ import (
 
 type savedClients struct {
 	domain.ClientRepository
-	full  bool
 	saved []domain.Client
 }
 
-func (s *savedClients) AddRegisteredClient(_ context.Context, client domain.Client, _ int) (bool, error) {
-	if s.full {
-		return false, nil
-	}
+func (s *savedClients) AddRegisteredClient(_ context.Context, client domain.Client, _ int) error {
 	s.saved = append(s.saved, client)
-	return true, nil
+	return nil
 }
 
 func newServer(repo *savedClients) http.Handler {
@@ -62,18 +58,16 @@ func TestRegisterSavesPublicClient(t *testing.T) {
 func TestRegisterRejects(t *testing.T) {
 	cases := map[string]struct {
 		body   string
-		full   bool
 		status int
 		code   string
 	}{
-		"foreign redirect": {`{"redirect_uris":["https://evil.com/cb"]}`, false, 400, "invalid_redirect_uri"},
-		"not json":         {`client`, false, 400, "invalid_client_metadata"},
-		"too large":        {`{"client_name":"` + strings.Repeat("a", maxRegistrationBytes) + `"}`, false, 400, "invalid_client_metadata"},
-		"too many unused":  {claudeCode, true, 503, "temporarily_unavailable"},
+		"foreign redirect": {`{"redirect_uris":["https://evil.com/cb"]}`, 400, "invalid_redirect_uri"},
+		"not json":         {`client`, 400, "invalid_client_metadata"},
+		"too large":        {`{"client_name":"` + strings.Repeat("a", maxRegistrationBytes) + `"}`, 400, "invalid_client_metadata"},
 	}
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {
-			repo := &savedClients{full: c.full}
+			repo := &savedClients{}
 			w := register(newServer(repo), c.body)
 			if w.Code != c.status || !strings.Contains(w.Body.String(), `"error":"`+c.code+`"`) || len(repo.saved) != 0 {
 				t.Fatalf("status %d, body %s, saved %d", w.Code, w.Body, len(repo.saved))

@@ -40,6 +40,6 @@ func UnsupportedGrantType() *OAuthError {
 	return &OAuthError{http.StatusBadRequest, "unsupported_grant_type", "use authorization_code or refresh_token"}
 }
 
-func TemporarilyUnavailable(status int) *OAuthError {
-	return &OAuthError{status, "temporarily_unavailable", "please try again later"}
+func TooManyRequests() *OAuthError {
+	return &OAuthError{http.StatusTooManyRequests, "temporarily_unavailable", "please try again later"}
 }

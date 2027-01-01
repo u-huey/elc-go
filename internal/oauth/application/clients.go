@@ -3,13 +3,12 @@ package application
 import (
 	"context"
 	"crypto/rand"
-	"net/http"
 	"strings"
 
 	"github.com/u-huey/elc-go/internal/oauth/domain"
 )
 
-const maxUnusedClients = 1000
+const maxIdleClients = 1000
 
 type Clients struct {
 	repo      domain.ClientRepository
@@ -25,12 +24,8 @@ func (c *Clients) Register(ctx context.Context, meta domain.ClientMetadata) (dom
 	if err != nil {
 		return domain.Client{}, err
 	}
-	added, err := c.repo.AddRegisteredClient(ctx, client, maxUnusedClients)
-	if err != nil {
+	if err := c.repo.AddRegisteredClient(ctx, client, maxIdleClients); err != nil {
 		return domain.Client{}, err
-	}
-	if !added {
-		return domain.Client{}, domain.TemporarilyUnavailable(http.StatusServiceUnavailable)
 	}
 	return client, nil
 }
