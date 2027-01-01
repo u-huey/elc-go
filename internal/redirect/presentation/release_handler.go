@@ -29,11 +29,12 @@ type draftResponse struct {
 	RestoredFrom *int64    `json:"restored_from"`
 	DraftedBy    string    `json:"drafted_by"`
 	DraftedAt    time.Time `json:"drafted_at"`
+	Via          string    `json:"via"`
 }
 
 func toDraftResponse(d domain.Draft) draftResponse {
 	return draftResponse{FromPath: d.FromPath, Action: string(d.Action), ToPath: d.ToPath, IsActive: d.IsActive,
-		Note: d.Note, RestoredFrom: d.RestoredFrom, DraftedBy: d.DraftedBy, DraftedAt: d.DraftedAt}
+		Note: d.Note, RestoredFrom: d.RestoredFrom, DraftedBy: d.DraftedBy, DraftedAt: d.DraftedAt, Via: d.Via}
 }
 
 type changeResponse struct {

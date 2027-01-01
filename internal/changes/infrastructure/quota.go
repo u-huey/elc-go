@@ -23,7 +23,8 @@ func (r *repository) LockAuthor(ctx context.Context, userID string) error {
 func (r *repository) MCPUsage(ctx context.Context, userID string) (usage domain.MCPUsage, err error) {
 	err = r.q.QueryRow(ctx, `SELECT
 		(SELECT count(*) FROM content_change_events WHERE actor = $1 AND via = 'mcp' AND event IN ('submitted', 'edited')
-			AND at >= date_trunc('day', now(), 'Asia/Ho_Chi_Minh')),
+			AND at >= date_trunc('day', now(), 'Asia/Ho_Chi_Minh'))
+		+ (SELECT count(*) FROM mcp_draft_writes WHERE actor = $1 AND at >= date_trunc('day', now(), 'Asia/Ho_Chi_Minh')),
 		(SELECT count(*) FROM content_changes WHERE requested_by = $1 AND via = 'mcp' AND status IN ('pending', 'rejected'))`,
 		userID).Scan(&usage.WritesToday, &usage.Open)
 	if err != nil {

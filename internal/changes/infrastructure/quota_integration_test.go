@@ -21,10 +21,14 @@ func TestQuotaIsCountedOneWriterAtATime(t *testing.T) {
 	e.svc.Register("test_brand", module)
 	if _, err := e.pool.Exec(ctx, `WITH sent AS (
 			INSERT INTO content_changes (entity_type, entity_id, action, status, version, authors, requested_by, via)
-			SELECT 'test_brand', gen_random_uuid(), 'update', 'withdrawn', 1, ARRAY[$1::uuid], $1::uuid, 'mcp' FROM generate_series(1, 49) RETURNING id)
+			SELECT 'test_brand', gen_random_uuid(), 'update', 'withdrawn', 1, ARRAY[$1::uuid], $1::uuid, 'mcp' FROM generate_series(1, 48) RETURNING id)
 		INSERT INTO content_change_events (change_id, event, actor, via) SELECT id, 'submitted', $1, 'mcp' FROM sent`, e.author); err != nil {
 		t.Fatal(err)
 	}
+	if _, err := e.pool.Exec(ctx, `INSERT INTO mcp_draft_writes (actor, at) VALUES ($1, now()), ($1, now() - interval '1 day')`, e.author); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _, _ = e.pool.Exec(ctx, "DELETE FROM mcp_draft_writes WHERE actor = $1", e.author) })
 	submit := func(ctx context.Context, name string) error {
 		slug := fmt.Sprintf("it-changes-%s-%d", name, time.Now().UnixNano())
 		payload, _ := json.Marshal(map[string]string{"name": slug, "slug": slug})

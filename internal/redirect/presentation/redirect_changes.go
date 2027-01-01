@@ -40,6 +40,7 @@ type releaseRow struct {
 	RestoredFrom *int64                `json:"restored_from"`
 	DraftedBy    string                `json:"drafted_by"`
 	Current      *domain.RedirectState `json:"current"`
+	Via          string                `json:"via,omitempty"`
 }
 
 var releaseFields = changesdomain.JSONFields(reflect.TypeOf(publishRequest{}))
@@ -57,6 +58,9 @@ func (c ReleaseChanges) Snapshot(ctx context.Context, q db.Querier, _ string) (*
 	for i, d := range drafts {
 		rows[i] = releaseRow{FromPath: d.FromPath, Action: string(d.Action), ToPath: d.ToPath, IsActive: d.IsActive,
 			Note: d.Note, RestoredFrom: d.RestoredFrom, DraftedBy: d.DraftedBy}
+		if d.Via == domain.DraftViaMCP {
+			rows[i].Via = d.Via
+		}
 		current, err := repo.GetByFrom(ctx, d.FromPath)
 		if err != nil {
 			return nil, err

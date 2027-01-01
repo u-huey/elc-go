@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"strings"
 	"testing"
 
 	changes "github.com/u-huey/elc-go/internal/changes/domain"
@@ -124,6 +125,39 @@ func TestRedirectDraftKeepsEveryAuthor(t *testing.T) {
 		if _, err := p.svc.Approve(ctx, c.ID, actor, c.Version); code(err) != "SELF_APPROVAL" {
 			t.Errorf("%s: %v", who, err)
 		}
+	}
+}
+
+func TestRedirectDraftShowsItWentThroughMCP(t *testing.T) {
+	ctx := context.Background()
+	p, other, draft := newRedirectPool(t)
+	store := redirectpresentation.NewReleaseStore(p.conn)
+	path := "/" + p.slug
+	draft(other, path, "/")
+	draft(other, path+"-admin", "/")
+	before := p.send("redirect_release", changes.ActionUpdate, redirectpresentation.ReleaseID, `{}`).Before
+	if strings.Contains(string(before), `"via"`) {
+		t.Fatalf("a draft from the admin site must not change the snapshot: %s", before)
+	}
+	p.scalar("UPDATE redirect_drafts SET via = 'mcp' WHERE from_path = $1 RETURNING via", path)
+	draft(other, path, "/lien-he")
+	drafts, err := store.ListDrafts(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	via := map[string]string{}
+	for _, d := range drafts {
+		via[d.FromPath] = d.Via
+	}
+	if via[path] != "mcp" || via[path+"-admin"] != "admin" {
+		t.Errorf("drafts: %v", via)
+	}
+	snapshot, err := redirectpresentation.ReleaseChanges{Repo: redirectpresentation.NewReleaseStore}.Snapshot(ctx, p.conn, redirectpresentation.ReleaseID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Count(string(snapshot.Data), `"via":"mcp"`); got != 1 || strings.Count(string(snapshot.Data), `"via"`) != 1 {
+		t.Errorf("snapshot: %s", snapshot.Data)
 	}
 }
 

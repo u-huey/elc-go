@@ -21,6 +21,8 @@ const (
 	DraftDelete DraftAction = "delete"
 )
 
+const DraftViaMCP = "mcp"
+
 // Draft is one pending change, keyed by its source path.
 type Draft struct {
 	FromPath     string
@@ -31,6 +33,7 @@ type Draft struct {
 	RestoredFrom *int64 // set when a restore wrote this row
 	DraftedBy    string
 	DraftedAt    time.Time
+	Via          string
 }
 
 // RedirectState is a redirect row as the history keeps it.
