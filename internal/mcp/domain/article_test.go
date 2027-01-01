@@ -35,7 +35,7 @@ func TestArticleBlockMarkdown(t *testing.T) {
 		"line break":     {paragraph(words("a", "") + `,{"type":"hardBreak"},` + words("b", "")), "a\\\nb", false},
 		"plain style":    {paragraph(words("a", `{"type":"textStyle","attrs":{"color":null}}`)), "a", false},
 		"default align":  {`{"type":"paragraph","attrs":{"textAlign":null},"content":[` + words("a", "") + `]}`, "a", false},
-		"nested list":    {`{"type":"bulletList","content":[` + item(a+`,{"type":"orderedList","attrs":{"start":3},"content":[`+item(b)+`]}`) + `]}`, "- a\n  3. b", false},
+		"nested list":    {`{"type":"bulletList","content":[` + item(a+`,{"type":"orderedList","attrs":{"start":3},"content":[`+item(b)+`]}`) + `]}`, "- a\n\n  3. b", false},
 		"long item":      {`{"type":"orderedList","content":[` + item(a+","+b) + `]}`, "1. a\n\n   b", false},
 		"quote":          {`{"type":"blockquote","content":[` + a + "," + b + `]}`, "> a\n>\n> b", false},
 		"code":           {`{"type":"codeBlock","attrs":{"language":"go"},"content":[` + words("a*b", "") + `]}`, "```go\na*b\n```", false},
@@ -49,6 +49,7 @@ func TestArticleBlockMarkdown(t *testing.T) {
 		"centred":        {`{"type":"paragraph","attrs":{"textAlign":"center"},"content":[` + words("a", "") + `]}`, "a", true},
 		"resized image":  {`{"type":"image","attrs":{"src":"/a.webp","width":300}}`, "![](/a.webp)", true},
 		"live number":    {paragraph(`{"type":"contentVariable","attrs":{"metric":"count","fallbackText":"120"}}`), "120", true},
+		"touching bold":  {paragraph(words("a:", `{"type":"bold"}`) + "," + words("b", "")), `**a:**b`, true},
 		"unknown node":   {`{"type":"video","attrs":{"src":"x"}}`, "[video]", true},
 		"unknown holder": {`{"type":"callout","content":[` + a + `]}`, "a", true},
 	} {
