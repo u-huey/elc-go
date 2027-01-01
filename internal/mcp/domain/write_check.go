@@ -29,7 +29,11 @@ func CheckFields(contentType, action string, sent map[string]any) error {
 			return err
 		}
 	}
-	for _, field := range fields {
+	return nil
+}
+
+func CheckRequired(contentType, action string, sent map[string]any) error {
+	for _, field := range writeFields[contentType] {
 		if _, ok := sent[field.Name]; !ok && slices.Contains(field.RequiredFor, action) {
 			return invalid(field.Name + ": thiếu trường bắt buộc")
 		}

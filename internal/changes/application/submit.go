@@ -67,11 +67,7 @@ func (s *Service) Submit(ctx context.Context, in SubmitInput) (*domain.Change, e
 
 func (s *Service) targetID(ctx context.Context, in SubmitInput) (string, error) {
 	if in.editsChange() {
-		var current *domain.Change
-		err := s.store.InTx(ctx, func(repo domain.Repository, q db.Querier) (err error) {
-			current, err = s.editable(ctx, repo, q, in, false)
-			return err
-		})
+		current, err := s.Editable(ctx, in)
 		if err != nil {
 			return "", err
 		}

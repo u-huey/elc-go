@@ -124,7 +124,7 @@ func TestCheckFieldsIsStrictAtEveryLevel(t *testing.T) {
 			t.Errorf("%s %s %s=%v: got %v", c.action, c.contentType, c.field, c.value, err)
 		}
 	}
-	if err := domain.CheckFields("news", "create", map[string]any{"title": "Tin"}); codeOf(err) != "VALIDATION_ERROR" {
+	if err := domain.CheckRequired("news", "create", map[string]any{"title": "Tin"}); codeOf(err) != "VALIDATION_ERROR" {
 		t.Errorf("missing slug: %v", err)
 	}
 }
