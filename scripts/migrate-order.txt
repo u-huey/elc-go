@@ -29,4 +29,5 @@ recently-viewed
 project
 review
 inquiry
+mcp
 redirect
