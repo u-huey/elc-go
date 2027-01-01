@@ -48,8 +48,8 @@ func (p Proposal) check(rule domain.WriteRule) (readAt time.Time, err error) {
 		return readAt, invalid("body: tối đa 60.000 ký tự")
 	case (creates || reorders) && p.ExpectedUpdatedAt != "":
 		return readAt, invalid("expected_updated_at: " + p.Action + " không nhận trường này")
-	case p.ConfirmName != "" && (p.Type != "faq" || rule.Action != changes.ActionDelete):
-		return readAt, invalid("confirm_name: chỉ dùng khi delete faq")
+	case p.ConfirmName != "" && (confirmedBy[p.Type] == "" || rule.Action != changes.ActionDelete):
+		return readAt, invalid("confirm_name: chỉ dùng khi delete faq, contact, branch")
 	}
 	fields := p.Fields
 	if creates && edits {

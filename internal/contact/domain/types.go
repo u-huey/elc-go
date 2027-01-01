@@ -146,8 +146,10 @@ func validateValue(value string) []string {
 	return nil
 }
 
+const MaxLabelLength = 100
+
 func validateLabel(label *string) []string {
-	if label != nil && utf8.RuneCountInString(*label) > 100 {
+	if label != nil && utf8.RuneCountInString(*label) > MaxLabelLength {
 		return []string{"label must be at most 100 characters"}
 	}
 	return nil

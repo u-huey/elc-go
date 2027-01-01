@@ -30,19 +30,6 @@ func (p Proposer) checkOwner(ctx context.Context, payload json.RawMessage) error
 	return err
 }
 
-func confirmQuestion(in Proposal, current json.RawMessage) error {
-	var faq struct {
-		Question string `json:"question"`
-	}
-	if err := json.Unmarshal(current, &faq); err != nil {
-		return err
-	}
-	if strings.TrimSpace(in.ConfirmName) != strings.TrimSpace(faq.Question) {
-		return invalid("confirm_name: FAQ xoá là mất hẳn, gõ lại đúng câu hỏi để xác nhận")
-	}
-	return nil
-}
-
 func newOrder(in Proposal, from startingPoint) (payload json.RawMessage, expected []string, err error) {
 	var order struct {
 		Items []struct {

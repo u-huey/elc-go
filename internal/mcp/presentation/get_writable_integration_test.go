@@ -10,9 +10,11 @@ import (
 	"time"
 
 	attributeapplication "github.com/u-huey/elc-go/internal/attribute/application"
+	branchapplication "github.com/u-huey/elc-go/internal/branch/application"
 	brandapplication "github.com/u-huey/elc-go/internal/brand/application"
 	categoryapplication "github.com/u-huey/elc-go/internal/category/application"
 	changes "github.com/u-huey/elc-go/internal/changes/domain"
+	contactapplication "github.com/u-huey/elc-go/internal/contact/application"
 	faqapplication "github.com/u-huey/elc-go/internal/faq/application"
 	faqinfra "github.com/u-huey/elc-go/internal/faq/infrastructure"
 	groupapplication "github.com/u-huey/elc-go/internal/group/application"
@@ -27,6 +29,9 @@ import (
 )
 
 var fillWritable = []string{
+	`UPDATE branches SET maps_url = 'https://maps.google.com/x', maps_embed = '<iframe src="https://www.google.com/maps/embed"></iframe>', province_name = 'HCM', ward_name = 'Gò Vấp',
+		postal_code = '700000', images = '[{"url":"https://cdn.example.com/cn.webp"}]', meta_title = 'SEO', meta_description = 'Mô tả',
+		description = '{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"Thân"}]}]}' WHERE slug = 'mcp-doc-chi-nhanh'`,
 	`UPDATE projects SET short_title = 'Ngắn', topic_labels = '{chủ đề}', images = '[{"url":"https://cdn.example.com/da.webp"}]', meta_title = 'SEO', meta_description = 'Mô tả',
 		location = 'Quận 1', completed_at = '2026-01-02', completed_precision = 'day', ward = 'Gò Vấp', indoor_units = 4, capacity_hp = 2.5, airflow_m3h = 9, area_m2 = 10.5,
 		floors = 2, duration_days = 3, warranty_months = 12, description = '{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"Thân"}]}]}'
@@ -86,6 +91,8 @@ func TestGetReturnsEveryWritableFieldAndExactTime(t *testing.T) {
 		"catalog_page": {productapplication.UpdateCatalogPageRequest{}, "product_catalog_page", "", []string{"body", "seo"}},
 		"project":      {projectapplication.UpdateProjectRequest{}, "projects", "mcpdoc", []string{"body", "seo", "images"}},
 		"project_type": {projecttypeapplication.UpdateProjectTypeRequest{}, "project_type", "mcpdoc", []string{"body", "seo"}},
+		"branch":       {branchapplication.UpdateBranchRequest{}, "branches", "mcpdoc", []string{"body", "seo", "images"}},
+		"contact":      {contactapplication.UpdateContactRequest{}, "contacts", "mcpdoc", []string{}},
 		"faq":          {faqapplication.CreateFAQRequest{}, "faqs", "mcpdoc", []string{}},
 	} {
 		item := r.open(kind, c.query, c.include...)
@@ -96,7 +103,7 @@ func TestGetReturnsEveryWritableFieldAndExactTime(t *testing.T) {
 				writable[field.Name] = nil
 			}
 		}
-		readable := map[string]any{"title": item["name"], "question": item["name"], "content": item["body"]}
+		readable := map[string]any{"title": item["name"], "question": item["name"], "content": item["body"], "description": item["body"]}
 		for name, value := range item {
 			readable[name] = value
 		}

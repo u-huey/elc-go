@@ -26,6 +26,9 @@ func (p Proposer) create(ctx context.Context, in Proposal, from startingPoint) (
 			return nil, err
 		}
 	}
+	if err := domain.CheckLinks(in.Type, old, payload); err != nil {
+		return nil, err
+	}
 	if in.Type == "faq" {
 		err = p.checkOwner(ctx, payload)
 	}
@@ -48,6 +51,9 @@ func (p Proposer) update(rule domain.WriteRule, in Proposal, from startingPoint)
 	if err != nil {
 		return nil, err
 	}
+	if err := domain.CheckLinks(in.Type, shown, payload); err != nil {
+		return nil, err
+	}
 	if err := checkChanged(shown, payload); err != nil {
 		return nil, err
 	}
@@ -62,6 +68,8 @@ func createKey(contentType string, payload json.RawMessage) (map[string]string, 
 		OwnerType string `json:"owner_type"`
 		OwnerID   string `json:"owner_id"`
 		Question  string `json:"question"`
+		Type      string `json:"type"`
+		Value     string `json:"value"`
 	}
 	if err := json.Unmarshal(payload, &item); err != nil {
 		return nil, err
@@ -73,6 +81,8 @@ func createKey(contentType string, payload json.RawMessage) (map[string]string, 
 		return map[string]string{"code": item.Code}, nil
 	case "product_line":
 		return map[string]string{"brand_id": item.BrandID, "code": item.Code}, nil
+	case "contact":
+		return map[string]string{"type": item.Type, "value": item.Value}, nil
 	}
 	return map[string]string{"slug": item.Slug}, nil
 }
