@@ -24,15 +24,17 @@ type Handler struct {
 	config           application.Config
 	clients          *application.Clients
 	authorize        *application.Authorize
+	tokens           *application.Tokens
 	registerLimiter  *ratelimit.Limiter
 	authorizeLimiter *ratelimit.Limiter
 }
 
-func NewHandler(config application.Config, clients *application.Clients, authorize *application.Authorize) *Handler {
+func NewHandler(config application.Config, clients *application.Clients, authorize *application.Authorize, tokens *application.Tokens) *Handler {
 	return &Handler{
 		config:           config,
 		clients:          clients,
 		authorize:        authorize,
+		tokens:           tokens,
 		registerLimiter:  ratelimit.New(registrationsPerHour, time.Hour),
 		authorizeLimiter: ratelimit.New(authorizesPerMinute, time.Minute),
 	}
@@ -44,6 +46,7 @@ func RegisterRoutes(r chi.Router, h *Handler) {
 	r.Get("/.well-known/oauth-authorization-server", h.AuthorizationServer)
 	r.Post("/oauth/register", h.Register)
 	r.Get("/oauth/authorize", h.Authorize)
+	r.Post("/oauth/token", h.Token)
 }
 
 func (h *Handler) ProtectedResource(w http.ResponseWriter, _ *http.Request) {

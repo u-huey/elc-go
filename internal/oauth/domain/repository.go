@@ -27,6 +27,17 @@ type RequestRepository interface {
 	DenyRequest(ctx context.Context, id, userID string) (*AuthRequest, error)
 }
 
+type TokenRepository interface {
+	InTx(ctx context.Context, fn func(TokenRepository) error) error
+	LockCode(ctx context.Context, codeHash string) (*IssuedCode, error)
+	UseCode(ctx context.Context, codeHash, grantID string) error
+	LockRefreshToken(ctx context.Context, tokenHash string) (*IssuedRefresh, error)
+	UseRefreshToken(ctx context.Context, tokenHash string) error
+	CreateGrant(ctx context.Context, grant Grant) (id string, err error)
+	RevokeGrant(ctx context.Context, id string, reason RevokeReason) error
+	AddToken(ctx context.Context, token Token) error
+}
+
 type DocumentFetcher interface {
 	Fetch(ctx context.Context, clientID string) (ClientMetadata, error)
 }

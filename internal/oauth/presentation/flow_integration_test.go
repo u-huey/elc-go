@@ -73,7 +73,7 @@ func newFlow(t *testing.T) *flow {
 	authorize := application.NewAuthorize(config, clients, repo)
 	consent := application.NewConsent(config, repo)
 	router := chi.NewRouter()
-	RegisterRoutes(router, NewHandler(config, clients, authorize))
+	RegisterRoutes(router, NewHandler(config, clients, authorize, application.NewTokens(repo)))
 	RegisterConsentRoutes(router, NewConsentHandler(consent), userIDAsToken{})
 	f.server = router
 	return f
