@@ -59,6 +59,11 @@ Xét theo thứ tự:
 
 Ngày duyệt, production có 8 cặp NFD/NFC (u-huey/elc-temp#82), cùng trạng thái, cùng đích.
 
+### Database chặn từ gốc (2027-01-02, u-huey/elc-go#390)
+Bảng trên không đổi. Dòng cuối của bảng nay bị chặn thêm ở database: migration redirect 000016 từ chối, lúc commit, giao dịch để lại hai dòng `redirects` đang bật cùng khoá mà đích khác khoá. Cùng đích thì vẫn nhận, nên 8 cặp NFD/NFC ở nguyên. `elc_route_key` và `elc_route_target_key` viết lại `routeKey` và `targetKey` của `elc-temp/shared/lib/routing/table.ts`: đổi một bên thì đổi cả bên kia.
+
+Database xét mọi dòng đang bật, kể cả dòng bản gửi đang bỏ (đường dẫn đang có trang sống, đích đang chết), vì trang đổi trạng thái thì dòng đó được gửi lại. Nó so đích như đã lưu, không đi hết chuỗi; Next vẫn giữ phần từ chối của mình.
+
 ## Bản gửi: redirect nào được gửi (chủ dự án duyệt 2026-12-06)
 Go không gửi redirect vòng, chuỗi quá 10 bước, hoặc redirect có đích là trang `urls` biết không đang sống. Đường dẫn nguồn của redirect bị bỏ mà không còn dòng nào khác (và không phải trang tĩnh) thì Next trả 404; còn dòng `gone` cùng đường dẫn thì trả 410.
 

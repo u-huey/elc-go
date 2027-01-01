@@ -137,6 +137,9 @@ func (r *PostgresRepository) InRelease(ctx context.Context, actor, note string, 
 		return nil, err
 	}
 
+	if _, err := tx.Exec(ctx, `SET CONSTRAINTS ALL IMMEDIATE`); err != nil {
+		return nil, fmt.Errorf("redirect release check: %w", err)
+	}
 	if _, err := tx.Exec(ctx, `UPDATE redirect_versions SET restored_from = $2,
 		history_seq = (SELECT COALESCE(max(seq), 0) FROM redirect_history) WHERE id = $1`, v.ID, v.RestoredFrom); err != nil {
 		return nil, fmt.Errorf("redirect release finish: %w", err)
