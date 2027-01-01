@@ -23,6 +23,17 @@ nginx -t && systemctl reload nginx
 
 Kiểm: `https://dienmayelc.com.vn/` trả 200, `https://mcp.dienmayelc.com.vn/brands` trả 404.
 
+## Cập nhật cấu hình đã cài
+
+```sh
+set -e
+cp /etc/nginx/sites-available/mcp.dienmayelc.com.vn /root/backups/mcp.prev
+cp deploy/nginx/mcp.dienmayelc.com.vn /etc/nginx/sites-available/
+nginx -t && systemctl reload nginx
+```
+
+`nginx -t` lỗi thì chép `/root/backups/mcp.prev` về chỗ cũ.
+
 ## Lùi
 
 ```sh
