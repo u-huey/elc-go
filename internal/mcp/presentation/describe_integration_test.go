@@ -1,0 +1,53 @@
+//go:build integration
+
+package presentation_test
+
+import (
+	"strings"
+	"testing"
+
+	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
+
+	"github.com/u-huey/elc-go/internal/mcp/presentation"
+)
+
+func (g gateway) openWriter(t *testing.T, role string) (*sdk.ClientSession, staff) {
+	t.Helper()
+	s := g.connect(t, role)
+	g.setScopes(t, s, "elc.read", "elc.write")
+	return g.openClient(t, s), s
+}
+
+func TestDescribeFollowsTheRole(t *testing.T) {
+	on := startGatewayWith(t, writesConfig, nil)
+	g := startGatewayWith(t, writesConfig, presentation.Tools(on.pool, nil))
+	for role, want := range map[string]string{
+		"user": `{"types":[{"actions":["create","update","restore"],"type":"news"},{"actions":["create","update","restore"],"type":"page"},` +
+			`{"actions":["create","update","restore"],"type":"service"},{"actions":["create","update","reorder"],"type":"faq"}]}`,
+		"admin": `{"types":[{"actions":["create","update","restore","delete"],"type":"news"},{"actions":["create","update","restore","delete"],"type":"page"},` +
+			`{"actions":["create","update","restore","delete"],"type":"service"},{"actions":["create","update","reorder","delete"],"type":"faq"}]}`,
+	} {
+		session, _ := g.openWriter(t, role)
+		result, err := callWrite(session, "describe", nil)
+		if err != nil || asJSON(result.StructuredContent) != want {
+			t.Errorf("%s: %v\ngot  %s\nwant %s", role, err, asJSON(result.StructuredContent), want)
+		}
+		for _, contentType := range []string{"news", "page", "service", "faq"} {
+			result, err := callWrite(session, "describe", map[string]any{"type": contentType})
+			if err != nil || result.IsError {
+				t.Fatalf("%s %s: %v %s", role, contentType, err, textOf(result))
+			}
+			out := asJSON(result.StructuredContent)
+			if strings.Contains(out, `"delete"`) != (role == "admin") || strings.Contains(out, "cost") ||
+				strings.Contains(out, `"body":true`) == (contentType == "faq") ||
+				strings.Contains(out, "chu-de:chon-mua") != (contentType == "news" || contentType == "service") {
+				t.Errorf("%s %s: %s", role, contentType, out)
+			}
+		}
+	}
+	session, _ := g.openWriter(t, "user")
+	result, err := callWrite(session, "describe", map[string]any{"type": "lead"})
+	if err != nil || !result.IsError || !strings.HasPrefix(textOf(result), "VALIDATION_ERROR: ") {
+		t.Errorf("lead: %v %s", err, textOf(result))
+	}
+}
