@@ -1,17 +1,21 @@
 package domain
 
 import (
+	"regexp"
 	"strings"
 
 	"golang.org/x/text/unicode/norm"
 )
 
-var maskTexts = []string{"[email ẩn]", "[SĐT ẩn]", "[đã che]", "[số]", "[email]"}
+var (
+	maskTexts     = []string{"[email ẩn]", "[SĐT ẩn]", "[đã che]", "[số]", "[email]"}
+	linkNamedMask = regexp.MustCompile(`(^|[^\\])\[(?:số|email)\]\(`)
+)
 
 func CheckNoMasks(path string, value any) error {
 	switch v := value.(type) {
 	case string:
-		plain := norm.NFC.String(strings.ReplaceAll(v, `\`, ""))
+		plain := strings.ReplaceAll(linkNamedMask.ReplaceAllString(norm.NFC.String(v), "$1("), `\`, "")
 		for _, mask := range maskTexts {
 			if strings.Contains(plain, mask) {
 				return invalid(path + ": có chuỗi " + mask + " do server che dữ liệu, gửi lại sẽ ghi đè chữ thật; chỉ gửi phần không bị che")
