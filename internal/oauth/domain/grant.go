@@ -47,4 +47,8 @@ type AuditEntry struct {
 	Action   string
 	Outcome  string
 	Duration time.Duration
+
+	EntityType string
+	EntityID   string
+	ChangeID   string
 }
