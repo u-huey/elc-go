@@ -129,7 +129,7 @@ type Redirect struct {
 func NewRedirect(from, to, note string, source Source) (*Redirect, error) {
 	fields := map[string][]string{}
 
-	fromPath, err := NormalizePath(from)
+	fromPath, err := PathForWrite(from)
 	if err != nil {
 		fields["from_path"] = firstField(err)
 	} else if fromPath == "/" {
@@ -138,7 +138,7 @@ func NewRedirect(from, to, note string, source Source) (*Redirect, error) {
 		fields["from_path"] = []string{"không thể chuyển hướng đường dẫn hệ thống (/admin, /api, /_next, ảnh...)"}
 	}
 
-	toPath, err := NormalizeTarget(to)
+	toPath, err := TargetForWrite(to)
 	if err != nil {
 		fields["to_path"] = firstField(err)
 	}
@@ -186,9 +186,9 @@ func (r *Redirect) UpdatedAt() time.Time { return r.updatedAt }
 
 // Retarget changes the destination. The caller is responsible for loop checks.
 func (r *Redirect) Retarget(to string) error {
-	toPath, err := NormalizeTarget(to)
+	toPath, err := TargetForWrite(to)
 	if err != nil {
-		return apperr.NewValidationError("validation failed", map[string][]string{"to_path": firstField(err)})
+		return err
 	}
 	if toPath == r.fromPath {
 		return validationErr("to_path", "đích trùng với đường dẫn nguồn")

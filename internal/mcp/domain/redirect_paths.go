@@ -1,16 +1,13 @@
 package domain
 
 import (
+	"errors"
 	"net/url"
-	"regexp"
 	"strings"
 
-	"golang.org/x/text/unicode/norm"
-
+	"github.com/u-huey/elc-go/internal/platform/apperr"
 	redirectdomain "github.com/u-huey/elc-go/internal/redirect/domain"
 )
-
-var encodedByte = regexp.MustCompile(`%[0-9A-Fa-f]{2}`)
 
 func CheckRedirectFrom(raw string) error {
 	if !strings.HasPrefix(raw, "/") {
@@ -35,22 +32,16 @@ func checkRedirectPath(field, raw string) error {
 	if err != nil {
 		return invalid(field + ": không đọc được, kiểm lại khoảng trắng và ký tự lạ")
 	}
-	inSite := strings.HasPrefix(stored, "/")
-	if again, err := redirectdomain.NormalizeTarget(stored); err != nil || again != stored || inSite && encodedByte.MatchString(stored) {
-		return invalid(field + ": ký tự % bị mã hoá nhiều lần, gửi đường dẫn đã giải mã")
+	if strings.HasPrefix(stored, "/") && strings.ContainsAny(raw, "?#") {
+		return invalid(field + ": đường dẫn trong website không nhận ? hay #")
 	}
-	if hasUnsafeURLChar(stored) || inSite && strings.ContainsAny(raw+stored, "?#") {
-		return invalid(field + ": đường dẫn trong website không nhận ?, #, \\ hay ký tự điều khiển, kể cả khi viết dạng %")
-	}
-	if inSite {
-		return CheckComposed(field, stored)
-	}
-	return nil
+	return CheckStoredPath(field, stored)
 }
 
-func CheckComposed(field, path string) error {
-	if norm.NFC.IsNormalString(path) {
-		return nil
+func CheckStoredPath(field, path string) error {
+	var refused *apperr.AppError
+	if errors.As(redirectdomain.CheckStoredPath(field, path), &refused) {
+		return invalid(field + ": " + refused.Fields[field][0])
 	}
-	return invalid(field + ": chữ có dấu phải ở dạng Unicode dựng sẵn (NFC), gõ lại đường dẫn rồi gửi")
+	return nil
 }

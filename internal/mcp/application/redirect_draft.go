@@ -163,7 +163,7 @@ func (r redirectRow) checkUnicodeForms(ctx context.Context, q db.Querier, in Red
 		return nil
 	}
 	if r.live == nil {
-		if err := domain.CheckComposed("from_path", r.path); err != nil {
+		if err := domain.CheckStoredPath("from_path", r.path); err != nil {
 			return err
 		}
 	}

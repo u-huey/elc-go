@@ -399,3 +399,92 @@ func TestSlugChangeWaitsForPublish(t *testing.T) {
 		t.Fatal("slug change still blocked after the publish")
 	}
 }
+
+func TestDraftsKeepOneSpellingOfAPath(t *testing.T) {
+	pool, repo, actor := releasePool(t)
+	ctx := context.Background()
+	const old = r17 + "/ma\u0301y"
+	exec(t, pool, `INSERT INTO redirects (from_path, to_path) VALUES ($1, $2)`, old, old+"-dich")
+	live, err := repo.GetByFrom(ctx, old)
+	if err != nil {
+		t.Fatal(err)
+	}
+	same, note, off := old+"-dich", "ghi chú", false
+	if _, err := application.DraftUpdate(ctx, repo, actor, domain.UpdateRedirectInput{ID: live.ID(), ToPath: &same, Note: &note, IsActive: &off}); err != nil {
+		t.Fatalf("note and switch on an old row: %v", err)
+	}
+	publish(t, repo, actor)
+	if n := countOf(t, pool, `SELECT count(*) FROM redirects WHERE from_path = $1 AND to_path = $2 AND note = $3 AND NOT is_active`, old, same, note); n != 1 {
+		t.Fatal("note and switch were not published")
+	}
+
+	draftCreate(t, repo, actor, r17+"/nhap", "/")
+	for _, to := range []string{"/x-%2561", "/a%3Fx", "/ma\u0301y"} {
+		if _, err := application.DraftUpdate(ctx, repo, actor, domain.UpdateRedirectInput{ID: live.ID(), ToPath: &to}); err == nil {
+			t.Errorf("DraftUpdate accepted %q", to)
+		}
+		if _, err := application.DraftAmend(ctx, repo, actor, r17+"/nhap", domain.UpdateRedirectInput{ToPath: &to}); err == nil {
+			t.Errorf("DraftAmend accepted %q", to)
+		}
+	}
+	to := "/moi?utm=1"
+	if d, err := application.DraftUpdate(ctx, repo, actor, domain.UpdateRedirectInput{ID: live.ID(), ToPath: &to}); err != nil || d.ToPath != "/moi" {
+		t.Errorf("new target on an old row: %+v, %v", d, err)
+	}
+
+	exec(t, pool, `INSERT INTO redirect_drafts (from_path, action, to_path, drafted_by) VALUES ($1, 'upsert', '/', $2)`, old+"-nhap", actor)
+	if _, err := application.PublishDraft(ctx, repo, actor, "", true); err == nil || !strings.Contains(err.Error(), "validation") {
+		t.Errorf("an old draft row must not become a new redirect: %v", err)
+	}
+	if err := application.DiscardDraft(ctx, repo, old+"-nhap"); err != nil {
+		t.Errorf("discard an old draft row: %v", err)
+	}
+	for _, path := range []string{r17 + "/x-%61", r17 + "/a?x"} {
+		exec(t, pool, `INSERT INTO redirect_drafts (from_path, action, to_path, drafted_by) VALUES ($1, 'upsert', '/', $2)`, path, actor)
+		if err := application.DiscardDraft(ctx, repo, path); err != nil || countOf(t, pool, `SELECT count(*) FROM redirect_drafts WHERE from_path = $1`, path) != 0 {
+			t.Errorf("draft row %s was not discarded: %v", path, err)
+		}
+	}
+	if hist, err := application.History(ctx, repo, domain.HistoryFilter{FromPath: old}); err != nil || len(hist) != 2 {
+		t.Errorf("history of an old row: %d, %v", len(hist), err)
+	}
+	publish(t, repo, actor)
+}
+
+func TestPublishRefusesStoredPathsItWouldRewrite(t *testing.T) {
+	pool, repo, actor := releasePool(t)
+	ctx := context.Background()
+	refuse := func(what string) {
+		t.Helper()
+		if _, err := application.PublishDraft(ctx, repo, actor, "", true); err == nil {
+			t.Errorf("%s was published", what)
+		}
+		exec(t, pool, `DELETE FROM redirect_drafts`)
+		exec(t, pool, `DELETE FROM redirects WHERE from_path LIKE $1`, r17+"%")
+	}
+	for _, odd := range []string{r17 + "/x-%61", r17 + "/a?q=1"} {
+		for _, row := range [][2]string{{odd, "/"}, {r17 + "/new", odd}, {r17 + "/live", odd}} {
+			exec(t, pool, `INSERT INTO redirects (from_path, to_path) VALUES ($1, '/')`, r17+"/live")
+			exec(t, pool, `INSERT INTO redirect_drafts (from_path, action, to_path, drafted_by) VALUES ($1, 'upsert', $2, $3)`, row[0], row[1], actor)
+			refuse(row[0] + " -> " + row[1])
+		}
+		for _, row := range [][2]string{{odd, "/"}, {r17 + "/old", odd}} {
+			exec(t, pool, `INSERT INTO redirects (from_path, to_path) VALUES ($1, $2)`, row[0], row[1])
+			draftCreate(t, repo, actor, r17+"/mark", "/")
+			version := publish(t, repo, actor).Version.ID
+			r, err := repo.GetByFrom(ctx, row[0])
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := application.DraftDelete(ctx, repo, actor, r.ID()); err != nil {
+				t.Fatal(err)
+			}
+			publish(t, repo, actor)
+			plan, err := application.RestoreVersion(ctx, repo, actor, version)
+			if err != nil || len(plan.Drafts) != 1 || plan.Drafts[0].FromPath != row[0] || plan.Drafts[0].ToPath != row[1] {
+				t.Fatalf("restore plan: %+v, %v", plan, err)
+			}
+			refuse("restored " + row[0] + " -> " + row[1])
+		}
+	}
+}
