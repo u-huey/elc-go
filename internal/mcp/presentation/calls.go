@@ -40,18 +40,19 @@ func (g callGuard) wrap(next sdk.MethodHandler) sdk.MethodHandler {
 			result := &sdk.CallToolResult{}
 			result.SetError(apperr.NewTooManyRequestsError("quá 60 lần gọi mỗi phút, chờ một phút rồi thử lại"))
 			if attempt == callsPerMinute+1 {
-				g.record(ctx, identity, call.Params.Name, result.GetError(), time.Since(start))
+				g.record(ctx, identity, call.Params.Name, ChangeRef{}, result.GetError(), time.Since(start))
 			}
 			return result, nil
 		}
 		callCtx, cancel := context.WithTimeout(ctx, callTimeout)
 		defer cancel()
+		callCtx, ref := withChangeRef(callCtx)
 		result, err := next(callCtx, method, req)
 		var protocolErr *jsonrpc.Error
 		if err != nil && !errors.As(err, &protocolErr) {
 			err = safeError(err)
 		}
-		g.record(ctx, identity, call.Params.Name, failureOf(result, err), time.Since(start))
+		g.record(ctx, identity, call.Params.Name, *ref, failureOf(result, err), time.Since(start))
 		return result, err
 	}
 }
@@ -91,7 +92,7 @@ func failureOf(result sdk.Result, err error) error {
 	return nil
 }
 
-func (g callGuard) record(ctx context.Context, identity oauthdomain.Identity, tool string, failure error, took time.Duration) {
+func (g callGuard) record(ctx context.Context, identity oauthdomain.Identity, tool string, ref ChangeRef, failure error, took time.Duration) {
 	if !slices.ContainsFunc(g.tools, func(t Tool) bool { return t.name == tool }) {
 		tool = "unknown"
 	}
@@ -111,6 +112,7 @@ func (g callGuard) record(ctx context.Context, identity oauthdomain.Identity, to
 	defer cancel()
 	err := g.access.RecordAudit(ctx, oauthdomain.AuditEntry{
 		UserID: identity.UserID, GrantID: identity.GrantID, Action: tool, Outcome: outcome, Duration: took,
+		EntityType: ref.EntityType, EntityID: ref.EntityID, ChangeID: ref.ChangeID,
 	})
 	if err != nil {
 		g.log.Error("mcp audit failed", zap.String("tool", tool), zap.String("outcome", outcome), zap.Error(err))
