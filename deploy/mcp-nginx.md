@@ -13,7 +13,7 @@ ls /etc/letsencrypt/options-ssl-nginx.conf /etc/letsencrypt/ssl-dhparams.pem
 nginx -T | grep 'listen.*443'
 cp -a /etc/nginx /root/backups/nginx-$(date +%Y%m%d-%H%M%S)
 mkdir -p /var/www/certbot
-sed -n '1,/^}/p' deploy/nginx/mcp.dienmayelc.com.vn > /etc/nginx/sites-available/mcp.dienmayelc.com.vn
+sed -n '/^server/,/^}/{p;/^}/q;}' deploy/nginx/mcp.dienmayelc.com.vn > /etc/nginx/sites-available/mcp.dienmayelc.com.vn
 ln -s ../sites-available/mcp.dienmayelc.com.vn /etc/nginx/sites-enabled/
 nginx -t && systemctl reload nginx
 certbot certonly --webroot -w /var/www/certbot -d mcp.dienmayelc.com.vn --deploy-hook 'systemctl reload nginx'
@@ -22,6 +22,17 @@ nginx -t && systemctl reload nginx
 ```
 
 Kiểm: `https://dienmayelc.com.vn/` trả 200, `https://mcp.dienmayelc.com.vn/brands` trả 404.
+
+## Cập nhật cấu hình đã cài
+
+```sh
+set -e
+cp /etc/nginx/sites-available/mcp.dienmayelc.com.vn /root/backups/mcp.prev
+cp deploy/nginx/mcp.dienmayelc.com.vn /etc/nginx/sites-available/
+nginx -t && systemctl reload nginx
+```
+
+`nginx -t` lỗi thì chép `/root/backups/mcp.prev` về chỗ cũ.
 
 ## Lùi
 
