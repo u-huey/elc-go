@@ -18,6 +18,7 @@ import (
 	newsapplication "github.com/u-huey/elc-go/internal/news/application"
 	pagedomain "github.com/u-huey/elc-go/internal/page/domain"
 	"github.com/u-huey/elc-go/internal/platform/apperr"
+	productapplication "github.com/u-huey/elc-go/internal/product/application"
 	serviceapplication "github.com/u-huey/elc-go/internal/service/application"
 )
 
@@ -39,6 +40,7 @@ func TestWhoMayProposeWhat(t *testing.T) {
 		"category create": everyone, "category update": everyone, "category restore": everyone, "category delete": admins,
 		"group create": everyone, "group update": everyone, "group restore": everyone, "group delete": admins,
 		"attribute create": everyone, "attribute update": everyone, "attribute restore": everyone, "attribute delete": admins,
+		"product update": everyone, "product restore": everyone, "product delete": admins,
 		"faq create": everyone, "faq update": everyone, "faq reorder": everyone, "faq delete": admins,
 	}
 	types := append([]string{"", "user", "changes", "redirect_release", "upload"}, domain.ContentTypes...)
@@ -71,11 +73,16 @@ func TestWriteFieldsMatchWhatTheModulesKeep(t *testing.T) {
 		"category create": categoryapplication.CreateCategoryRequest{}, "category update": categoryapplication.UpdateCategoryRequest{},
 		"group create": groupapplication.CreateGroupRequest{}, "group update": groupapplication.UpdateGroupRequest{},
 		"attribute create": attributeapplication.CreateAttributeDefinitionRequest{}, "attribute update": attributeapplication.UpdateAttributeDefinitionRequest{},
-		"faq create": faqapplication.CreateFAQRequest{}, "faq update": faqapplication.UpdateFAQRequest{},
+		"product update": productapplication.UpdateProductRequest{},
+		"faq create":     faqapplication.CreateFAQRequest{}, "faq update": faqapplication.UpdateFAQRequest{},
 	} {
 		contentType, action, _ := strings.Cut(key, " ")
 		kept := changes.JSONFields(reflect.TypeOf(request))
-		delete(kept, "content")
+		delete(kept, domain.ArticleField(contentType))
+		if contentType == "product" {
+			delete(kept, "options")
+			delete(kept, "variants")
+		}
 		var described []string
 		for _, field := range domain.WriteFields(contentType) {
 			if slices.Contains(field.Actions, action) {
@@ -139,6 +146,10 @@ func TestCheckFieldsIsStrictAtEveryLevel(t *testing.T) {
 		{"group", "update", "group_id", id},
 		{"brand", "update", "logo_url", 1.0},
 		{"brand", "update", "is_hidden", true},
+		{"product", "update", "category_id", ""},
+		{"product", "update", "description", "chữ"},
+		{"product", "update", "attribute_values", list(map[string]any{"value_number": "1"})},
+		{"product", "update", "attribute_values", list(map[string]any{"cost_price": 1.0})},
 	}
 	for _, c := range bad {
 		err := domain.CheckFields(c.contentType, c.action, map[string]any{c.field: c.value})

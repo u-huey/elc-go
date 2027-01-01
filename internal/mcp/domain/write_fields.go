@@ -40,6 +40,7 @@ var (
 
 var writeFields = map[string][]WriteField{
 	"brand": brandFields, "category": categoryFields, "group": groupFields, "attribute": attributeFields,
+	"product": productFields,
 	"news": {
 		{Name: "title", Kind: "text", Actions: onSave, RequiredFor: onCreate, Max: newsdomain.MaxTitleLength},
 		{Name: "slug", Kind: "text", Actions: onSave, RequiredFor: onCreate, Max: newsdomain.MaxSlugLength, Note: "chữ thường, số, gạch ngang"},
@@ -88,5 +89,5 @@ func WriteFields(contentType string) []WriteField {
 }
 
 func HasArticle(contentType string) bool {
-	return slices.Contains([]string{"news", "page", "service", "brand", "category", "group"}, contentType)
+	return slices.Contains([]string{"news", "page", "service", "brand", "category", "group", "product"}, contentType)
 }

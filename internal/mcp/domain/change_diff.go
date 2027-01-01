@@ -18,7 +18,7 @@ const (
 )
 
 var (
-	hiddenKeys         = []string{secretPriceKey, "client_name", "client_consent_note", "testimonial_author", "drafted_by"}
+	hiddenKeys         = []string{secretPriceKey, "client_name", "client_consent_note", "testimonial_author", "drafted_by", "cropVariants"}
 	changeEmailPattern = regexp.MustCompile(`[\p{L}\p{N}._%+-]+@[\p{L}\p{N}.-]+\.\p{L}{2,}`)
 	changePhonePattern = regexp.MustCompile(`(?:\+84|\(0|\b84|\b0)(?:[ .\-()]{0,2}\d){8,10}\b`)
 )

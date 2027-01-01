@@ -11,8 +11,9 @@ import (
 )
 
 var objectKeys = map[string]map[string]string{
-	"image":       {"url": "text", "alt": "text", "caption": "text"},
-	"brief_field": {"key": "text", "label": "text", "kind": "text", "unit": "text", "options": "text[]"},
+	"image":           {"url": "text", "alt": "text", "caption": "text"},
+	"attribute_value": {attributeIDKey: "id", "remove": "boolean", "value_text": "text", "value_number": "number", "value_boolean": "boolean", "value_options": "text[]"},
+	"brief_field":     {"key": "text", "label": "text", "kind": "text", "unit": "text", "options": "text[]"},
 }
 
 func CheckFields(contentType, action string, sent map[string]any) error {
@@ -92,6 +93,9 @@ func matchesKind(kind string, value any) bool {
 		return isText && IsID(text)
 	case "boolean":
 		_, ok := value.(bool)
+		return ok
+	case "number":
+		_, ok := value.(float64)
 		return ok
 	case "integer":
 		number, ok := value.(float64)
