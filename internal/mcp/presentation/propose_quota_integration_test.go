@@ -137,5 +137,8 @@ func TestTheSameCreateIsNeverSentTwice(t *testing.T) {
 	}
 	d.propose(writer, ask("Một?"))
 	d.refuse(writer, "propose", "OPEN_EXISTS", ask(" Một? "))
+	d.refuse(writer, "propose", "OPEN_EXISTS", ask("\t\u00a0Một?\r\n"))
+	d.propose(writer, ask("\u00a0Ba?\r\n\t"))
+	d.refuse(writer, "propose", "OPEN_EXISTS", ask("Ba?"))
 	d.propose(writer, ask("Hai?"))
 }
