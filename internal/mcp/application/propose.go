@@ -35,7 +35,7 @@ func (p Proposer) Propose(ctx context.Context, actor, role string, in Proposal) 
 	if err != nil {
 		return nil, err
 	}
-	in.ID, in.ChangeID, in.Fields = strings.ToLower(in.ID), strings.ToLower(in.ChangeID), domain.LowerIDs(in.Type, in.Fields)
+	in.ID, in.ChangeID, in.Fields = strings.ToLower(in.ID), strings.ToLower(in.ChangeID), domain.NormalizeIDs(in.Type, in.Fields)
 	submit := changesapplication.SubmitInput{
 		EntityType: rule.Entity, EntityID: in.ID, Action: rule.Action, Actor: actor, Via: changes.ViaMCP,
 		Guard: &changesapplication.Guard{ChangeID: in.ChangeID, Version: in.Version, ExpectedUpdatedAt: readAt},

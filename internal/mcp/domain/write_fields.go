@@ -39,7 +39,7 @@ var (
 )
 
 var writeFields = map[string][]WriteField{
-	"brand": brandFields, "category": categoryFields, "group": groupFields,
+	"brand": brandFields, "category": categoryFields, "group": groupFields, "attribute": attributeFields,
 	"news": {
 		{Name: "title", Kind: "text", Actions: onSave, RequiredFor: onCreate, Max: newsdomain.MaxTitleLength},
 		{Name: "slug", Kind: "text", Actions: onSave, RequiredFor: onCreate, Max: newsdomain.MaxSlugLength, Note: "chữ thường, số, gạch ngang"},
