@@ -23,12 +23,23 @@ var productFields = []WriteField{
 	{Name: topicField.Name, Kind: topicField.Kind, Actions: onSave, Note: topicField.Note + "; không nhận nhãn he:, hang: vì suy ra từ danh mục và hãng"},
 	imagesField, featuredField, orderField,
 	{Name: attributeValuesField, Kind: "attribute_value[]", Actions: onSave, Note: "thông số: attribute_definition_id (lấy từ get hoặc find type attribute) và đúng một trong value_number, value_boolean, value_text (text, select), value_options (multiselect) theo data_type; chỉ gửi thông số cần đổi, không nhắc tới là giữ nguyên; bỏ thì gửi remove: true"},
+	{Name: variantsField, Kind: "variant[]", Actions: onSave, RequiredFor: onCreate, Note: variantsNote},
+	{Name: optionsField, Kind: "product_option[]", Actions: onSave, Note: "lựa chọn của sản phẩm: name, values; thay cả danh sách, get trả danh sách hiện tại; giá trị đang được biến thể dùng thì không bỏ được"},
 	metaTitleField, metaDescField,
 }
+
+const variantsNote = "mỗi biến thể nhận theo mpn, chỉ gửi biến thể và trường cần đổi, không nhắc tới là giữ nguyên. " +
+	"mpn mới là thêm biến thể vào cuối, bắt buộc original_price và is_active, không gửi stock_status thì là in_stock; mpn không đổi được. " +
+	"Trường: sku, gtin, is_default (true thì biến thể cũ thôi mặc định), is_component_only, stock_status (in_stock, order_from_supplier, discontinued), " +
+	"original_price, sale_price (đồng, 0 hoặc trống là không có), discount_percent (không tự tính lại khi đổi giá), weight, is_active, " +
+	"option_selections (option_name, value), components (mpn, quantity, role; thay cả danh sách). gtin, sale_price, weight gửi \"\" là xoá trắng. " +
+	"Bỏ biến thể thì gửi mpn và remove: true, cần quyền xoá"
 
 func CompleteProduct(patch map[string]any, shown json.RawMessage) error {
 	var current struct {
 		AttributeValues []map[string]any `json:"attribute_values"`
+		Options         []any            `json:"options"`
+		Variants        []map[string]any `json:"variants"`
 	}
 	if len(shown) > 0 {
 		if err := json.Unmarshal(shown, &current); err != nil {
@@ -42,6 +53,19 @@ func CompleteProduct(patch map[string]any, shown json.RawMessage) error {
 		}
 		patch[attributeValuesField] = values
 	}
+	options, changesOptions := patch[optionsField]
+	sent, changesVariants := patch[variantsField].([]any)
+	if !changesOptions && !changesVariants {
+		return nil
+	}
+	if !changesOptions {
+		options = append([]any{}, current.Options...)
+	}
+	variants, err := completeVariants(sent, current.Variants)
+	if err != nil {
+		return err
+	}
+	patch[optionsField], patch[variantsField] = options, variants
 	return nil
 }
 
@@ -98,9 +122,9 @@ func DropUnchangedTrees(contentType string, current, payload json.RawMessage) (j
 	if !changed(attributeValuesField) {
 		delete(kept, attributeValuesField)
 	}
-	if !changed("options") && !changed("variants") {
-		delete(kept, "options")
-		delete(kept, "variants")
+	if !changed(optionsField) && !changed(variantsField) {
+		delete(kept, optionsField)
+		delete(kept, variantsField)
 	}
 	return json.Marshal(kept)
 }

@@ -129,9 +129,9 @@ var getSources = map[string]string{
 
 const productVariants = `(SELECT jsonb_agg(jsonb_build_object(
 		'mpn', v.mpn, 'sku', v.sku, 'gtin', v.gtin, 'is_default', v.is_default, 'is_active', v.is_active,
-		'stock', v.stock_status, 'original_price', v.original_price, 'sale_price', v.sale_price,
+		'is_component_only', NOT v.is_standalone, 'stock_status', v.stock_status, 'original_price', v.original_price, 'sale_price', v.sale_price,
 		'discount_percent', v.discount_percent, 'weight', v.weight,
-		'options', (SELECT jsonb_object_agg(o.name, ov.value) FROM product_variant_option_values l
+		'option_selections', (SELECT jsonb_agg(jsonb_build_object('option_name', o.name, 'value', ov.value) ORDER BY o.order_index, o.id) FROM product_variant_option_values l
 			JOIN product_option_values ov ON ov.id = l.option_value_id JOIN product_options o ON o.id = ov.option_id
 			WHERE l.variant_id = v.id),
 		'components', (SELECT jsonb_agg(jsonb_build_object('mpn', part.mpn, 'quantity', l.quantity, 'role', l.role) ORDER BY part.mpn)

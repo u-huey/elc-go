@@ -16,6 +16,7 @@ import (
 	faqapplication "github.com/u-huey/elc-go/internal/faq/application"
 	faqinfra "github.com/u-huey/elc-go/internal/faq/infrastructure"
 	groupapplication "github.com/u-huey/elc-go/internal/group/application"
+	"github.com/u-huey/elc-go/internal/mcp/domain"
 	newsapplication "github.com/u-huey/elc-go/internal/news/application"
 	pagedomain "github.com/u-huey/elc-go/internal/page/domain"
 	productapplication "github.com/u-huey/elc-go/internal/product/application"
@@ -24,8 +25,14 @@ import (
 
 var fillWritable = []string{
 	`UPDATE products SET highlights = '{êm}', topic_labels = '{chu-de:chon-mua}', meta_description = 'Mô tả' WHERE slug = 'mcp-doc-san-pham'`,
+	`UPDATE product_variants SET gtin = '8930000000001', weight = 9.5 WHERE mpn = 'MCPDOC25'`,
 	`WITH o AS (INSERT INTO product_options (product_id, name) SELECT id, 'Màu' FROM products WHERE slug = 'mcp-doc-san-pham' RETURNING id)
 		INSERT INTO product_option_values (option_id, value) SELECT id, 'Trắng' FROM o`,
+	`INSERT INTO product_variant_option_values (variant_id, option_value_id) SELECT v.id, ov.id FROM product_variants v, product_option_values ov
+		JOIN product_options o ON o.id = ov.option_id JOIN products p ON p.id = o.product_id WHERE v.mpn = 'MCPDOC25' AND p.slug = 'mcp-doc-san-pham'`,
+	`WITH part AS (INSERT INTO product_variants (product_id, mpn, sku, is_standalone, order_index) SELECT id, 'MCPDOC25-P', 'mcp-doc-part', false, 1
+		FROM products WHERE slug = 'mcp-doc-san-pham' RETURNING id)
+		INSERT INTO product_variant_components (parent_variant_id, component_variant_id, quantity) SELECT v.id, part.id, 2 FROM product_variants v, part WHERE v.mpn = 'MCPDOC25'`,
 	`UPDATE attribute_definitions SET group_label = 'Chung', options = '{a,b}' WHERE code = 'mcp-doc-thuoc-tinh'`,
 	`INSERT INTO category_attribute_definitions (category_id, attribute_definition_id) SELECT c.id, a.id FROM categories c, attribute_definitions a
 		WHERE c.slug = 'mcp-doc-danh-muc' AND a.code = 'mcp-doc-thuoc-tinh'`,
@@ -70,6 +77,13 @@ func TestGetReturnsEveryWritableFieldAndExactTime(t *testing.T) {
 		item := r.open(kind, c.query, c.include...)
 		readable := map[string]any{"title": item["name"], "question": item["name"], "content": item["body"]}
 		if kind == "product" {
+			variants, _ := item["variants"].([]any)
+			variant, _ := variants[0].(map[string]any)
+			for key := range domain.VariantKeys {
+				if variant[key] == nil && key != "remove" {
+					t.Errorf("variant %s can be written but not read: %v", key, variant)
+				}
+			}
 			readable["description"] = item["body"]
 		}
 		for name, value := range item {

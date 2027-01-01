@@ -16,7 +16,8 @@ import (
 )
 
 const productTables = `(SELECT md5(string_agg(x::text, '' ORDER BY id)) FROM products x), (SELECT md5(string_agg(x::text, '' ORDER BY id)) FROM product_variants x),
-	(SELECT md5(string_agg(x::text, '' ORDER BY id)) FROM product_attribute_values x)`
+	(SELECT md5(string_agg(x::text, '' ORDER BY id)) FROM product_attribute_values x),
+	(SELECT md5(string_agg(x::text, '' ORDER BY id)) FROM product_options x), (SELECT md5(string_agg(x::text, '' ORDER BY id)) FROM product_variant_components x)`
 
 func registerProduct(service *changesapplication.Service) {
 	service.Register(productapplication.ProductEntity, productapplication.ProductChanges{

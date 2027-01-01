@@ -18,7 +18,7 @@ var (
 		"attribute", "hp_page", "branch", "contact", "faq", "review", "redirect", "url", "lead",
 	}
 	typesWithoutStatus = []string{"redirect", "url", "lead"}
-	findStatuses       = []string{"", "all", "draft", "published", "deleted"}
+	findStatuses       = []string{"", "all", "draft", "published", "deleted", "archived"}
 )
 
 type FindFilter struct {
@@ -44,7 +44,9 @@ func (f FindFilter) Checked() (FindFilter, error) {
 	case f.Type == "lead" && f.Query != "":
 		return f, invalid("khách liên hệ không tìm theo từ khoá, bỏ query")
 	case !slices.Contains(findStatuses, f.Status):
-		return f, invalid("status phải là draft, published, deleted hoặc all")
+		return f, invalid("status phải là draft, published, deleted, archived hoặc all")
+	case f.Status == "archived" && f.Type != "product":
+		return f, invalid("status archived chỉ dùng cho product")
 	case slices.Contains(typesWithoutStatus, f.Type) && f.Status != "" && f.Status != "all":
 		return f, invalid(f.Type + " không lọc theo status, bỏ status")
 	case f.Limit < 1 || f.Limit > maxFound:
