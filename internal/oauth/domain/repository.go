@@ -1,0 +1,11 @@
+package domain
+
+import "context"
+
+type Repository interface {
+	CreateGrant(ctx context.Context, grant Grant) (id string, err error)
+	RevokeGrant(ctx context.Context, id string, reason RevokeReason) error
+	AddToken(ctx context.Context, token Token) error
+	IdentityByAccessToken(ctx context.Context, tokenHash string) (*Identity, error)
+	AddAudit(ctx context.Context, entry AuditEntry) error
+}

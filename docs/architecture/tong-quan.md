@@ -71,7 +71,7 @@ Code chia theo **module nghiệp vụ** (`internal/<module>`), mỗi module có 
 | `area:content` | news, page, hp-page, faq, contact, branch, service, project, review, contentvar |
 | `area:leads` | inquiry, event, adsconversion, recently-viewed |
 | `area:seo` | redirect (bảng `urls`, sitemap, luồng định tuyến) |
-| `area:auth` | auth (đăng nhập, vai trò, liên kết Zalo) |
+| `area:auth` | auth (đăng nhập, vai trò, liên kết Zalo), oauth (kết nối AI qua MCP) |
 | `area:platform` | platform, upload, settings |
 
 (Bảng đầy đủ và quy ước label: `CONTRIBUTING.md`.)

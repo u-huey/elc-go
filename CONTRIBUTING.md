@@ -36,7 +36,7 @@ Dùng chung cho `elc-go` và `elc-temp`. Mỗi issue có **một type**, **ít n
 | `area:content` | news, page, hp-page, faq, contact, branch, service, project, review, contentvar |
 | `area:leads` | inquiry, event, adsconversion, recently-viewed |
 | `area:seo` | redirect, urls, mcp; cả sitemap, llms.txt, `platform/seo` |
-| `area:auth` | auth, admin-users |
+| `area:auth` | auth, admin-users, oauth |
 | `area:platform` | changes, platform, upload, settings, dashboard (code dùng chung) |
 | `area:ops` | CI, VPS, quy trình |
 | `area:ui` | design system, component dùng chung |
