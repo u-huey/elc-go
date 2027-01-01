@@ -23,7 +23,7 @@ type RequestRepository interface {
 	IsStaff(ctx context.Context, userID string) (bool, error)
 	AddRequest(ctx context.Context, request AuthRequest, ttl time.Duration, maxPending int) (id string, err error)
 	PendingRequest(ctx context.Context, id string) (*PendingRequest, error)
-	ApproveRequest(ctx context.Context, id, userID, codeHash string, codeTTL time.Duration) (*AuthRequest, error)
+	ApproveRequest(ctx context.Context, id, userID string, scopes []string, codeHash string, codeTTL time.Duration) (*AuthRequest, error)
 	DenyRequest(ctx context.Context, id, userID string) (*AuthRequest, error)
 }
 
