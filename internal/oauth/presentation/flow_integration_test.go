@@ -4,6 +4,8 @@ package presentation
 
 import (
 	"context"
+	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -17,6 +19,7 @@ import (
 	"github.com/u-huey/elc-go/internal/oauth/application"
 	"github.com/u-huey/elc-go/internal/oauth/infrastructure"
 	"github.com/u-huey/elc-go/internal/platform/db"
+	"github.com/u-huey/elc-go/internal/platform/httpserver"
 )
 
 const (
@@ -29,6 +32,16 @@ type flow struct {
 	t      *testing.T
 	tx     pgx.Tx
 	server http.Handler
+	userID string
+}
+
+type userIDAsToken struct{}
+
+func (userIDAsToken) Verify(token string) (httpserver.Claims, error) {
+	if token == "invalid" {
+		return httpserver.Claims{}, errors.New("invalid")
+	}
+	return httpserver.Claims{UserID: token, Role: "admin"}, nil
 }
 
 func newFlow(t *testing.T) *flow {
@@ -46,6 +59,10 @@ func newFlow(t *testing.T) *flow {
 	t.Cleanup(func() { _ = tx.Rollback(ctx) })
 
 	f := &flow{t: t, tx: tx}
+	if err := tx.QueryRow(ctx, `INSERT INTO users (email, password_hash, name, role)
+		VALUES ('mcp-flow@example.com', 'hash', 'Nhân viên', 'user') RETURNING id`).Scan(&f.userID); err != nil {
+		t.Fatalf("seed user: %v", err)
+	}
 	f.exec(`INSERT INTO mcp_clients (client_id, source, name, redirect_uris) VALUES
 		('client-1', 'dcr', 'Claude Code', ARRAY['http://localhost/callback']),
 		('client-2', 'dcr', 'App khác', ARRAY['http://localhost/callback'])`)
@@ -54,8 +71,10 @@ func newFlow(t *testing.T) *flow {
 	repo := infrastructure.NewRepository(tx)
 	clients := application.NewClients(repo, infrastructure.NewDocumentFetcher())
 	authorize := application.NewAuthorize(config, clients, repo)
+	consent := application.NewConsent(config, repo)
 	router := chi.NewRouter()
 	RegisterRoutes(router, NewHandler(config, clients, authorize))
+	RegisterConsentRoutes(router, NewConsentHandler(consent), userIDAsToken{})
 	f.server = router
 	return f
 }
@@ -93,6 +112,58 @@ func (f *flow) requestID() string {
 	return id
 }
 
+func (f *flow) admin(method, path, token string) (status int, body map[string]any) {
+	f.t.Helper()
+	r := httptest.NewRequest(method, "/admin/mcp/requests/"+path, nil)
+	r.Header.Set("Authorization", "Bearer "+token)
+	w := httptest.NewRecorder()
+	f.server.ServeHTTP(w, r)
+	if err := json.Unmarshal(w.Body.Bytes(), &body); err != nil {
+		f.t.Fatalf("%s %s: status %d, body %q", method, path, w.Code, w.Body)
+	}
+	return w.Code, body
+}
+
+func (f *flow) callbackParams(body map[string]any) url.Values {
+	f.t.Helper()
+	raw, _ := body["redirect_url"].(string)
+	u, err := url.Parse(raw)
+	if err != nil || !strings.HasPrefix(raw, callback+"?") {
+		f.t.Fatalf("redirect_url = %q", raw)
+	}
+	return u.Query()
+}
+
+func TestStaffApprovesOnce(t *testing.T) {
+	f := newFlow(t)
+	id := f.requestID()
+
+	status, shown := f.admin(http.MethodGet, id, f.userID)
+	if status != 200 || shown["client_name"] != "Claude Code" || shown["redirect_host"] != "localhost:3118" ||
+		shown["expires_at"] == nil || len(shown["scopes"].([]any)) != 1 {
+		t.Fatalf("show: %d %v", status, shown)
+	}
+	status, body := f.admin(http.MethodPost, id+"/approve", f.userID)
+	params := f.callbackParams(body)
+	if status != 200 || params.Get("code") == "" || params.Get("state") != "s t&1" || params.Get("iss") != issuer {
+		t.Fatalf("approve: %d %v", status, body)
+	}
+	for _, again := range []string{"/approve", "/deny"} {
+		if status, body := f.admin(http.MethodPost, id+again, f.userID); status != 404 || body["code"] != "NOT_FOUND" {
+			t.Fatalf("second answer %s: %d %v", again, status, body)
+		}
+	}
+}
+
+func TestStaffDenies(t *testing.T) {
+	f := newFlow(t)
+	status, body := f.admin(http.MethodPost, f.requestID()+"/deny", f.userID)
+	params := f.callbackParams(body)
+	if status != 200 || params.Get("error") != "access_denied" || params.Has("code") || params.Get("iss") != issuer {
+		t.Fatalf("deny: %d %v", status, body)
+	}
+}
+
 func TestAuthorizeNeverRedirectsToUnknownAddress(t *testing.T) {
 	f := newFlow(t)
 	for name, change := range map[string]map[string]string{
@@ -128,6 +199,36 @@ func TestAuthorizeReturnsErrorsToClient(t *testing.T) {
 			location.Query().Get("iss") != issuer || location.Query().Get("state") != "s t&1" {
 			t.Errorf("%s: status %d, location %s", name, w.Code, location)
 		}
+	}
+}
+
+func TestAnsweringRefused(t *testing.T) {
+	for name, c := range map[string]struct {
+		prepare string
+		status  int
+		code    string
+	}{
+		"member":   {"UPDATE users SET role = 'member' WHERE id = $1", 403, "FORBIDDEN"},
+		"disabled": {"UPDATE users SET status = 'disabled' WHERE id = $1", 403, "FORBIDDEN"},
+		"expired":  {"UPDATE mcp_auth_requests SET expires_at = now() WHERE $1::uuid IS NOT NULL", 404, "NOT_FOUND"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := newFlow(t)
+			id := f.requestID()
+			f.exec(c.prepare, f.userID)
+			for _, call := range [][2]string{{"GET", ""}, {"POST", "/approve"}, {"POST", "/deny"}} {
+				if status, body := f.admin(call[0], id+call[1], f.userID); status != c.status || body["code"] != c.code {
+					t.Errorf("%s %s: %d %v", call[0], call[1], status, body)
+				}
+			}
+		})
+	}
+	f := newFlow(t)
+	if status, body := f.admin("GET", "r1", f.userID); status != 404 || body["code"] != "NOT_FOUND" {
+		t.Errorf("malformed id: %d %v", status, body)
+	}
+	if status, _ := f.admin("POST", f.requestID()+"/approve", "invalid"); status != 401 {
+		t.Errorf("no login: %d", status)
 	}
 }
 

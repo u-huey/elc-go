@@ -6,7 +6,10 @@ import (
 	"time"
 )
 
-const RequestTTL = 10 * time.Minute
+const (
+	RequestTTL = 10 * time.Minute
+	CodeTTL    = time.Minute
+)
 
 var challengePattern = regexp.MustCompile(`^[A-Za-z0-9_-]{43}$`)
 
@@ -16,6 +19,13 @@ type AuthRequest struct {
 	State         string
 	Scopes        []string
 	CodeChallenge string
+}
+
+type PendingRequest struct {
+	ClientName  string
+	RedirectURI string
+	Scopes      []string
+	ExpiresAt   time.Time
 }
 
 func ValidChallenge(challenge, method string) bool {
@@ -37,4 +47,12 @@ func (r AuthRequest) Callback(issuer string, params map[string]string) string {
 	query.Set("iss", issuer)
 	u.RawQuery = query.Encode()
 	return u.String()
+}
+
+func RedirectHost(redirectURI string) string {
+	u, err := url.Parse(redirectURI)
+	if err != nil {
+		return ""
+	}
+	return u.Host
 }
