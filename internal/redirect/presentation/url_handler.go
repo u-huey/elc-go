@@ -92,5 +92,5 @@ func (h *URLHandler) Decide(w http.ResponseWriter, r *http.Request) {
 		httpserver.WriteError(w, apperr.NewValidationError("invalid JSON body", nil))
 		return
 	}
-	changespresentation.Submit(w, r, h.changes, URLDecisionEntity, changesdomain.ActionUpdate, URLDecisionID(req.Path), req)
+	changespresentation.Submit(w, r, h.changes, URLDecisionEntity, changesdomain.ActionUpdate, domain.URLDecisionID(req.Path), req)
 }
