@@ -132,7 +132,7 @@ var getSources = map[string]string{
 				'order_index', x.order_index) AS details
 		FROM faqs x`,
 	"review":   `SELECT x.id::text AS id, ` + nothingElse + `, '{}'::jsonb AS details FROM reviews x`,
-	"redirect": `SELECT x.id::text AS id, ` + nothingElse + `, jsonb_build_object('note', x.note) AS details FROM redirects x`,
+	"redirect": redirectDetails,
 	"url": `
 		SELECT x.path AS id, ` + nothingElse + `,
 			jsonb_build_object('updated_at', to_char(x.changed_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'),

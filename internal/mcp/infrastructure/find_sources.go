@@ -97,11 +97,8 @@ var findSources = map[string]findSource{
 		FROM reviews x
 		LEFT JOIN products p ON p.id = x.product_id LEFT JOIN projects j ON j.id = x.project_id
 		LEFT JOIN services s ON s.id = x.service_id LEFT JOIN news n ON n.id = x.news_id`},
-	"redirect": {"updated_at", `
-		SELECT x.id::text AS id, 'redirects' AS tbl, x.from_path AS name, NULL::text AS state,
-			x.updated_at AS dated, concat_ws(' ', x.from_path, x.to_path) AS search,
-			jsonb_build_object('to', x.to_path, 'active', x.is_active, 'source', x.source) AS extra
-		FROM redirects x`},
+	"redirect":         {"updated_at", redirectSource},
+	"redirect_release": {"updated_at", releaseSource},
 	"url": {"changed_at", `
 		SELECT x.path AS id, 'urls' AS tbl, NULL::text AS name, x.status AS state,
 			x.changed_at AS dated, x.path AS search,
