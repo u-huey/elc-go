@@ -22,7 +22,7 @@ func CheckFields(contentType, action string, sent map[string]any) error {
 		if i < 0 || !slices.Contains(fields[i].Actions, action) {
 			return invalid(fmt.Sprintf("%s: %s %s không nhận trường này, dùng describe để xem", name, action, contentType))
 		}
-		if fields[i].clearableID() && action == actionUpdate && sent[name] == "" {
+		if fields[i].clearable() && action == actionUpdate && sent[name] == "" {
 			continue
 		}
 		if err := checkKind(name, fields[i].Kind, sent[name]); err != nil {
@@ -104,19 +104,19 @@ func IsID(text string) bool {
 	return len(text) == 36 && uuid.Validate(text) == nil
 }
 
-func WithoutClearedIDs(contentType string, sent map[string]any) map[string]any {
+func WithoutCleared(contentType string, sent map[string]any) map[string]any {
 	kept := maps.Clone(sent)
 	for _, field := range writeFields[contentType] {
-		if field.clearableID() && kept[field.Name] == "" {
+		if field.clearable() && kept[field.Name] == "" {
 			delete(kept, field.Name)
 		}
 	}
 	return kept
 }
 
-func NullClearedIDs(contentType string, patch map[string]any) {
+func NullCleared(contentType string, patch map[string]any) {
 	for _, field := range writeFields[contentType] {
-		if field.clearableID() && patch[field.Name] == "" {
+		if field.clearable() && patch[field.Name] == "" {
 			patch[field.Name] = nil
 		}
 	}

@@ -13,7 +13,7 @@ func (p Proposer) create(ctx context.Context, in Proposal, from startingPoint) (
 	if from.open != nil {
 		old = from.open.Payload
 	}
-	patch, err := p.patch(old, in, from.open != nil)
+	patch, err := p.patch(old, in, from)
 	if err != nil {
 		return nil, err
 	}
@@ -33,19 +33,18 @@ func (p Proposer) create(ctx context.Context, in Proposal, from startingPoint) (
 }
 
 func (p Proposer) update(rule domain.WriteRule, in Proposal, from startingPoint) (json.RawMessage, error) {
-	old, shown := from.current, from.current
+	shown := from.current
 	if from.open != nil {
 		var err error
-		old = from.open.Payload
-		if shown, err = overlay(from.current, old); err != nil {
+		if shown, err = overlay(from.current, from.open.Payload); err != nil {
 			return nil, err
 		}
 	}
-	patch, err := p.patch(shown, in, from.open != nil)
+	patch, err := p.patch(shown, in, from)
 	if err != nil {
 		return nil, err
 	}
-	payload, err := p.Changes.Merge(rule.Entity, rule.Action, old, patch)
+	payload, err := p.Changes.Merge(rule.Entity, rule.Action, shown, patch)
 	if err != nil {
 		return nil, err
 	}
@@ -59,6 +58,7 @@ func createKey(contentType string, payload json.RawMessage) (map[string]string, 
 	var item struct {
 		Slug      string `json:"slug"`
 		Code      string `json:"code"`
+		BrandID   string `json:"brand_id"`
 		OwnerType string `json:"owner_type"`
 		OwnerID   string `json:"owner_id"`
 		Question  string `json:"question"`
@@ -71,6 +71,8 @@ func createKey(contentType string, payload json.RawMessage) (map[string]string, 
 		return map[string]string{"owner_type": item.OwnerType, "owner_id": item.OwnerID, "question": item.Question}, nil
 	case "attribute":
 		return map[string]string{"code": item.Code}, nil
+	case "product_line":
+		return map[string]string{"brand_id": item.BrandID, "code": item.Code}, nil
 	}
 	return map[string]string{"slug": item.Slug}, nil
 }
@@ -83,7 +85,7 @@ func checkChanged(old, payload json.RawMessage) error {
 	return err
 }
 
-func (p Proposer) patch(shown json.RawMessage, in Proposal, editsOpen bool) (json.RawMessage, error) {
+func (p Proposer) patch(shown json.RawMessage, in Proposal, from startingPoint) (json.RawMessage, error) {
 	patch := map[string]any{}
 	maps.Copy(patch, in.Fields)
 	if images, sent := patch["images"]; sent {
@@ -94,8 +96,11 @@ func (p Proposer) patch(shown json.RawMessage, in Proposal, editsOpen bool) (jso
 	if err := domain.CheckImageURLs(in.Type, patch, shown, p.ImageBase); err != nil {
 		return nil, err
 	}
-	domain.NullClearedIDs(in.Type, patch)
-	body, err := p.article(shown, in, editsOpen)
+	if err := domain.KeepIDOrder(in.Type, patch, shown, from.current); err != nil {
+		return nil, err
+	}
+	domain.NullCleared(in.Type, patch)
+	body, err := p.article(shown, in, from.open != nil)
 	if err != nil {
 		return nil, invalid("bài viết: " + err.Error())
 	}

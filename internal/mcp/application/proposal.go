@@ -53,7 +53,7 @@ func (p Proposal) check(rule domain.WriteRule) (readAt time.Time, err error) {
 	}
 	fields := p.Fields
 	if creates && edits {
-		fields = domain.WithoutClearedIDs(p.Type, fields)
+		fields = domain.WithoutCleared(p.Type, fields)
 	}
 	if err := domain.CheckFields(p.Type, p.Action, fields); err != nil {
 		return readAt, err

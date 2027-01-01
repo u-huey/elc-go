@@ -15,7 +15,7 @@ const (
 var (
 	ContentTypes = []string{
 		"news", "page", "service", "project", "project_type", "product", "product_line", "brand", "category", "group",
-		"attribute", "hp_page", "branch", "contact", "faq", "review", "redirect", "url", "lead",
+		"attribute", "hp_page", "catalog_page", "branch", "contact", "faq", "review", "redirect", "url", "lead",
 	}
 	typesWithoutStatus = []string{"redirect", "url", "lead"}
 	findStatuses       = []string{"", "all", "draft", "published", "deleted"}

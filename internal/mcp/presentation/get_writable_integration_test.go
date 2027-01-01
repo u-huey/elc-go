@@ -16,12 +16,20 @@ import (
 	faqapplication "github.com/u-huey/elc-go/internal/faq/application"
 	faqinfra "github.com/u-huey/elc-go/internal/faq/infrastructure"
 	groupapplication "github.com/u-huey/elc-go/internal/group/application"
+	hppageapplication "github.com/u-huey/elc-go/internal/hp-page/application"
 	newsapplication "github.com/u-huey/elc-go/internal/news/application"
 	pagedomain "github.com/u-huey/elc-go/internal/page/domain"
+	productapplication "github.com/u-huey/elc-go/internal/product/application"
 	serviceapplication "github.com/u-huey/elc-go/internal/service/application"
 )
 
 var fillWritable = []string{
+	`UPDATE product_lines SET description = 'Tả', mpn_prefixes = '{FT}', category_id = (SELECT id FROM categories WHERE slug = 'mcp-doc-danh-muc') WHERE code = 'mcp-doc-dong'`,
+	`UPDATE hp_pages SET image_url = 'https://cdn.example.com/hp.webp', meta_title = 'SEO', meta_description = 'Mô tả', attribute_code = 'hp', attribute_values = '{1 HP}',
+		category_ids = ARRAY(SELECT id FROM categories WHERE slug = 'mcp-doc-danh-muc'), brand_ids = ARRAY(SELECT id FROM brands WHERE slug = 'mcp-doc-hang'),
+		content = '{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"Thân"}]}]}' WHERE slug = 'mcp-doc-cong-suat'`,
+	`UPDATE product_catalog_page SET meta_title = 'SEO', meta_description = 'Mô tả',
+		content = '{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"Thân"}]}]}'`,
 	`UPDATE attribute_definitions SET group_label = 'Chung', options = '{a,b}' WHERE code = 'mcp-doc-thuoc-tinh'`,
 	`INSERT INTO category_attribute_definitions (category_id, attribute_definition_id) SELECT c.id, a.id FROM categories c, attribute_definitions a
 		WHERE c.slug = 'mcp-doc-danh-muc' AND a.code = 'mcp-doc-thuoc-tinh'`,
@@ -44,6 +52,7 @@ var fillWritable = []string{
 
 func TestGetReturnsEveryWritableFieldAndExactTime(t *testing.T) {
 	r := startReader(t, "user")
+	t.Cleanup(func() { r.gateway.exec(t, emptyCatalogPage) })
 	for _, statement := range fillWritable {
 		r.gateway.exec(t, statement)
 	}
@@ -53,14 +62,17 @@ func TestGetReturnsEveryWritableFieldAndExactTime(t *testing.T) {
 		query   string
 		include []string
 	}{
-		"news":      {newsapplication.UpdateNewsRequest{}, "news", "mcpdoc da dang", []string{"body", "seo", "images"}},
-		"page":      {pagedomain.UpdatePageInput{}, "pages", "mcpdoc", []string{"body", "seo"}},
-		"service":   {serviceapplication.UpdateServiceRequest{}, "services", "mcpdoc", []string{"body", "seo", "images"}},
-		"attribute": {attributeapplication.CreateAttributeDefinitionRequest{}, "attribute_definitions", "mcpdoc", []string{}},
-		"brand":     {brandapplication.UpdateBrandRequest{}, "brands", "mcpdoc", []string{"body", "seo"}},
-		"category":  {categoryapplication.UpdateCategoryRequest{}, "categories", "mcpdoc", []string{"body", "seo"}},
-		"group":     {groupapplication.UpdateGroupRequest{}, "group_categories", "mcpdoc", []string{"body", "seo"}},
-		"faq":       {faqapplication.CreateFAQRequest{}, "faqs", "mcpdoc", []string{}},
+		"news":         {newsapplication.UpdateNewsRequest{}, "news", "mcpdoc da dang", []string{"body", "seo", "images"}},
+		"page":         {pagedomain.UpdatePageInput{}, "pages", "mcpdoc", []string{"body", "seo"}},
+		"service":      {serviceapplication.UpdateServiceRequest{}, "services", "mcpdoc", []string{"body", "seo", "images"}},
+		"attribute":    {attributeapplication.CreateAttributeDefinitionRequest{}, "attribute_definitions", "mcpdoc", []string{}},
+		"brand":        {brandapplication.UpdateBrandRequest{}, "brands", "mcpdoc", []string{"body", "seo"}},
+		"category":     {categoryapplication.UpdateCategoryRequest{}, "categories", "mcpdoc", []string{"body", "seo"}},
+		"group":        {groupapplication.UpdateGroupRequest{}, "group_categories", "mcpdoc", []string{"body", "seo"}},
+		"product_line": {productapplication.ProductLineCreate{}, "product_lines", "mcpdoc", []string{}},
+		"hp_page":      {hppageapplication.UpdateHpPageRequest{}, "hp_pages", "mcpdoc", []string{"body", "seo"}},
+		"catalog_page": {productapplication.UpdateCatalogPageRequest{}, "product_catalog_page", "", []string{"body", "seo"}},
+		"faq":          {faqapplication.CreateFAQRequest{}, "faqs", "mcpdoc", []string{}},
 	} {
 		item := r.open(kind, c.query, c.include...)
 		readable := map[string]any{"title": item["name"], "question": item["name"], "content": item["body"]}
@@ -77,7 +89,7 @@ func TestGetReturnsEveryWritableFieldAndExactTime(t *testing.T) {
 		}
 
 		var stored time.Time
-		if err := r.gateway.pool.QueryRow(context.Background(), "SELECT updated_at FROM "+c.table+" WHERE id = $1", item["id"]).Scan(&stored); err != nil {
+		if err := r.gateway.pool.QueryRow(context.Background(), "SELECT updated_at FROM "+c.table+" x WHERE COALESCE(to_jsonb(x)->>'id', $1) = $1", item["id"]).Scan(&stored); err != nil {
 			t.Fatal(err)
 		}
 		shown, _ := item["updated_at"].(string)

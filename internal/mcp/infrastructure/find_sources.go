@@ -1,5 +1,7 @@
 package infrastructure
 
+import productapplication "github.com/u-huey/elc-go/internal/product/application"
+
 type findSource struct {
 	dateField string
 	sql       string
@@ -67,6 +69,10 @@ var findSources = map[string]findSource{
 		SELECT x.id::text AS id, 'hp_pages' AS tbl, x.name AS name, ` + catalogState + ` AS state,
 			x.updated_at AS dated, x.name AS search, '{}'::jsonb AS extra
 		FROM hp_pages x`},
+	"catalog_page": {"updated_at", `
+		SELECT '` + productapplication.CatalogPageID + `' AS id, 'product_catalog_page' AS tbl, 'Trang Tất cả sản phẩm' AS name, 'published' AS state,
+			x.updated_at AS dated, 'Trang Tất cả sản phẩm' AS search, '{}'::jsonb AS extra
+		FROM product_catalog_page x`},
 	"branch": {"updated_at", `
 		SELECT x.id::text AS id, 'branches' AS tbl, x.name AS name, ` + publishState + ` AS state,
 			x.updated_at AS dated, concat_ws(' ', x.name, x.address) AS search,
