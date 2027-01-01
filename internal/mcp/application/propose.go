@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"maps"
 	"net/http"
 	"strings"
 	"time"
@@ -36,99 +35,63 @@ func (p Proposer) Propose(ctx context.Context, actor, role string, in Proposal) 
 	if err != nil {
 		return nil, err
 	}
-	in.ID, in.Fields = strings.ToLower(in.ID), domain.LowerIDs(in.Type, in.Fields)
-	guard := &changesapplication.Guard{ExpectedUpdatedAt: readAt}
-	payload, err := p.payload(ctx, rule, in, guard)
+	in.ID, in.ChangeID, in.Fields = strings.ToLower(in.ID), strings.ToLower(in.ChangeID), domain.LowerIDs(in.Type, in.Fields)
+	submit := changesapplication.SubmitInput{
+		EntityType: rule.Entity, EntityID: in.ID, Action: rule.Action, Actor: actor, Via: changes.ViaMCP,
+		Guard: &changesapplication.Guard{ChangeID: in.ChangeID, Version: in.Version, ExpectedUpdatedAt: readAt},
+	}
+	from, err := p.start(ctx, rule, submit)
 	if err != nil {
 		return nil, err
 	}
-	change, err := p.Changes.Submit(ctx, changesapplication.SubmitInput{
-		EntityType: rule.Entity, EntityID: in.ID, Action: rule.Action, Payload: payload, Actor: actor,
-		Via: changes.ViaMCP, Guard: guard,
-	})
+	if submit.Payload, err = p.payload(ctx, rule, in, from, submit.Guard); err != nil {
+		return nil, err
+	}
+	change, err := p.Changes.Submit(ctx, submit)
 	return change, p.explain(ctx, err)
 }
 
-func (p Proposer) payload(ctx context.Context, rule domain.WriteRule, in Proposal, guard *changesapplication.Guard) (payload json.RawMessage, err error) {
+type startingPoint struct {
+	open    *changes.Change
+	current json.RawMessage
+}
+
+func (p Proposer) start(ctx context.Context, rule domain.WriteRule, submit changesapplication.SubmitInput) (from startingPoint, err error) {
+	if submit.Guard.ChangeID != "" {
+		if from.open, err = p.Changes.Editable(ctx, submit); err != nil {
+			return from, err
+		}
+		from.current = from.open.Before
+	} else if rule.Action != changes.ActionCreate {
+		current, err := p.Changes.Current(ctx, rule.Entity, submit.EntityID)
+		if err != nil {
+			return from, err
+		}
+		from.current = current.Data
+	}
+	if rule.Action == changes.ActionCreate || rule.Name == domain.ActionReorder {
+		return from, nil
+	}
+	return from, checkReadAt(from.current, submit.Guard.ExpectedUpdatedAt)
+}
+
+func (p Proposer) payload(ctx context.Context, rule domain.WriteRule, in Proposal, from startingPoint, guard *changesapplication.Guard) (payload json.RawMessage, err error) {
 	switch rule.Name {
-	case domain.ActionReorder:
-		payload, guard.ExpectedIDs, err = p.newOrder(ctx, in)
-		return payload, err
-	case string(changes.ActionUpdate):
-		return p.update(ctx, rule, in, guard.ExpectedUpdatedAt)
 	case string(changes.ActionCreate):
-		if in.Type == "faq" {
-			if err := p.checkOwner(ctx, in.Fields); err != nil {
-				return nil, err
-			}
-		}
-		return p.draft(nil, in)
-	case string(changes.ActionDelete):
-		if in.Type == "faq" {
-			return nil, p.confirmQuestion(ctx, in)
-		}
+		return p.create(ctx, in, from)
+	case string(changes.ActionUpdate):
+		return p.update(rule, in, from)
+	case domain.ActionReorder:
+		payload, guard.ExpectedIDs, err = newOrder(in, from)
+		return payload, err
+	}
+	if from.open != nil && from.open.Status == changes.StatusPending {
+		return nil, errNoChange
+	}
+	if in.Type == "faq" {
+		return nil, confirmQuestion(in, from.current)
 	}
 	return nil, nil
-}
-
-func (p Proposer) update(ctx context.Context, rule domain.WriteRule, in Proposal, readAt time.Time) (json.RawMessage, error) {
-	current, err := p.Changes.Current(ctx, rule.Entity, in.ID)
-	if err != nil {
-		return nil, err
-	}
-	if err := checkReadAt(current.Data, readAt); err != nil {
-		return nil, err
-	}
-	patch, err := p.draft(current.Data, in)
-	if err != nil {
-		return nil, err
-	}
-	payload, err := p.Changes.Merge(rule.Entity, rule.Action, current.Data, patch)
-	if err != nil {
-		return nil, err
-	}
-	changed, err := domain.DiffChange(current.Data, payload)
-	if err == nil && len(changed) == 0 {
-		err = errNoChange
-	}
-	return payload, err
-}
-
-func (p Proposer) draft(base json.RawMessage, in Proposal) (json.RawMessage, error) {
-	patch := map[string]any{}
-	maps.Copy(patch, in.Fields)
-	if images, sent := patch["images"]; sent {
-		if err := domain.CompleteImages(images, base, p.ImageBase); err != nil {
-			return nil, err
-		}
-	}
-	if patch["category_id"] == "" {
-		patch["category_id"] = nil
-	}
-	body, err := p.article(base, in)
-	if err != nil {
-		return nil, invalid("bài viết: " + err.Error())
-	}
-	if body != nil {
-		patch["content"] = body
-	}
-	return json.Marshal(patch)
-}
-
-func (p Proposer) article(base json.RawMessage, in Proposal) (json.RawMessage, error) {
-	if in.Body != "" {
-		return domain.BodyFromMarkdown(in.Body, p.ImageBase)
-	}
-	if len(in.BodyEdits) == 0 {
-		return nil, nil
-	}
-	var item struct {
-		Content json.RawMessage `json:"content"`
-	}
-	if err := json.Unmarshal(base, &item); err != nil {
-		return nil, err
-	}
-	return domain.ApplyBodyEdits(item.Content, in.BodyEdits, p.ImageBase)
 }
 
 func checkReadAt(current json.RawMessage, readAt time.Time) error {

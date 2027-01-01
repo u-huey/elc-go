@@ -22,6 +22,14 @@ func (in SubmitInput) editsChange() bool {
 	return in.Guard != nil && in.Guard.ChangeID != ""
 }
 
+func (s *Service) Editable(ctx context.Context, in SubmitInput) (c *domain.Change, err error) {
+	err = s.store.InTx(ctx, func(repo domain.Repository, q db.Querier) error {
+		c, err = s.editable(ctx, repo, q, in, false)
+		return err
+	})
+	return c, err
+}
+
 func (s *Service) editable(ctx context.Context, repo domain.Repository, q db.Querier, in SubmitInput, lock bool) (*domain.Change, error) {
 	c, err := s.find(ctx, repo, in.Guard.ChangeID, lock)
 	if err != nil {

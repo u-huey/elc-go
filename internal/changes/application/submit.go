@@ -67,11 +67,7 @@ func (s *Service) Submit(ctx context.Context, in SubmitInput) (*domain.Change, e
 
 func (s *Service) targetID(ctx context.Context, in SubmitInput) (string, error) {
 	if in.editsChange() {
-		var current *domain.Change
-		err := s.store.InTx(ctx, func(repo domain.Repository, q db.Querier) (err error) {
-			current, err = s.editable(ctx, repo, q, in, false)
-			return err
-		})
+		current, err := s.Editable(ctx, in)
 		if err != nil {
 			return "", err
 		}
@@ -88,12 +84,16 @@ func (s *Service) targetID(ctx context.Context, in SubmitInput) (string, error) 
 }
 
 func (s *Service) lockOpen(ctx context.Context, repo domain.Repository, q db.Querier, in SubmitInput) (*domain.Change, error) {
+	var edited *domain.Change
 	if in.editsChange() {
-		return s.editable(ctx, repo, q, in, true)
+		var err error
+		if edited, err = s.editable(ctx, repo, q, in, true); err != nil {
+			return nil, err
+		}
 	}
 	c, err := repo.LockOpen(ctx, in.EntityType, in.EntityID)
-	if err != nil || c == nil {
-		return nil, err
+	if err != nil || c == nil || edited != nil && c.ID == edited.ID {
+		return edited, err
 	}
 	if err := s.addContributors(ctx, q, c); err != nil {
 		return nil, err
