@@ -87,3 +87,18 @@ func TestRegisterLimitedPerNetwork(t *testing.T) {
 		t.Fatalf("status %d, want 429", w.Code)
 	}
 }
+
+func TestMetadataIsNeverCached(t *testing.T) {
+	server := newServer(&savedClients{})
+	for _, path := range []string{
+		"/.well-known/oauth-authorization-server",
+		"/.well-known/oauth-protected-resource",
+		"/.well-known/oauth-protected-resource/mcp",
+	} {
+		w := httptest.NewRecorder()
+		server.ServeHTTP(w, httptest.NewRequest(http.MethodGet, path, nil))
+		if got := w.Header().Get("Cache-Control"); w.Code != http.StatusOK || got != "no-store" {
+			t.Errorf("%s: status %d, Cache-Control %q", path, w.Code, got)
+		}
+	}
+}
