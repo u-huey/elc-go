@@ -49,7 +49,7 @@ func (h *FAQHandler) List(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	httpserver.WriteJSON(w, http.StatusOK, toFAQResponseList(faqs))
+	httpserver.WriteJSON(w, http.StatusOK, application.NewFAQViews(faqs))
 }
 
 // AdminListByOwner is the staff-only read for one owner's FAQ management
@@ -73,7 +73,7 @@ func (h *FAQHandler) AdminListByOwner(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	httpserver.WriteJSON(w, http.StatusOK, toFAQResponseList(faqs))
+	httpserver.WriteJSON(w, http.StatusOK, application.NewFAQViews(faqs))
 }
 
 func (h *FAQHandler) Create(w http.ResponseWriter, r *http.Request) {
@@ -96,27 +96,6 @@ func (h *FAQHandler) Reorder(w http.ResponseWriter, r *http.Request) {
 		httpserver.WriteError(w, apperr.NewValidationError("invalid JSON body", nil))
 		return
 	}
-	payload := faqOrderRequest{OwnerType: chi.URLParam(r, "ownerType"), IDs: req.IDs}
+	payload := application.FAQOrderRequest{OwnerType: chi.URLParam(r, "ownerType"), IDs: req.IDs}
 	changespresentation.Submit(w, r, h.changes, FAQOrderEntity, changes.ActionUpdate, chi.URLParam(r, "ownerID"), payload)
-}
-
-func toCreateFAQInput(req createFAQRequest) domain.CreateFAQInput {
-	return domain.CreateFAQInput{
-		OwnerType:   domain.OwnerType(req.OwnerType),
-		OwnerID:     req.OwnerID,
-		Question:    req.Question,
-		Answer:      req.Answer,
-		OrderIndex:  req.OrderIndex,
-		IsPublished: req.IsPublished,
-	}
-}
-
-func toUpdateFAQInput(id string, req updateFAQRequest) domain.UpdateFAQInput {
-	return domain.UpdateFAQInput{
-		ID:          id,
-		Question:    req.Question,
-		Answer:      req.Answer,
-		OrderIndex:  req.OrderIndex,
-		IsPublished: req.IsPublished,
-	}
 }

@@ -1,11 +1,10 @@
-package presentation
+package application
 
 import (
 	"context"
 	"encoding/json"
 
 	changes "github.com/u-huey/elc-go/internal/changes/domain"
-	"github.com/u-huey/elc-go/internal/faq/application"
 	"github.com/u-huey/elc-go/internal/platform/apperr"
 	"github.com/u-huey/elc-go/internal/platform/db"
 )
@@ -16,7 +15,7 @@ type FAQOrderChanges struct {
 	Repo func(db.Querier) FAQStore
 }
 
-type faqOrderRequest struct {
+type FAQOrderRequest struct {
 	OwnerType string   `json:"owner_type"`
 	IDs       []string `json:"ids"`
 }
@@ -46,7 +45,7 @@ func (c FAQOrderChanges) Snapshot(ctx context.Context, q db.Querier, ownerID str
 }
 
 func (c FAQOrderChanges) Normalize(_ changes.Action, payload json.RawMessage) (json.RawMessage, error) {
-	var req faqOrderRequest
+	var req FAQOrderRequest
 	if err := changes.Decode(payload, &req); err != nil {
 		return nil, err
 	}
@@ -57,7 +56,7 @@ func (c FAQOrderChanges) Apply(ctx context.Context, q db.Querier, action changes
 	if action != changes.ActionUpdate {
 		return apperr.NewValidationError("thao tác không hỗ trợ: "+string(action), nil)
 	}
-	var req faqOrderRequest
+	var req FAQOrderRequest
 	if err := changes.Decode(payload, &req); err != nil {
 		return err
 	}
@@ -69,5 +68,5 @@ func (c FAQOrderChanges) Apply(ctx context.Context, q db.Querier, action changes
 	if len(faqs) == 0 || string(faqs[0].OwnerType()) != req.OwnerType {
 		return apperr.NewNotFoundError("faq")
 	}
-	return application.ReorderFAQs(ctx, repo, faqs, req.IDs)
+	return ReorderFAQs(ctx, repo, faqs, req.IDs)
 }

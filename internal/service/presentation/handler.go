@@ -53,7 +53,7 @@ func (h *ServiceHandler) List(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	httpserver.WriteJSON(w, http.StatusOK, toServiceResponseList(services))
+	httpserver.WriteJSON(w, http.StatusOK, application.NewServiceViews(services))
 }
 
 func (h *ServiceHandler) Count(w http.ResponseWriter, r *http.Request) {
@@ -85,7 +85,7 @@ func (h *ServiceHandler) GetByID(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	httpserver.WriteJSON(w, http.StatusOK, toServiceResponse(s))
+	httpserver.WriteJSON(w, http.StatusOK, application.NewServiceView(s))
 }
 
 func (h *ServiceHandler) GetBySlug(w http.ResponseWriter, r *http.Request) {
@@ -101,7 +101,7 @@ func (h *ServiceHandler) GetBySlug(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	httpserver.WriteJSON(w, http.StatusOK, toServiceResponse(s))
+	httpserver.WriteJSON(w, http.StatusOK, application.NewServiceView(s))
 }
 
 func (h *ServiceHandler) Create(w http.ResponseWriter, r *http.Request) {
@@ -118,49 +118,4 @@ func (h *ServiceHandler) Delete(w http.ResponseWriter, r *http.Request) {
 
 func (h *ServiceHandler) Restore(w http.ResponseWriter, r *http.Request) {
 	changespresentation.Submit(w, r, h.changes, ServiceEntity, changes.ActionRestore, chi.URLParam(r, "id"), nil)
-}
-
-func toCreateServiceInput(req createServiceRequest) domain.CreateServiceInput {
-	return domain.CreateServiceInput{
-		TopicLabels:     req.TopicLabels,
-		Title:           req.Title,
-		ShortTitle:      req.ShortTitle,
-		TitleAlign:      req.TitleAlign,
-		Slug:            req.Slug,
-		Labels:          req.Labels,
-		Line:            req.Line,
-		BriefPrompts:    req.BriefPrompts,
-		BriefFields:     toBriefFieldDomainList(req.BriefFields),
-		CategoryIDs:     req.CategoryIDs,
-		Description:     req.Description,
-		Content:         req.Content,
-		Images:          toImageAssetDomainList(req.Images),
-		MetaTitle:       req.MetaTitle,
-		MetaDescription: req.MetaDescription,
-		IsPublished:     req.IsPublished,
-		OrderIndex:      req.OrderIndex,
-	}
-}
-
-func toUpdateServiceInput(id string, req updateServiceRequest) domain.UpdateServiceInput {
-	return domain.UpdateServiceInput{
-		ID:              id,
-		TopicLabels:     req.TopicLabels,
-		Title:           req.Title,
-		ShortTitle:      req.ShortTitle,
-		TitleAlign:      req.TitleAlign,
-		Slug:            req.Slug,
-		Labels:          req.Labels,
-		Line:            req.Line,
-		BriefPrompts:    req.BriefPrompts,
-		BriefFields:     toBriefFieldDomainList(req.BriefFields),
-		CategoryIDs:     req.CategoryIDs,
-		Description:     req.Description,
-		Content:         req.Content,
-		Images:          toImageAssetDomainList(req.Images),
-		MetaTitle:       req.MetaTitle,
-		MetaDescription: req.MetaDescription,
-		IsPublished:     req.IsPublished,
-		OrderIndex:      req.OrderIndex,
-	}
 }
