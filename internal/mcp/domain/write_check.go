@@ -22,7 +22,7 @@ func CheckFields(contentType, action string, sent map[string]any) error {
 		if i < 0 || !slices.Contains(fields[i].Actions, action) {
 			return invalid(fmt.Sprintf("%s: %s %s không nhận trường này, dùng describe để xem", name, action, contentType))
 		}
-		if name == "category_id" && sent[name] == "" {
+		if name == "category_id" && action == actionUpdate && sent[name] == "" {
 			continue
 		}
 		if err := checkKind(name, fields[i].Kind, sent[name]); err != nil {
