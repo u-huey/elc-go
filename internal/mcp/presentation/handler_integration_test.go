@@ -56,6 +56,15 @@ func fakeTools() []presentation.Tool {
 			}),
 		presentation.ReadOnlyTool("admin_only", "Chỉ admin", authdomain.CanPublishContent,
 			func(context.Context, noInput) (whoami, error) { return whoami{}, nil }),
+		failing("slow", func() error { return fmt.Errorf("query: %w", context.DeadlineExceeded) }),
+		presentation.ReadOnlyTool("time_left", "Thời gian còn lại", authdomain.CanWriteContent,
+			func(ctx context.Context, _ noInput) (whoami, error) {
+				deadline, limited := ctx.Deadline()
+				if !limited || time.Until(deadline) > 15*time.Second {
+					return whoami{}, errors.New("no deadline")
+				}
+				return whoami{}, nil
+			}),
 		failing("missing", func() error { return apperr.NewNotFoundError("news") }),
 		failing("broken", func() error { return errors.New("secret database detail") }),
 		failing("panics", func() error { panic("secret panic detail") }),
@@ -282,10 +291,24 @@ func TestMCPChecksOriginAndBodySize(t *testing.T) {
 	}
 }
 
+func TestMCPRejectsBatch(t *testing.T) {
+	g := startGateway(t)
+	s := g.connect(t, "user")
+	call := `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"whoami","arguments":{}}}`
+	for _, body := range []string{"[" + call + "]", " \r\n\t[" + call + "]"} {
+		if res := g.post(t, "/mcp", s.token, "", body); res.StatusCode != http.StatusBadRequest {
+			t.Errorf("want 400, got %d", res.StatusCode)
+		}
+	}
+	if n := g.audited(t, s, "whoami", "ok"); n != 0 {
+		t.Errorf("batch ran %d calls", n)
+	}
+}
+
 func TestSDKClientSeesToolsOfItsRole(t *testing.T) {
 	g := startGateway(t)
 	ctx := context.Background()
-	for role, want := range map[string]int{"user": 4, "admin": 5} {
+	for role, want := range map[string]int{"user": 6, "admin": 7} {
 		session := g.openClient(t, g.connect(t, role))
 		listed, err := session.ListTools(ctx, nil)
 		if err != nil {
@@ -316,6 +339,8 @@ func TestToolCallsAreAudited(t *testing.T) {
 	}{
 		{tool: "whoami", action: "whoami", outcome: "ok"},
 		{tool: "whoami", action: "whoami", outcome: "invalid_request", args: map[string]any{"extra": 1}},
+		{tool: "time_left", action: "time_left", outcome: "ok"},
+		{tool: "slow", action: "slow", outcome: "timeout"},
 		{tool: "missing", action: "missing", outcome: "not_found"},
 		{tool: "broken", action: "broken", outcome: "internal"},
 		{tool: "panics", action: "panics", outcome: "internal"},
@@ -328,7 +353,7 @@ func TestToolCallsAreAudited(t *testing.T) {
 		if failed != (c.outcome != "ok") {
 			t.Errorf("%s: err = %v, result = %+v", c.tool, err, result)
 		}
-		if c.outcome == "ok" && !strings.Contains(textOf(result), "Nhân viên") {
+		if c.tool == "whoami" && c.outcome == "ok" && !strings.Contains(textOf(result), "Nhân viên") {
 			t.Errorf("identity did not reach the tool: %s", textOf(result))
 		}
 		if strings.Contains(fmt.Sprint(err), "secret") || (result != nil && strings.Contains(textOf(result), "secret")) {
@@ -357,8 +382,10 @@ func TestSixtyCallsPerMinutePerPerson(t *testing.T) {
 			t.Fatalf("call %d refused: %s", i+1, textOf(result))
 		}
 	}
-	if !call(session).IsError {
-		t.Error("call 61 must be refused")
+	for i := range 3 {
+		if !call(session).IsError {
+			t.Errorf("call %d must be refused", 61+i)
+		}
 	}
 	if call(g.openClient(t, other)).IsError {
 		t.Error("another person must not be limited")

@@ -55,8 +55,12 @@ func (l *Limiter) evictExpiredLoop() {
 }
 
 // Allow reports whether the caller identified by key may proceed, and
-// increments its counter as a side effect if so.
+// increments its counter as a side effect.
 func (l *Limiter) Allow(key string) bool {
+	return l.Hit(key) <= l.limit
+}
+
+func (l *Limiter) Hit(key string) (attempt int) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 
@@ -64,12 +68,8 @@ func (l *Limiter) Allow(key string) bool {
 	w, ok := l.windows[key]
 	if !ok || now.After(w.expiresAt) {
 		l.windows[key] = &window{count: 1, expiresAt: now.Add(l.window)}
-		return true
-	}
-
-	if w.count >= l.limit {
-		return false
+		return 1
 	}
 	w.count++
-	return true
+	return w.count
 }

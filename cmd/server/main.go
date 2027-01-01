@@ -457,10 +457,14 @@ func main() {
 	uploadHandler := uploadpresentation.NewUploadHandler(uploader, uploadinfra.NewImageCropper(), fileStore)
 	uploadpresentation.RegisterRoutes(router, uploadHandler, tokenIssuer)
 
-	if os.Getenv("MCP_ENABLED") == "true" {
+	mcpConfig, mcpEnabled, err := oauthapplication.ConfigFromEnv(os.Getenv)
+	if err != nil {
+		log.Fatal("invalid MCP config", zap.Error(err))
+	}
+	if mcpEnabled {
 		mcpAccess := oauthapplication.NewService(oauthinfra.NewRepository(pool))
 		router.Method(http.MethodPost, "/mcp",
-			mcppresentation.NewHandler(mcpAccess, os.Getenv("MCP_PUBLIC_URL"), mcppresentation.Tools(pool), log))
+			mcppresentation.NewHandler(mcpAccess, mcpConfig.PublicURL, mcppresentation.Tools(pool), log))
 	}
 
 	port := os.Getenv("PORT")

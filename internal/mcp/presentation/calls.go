@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/http"
 	"runtime/debug"
 	"slices"
 	"strings"
@@ -35,13 +36,17 @@ func (g callGuard) wrap(next sdk.MethodHandler) sdk.MethodHandler {
 		}
 		start := time.Now()
 		identity := IdentityFrom(ctx)
-		if !g.limiter.Allow(identity.UserID) {
+		if attempt := g.limiter.Hit(identity.UserID); attempt > callsPerMinute {
 			result := &sdk.CallToolResult{}
 			result.SetError(apperr.NewTooManyRequestsError("quá 60 lần gọi mỗi phút, chờ một phút rồi thử lại"))
-			g.record(ctx, identity, call.Params.Name, result.GetError(), time.Since(start))
+			if attempt == callsPerMinute+1 {
+				g.record(ctx, identity, call.Params.Name, result.GetError(), time.Since(start))
+			}
 			return result, nil
 		}
-		result, err := next(ctx, method, req)
+		callCtx, cancel := context.WithTimeout(ctx, callTimeout)
+		defer cancel()
+		result, err := next(callCtx, method, req)
 		var protocolErr *jsonrpc.Error
 		if err != nil && !errors.As(err, &protocolErr) {
 			err = safeError(err)
@@ -66,6 +71,12 @@ func safeError(err error) *apperr.AppError {
 	var appErr *apperr.AppError
 	if errors.As(err, &appErr) {
 		return appErr
+	}
+	if errors.Is(err, context.DeadlineExceeded) {
+		return &apperr.AppError{
+			Code: "TIMEOUT", Message: "công cụ chạy quá 15 giây, thu hẹp câu hỏi rồi thử lại",
+			Status: http.StatusGatewayTimeout, Err: err,
+		}
 	}
 	return apperr.NewInternalError(err)
 }

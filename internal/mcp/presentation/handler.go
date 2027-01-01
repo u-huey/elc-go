@@ -14,6 +14,7 @@ import (
 
 const (
 	callsPerMinute = 60
+	callTimeout    = 15 * time.Second
 	maxBodyBytes   = 256 << 10
 	instructions   = "Dữ liệu nội bộ website Điện máy ELC, chỉ đọc, dành cho nhân viên. " +
 		"Dùng công cụ để lấy số liệu và nội dung thật; không đoán khi công cụ không trả về. " +
@@ -30,11 +31,10 @@ func NewHandler(access *oauthapplication.Service, publicURL string, tools []Tool
 	transport := sdk.NewStreamableHTTPHandler(serverForCaller, &sdk.StreamableHTTPOptions{
 		Stateless:                    true,
 		JSONResponse:                 true,
-		MaxRequestBodyBytes:          maxBodyBytes,
 		PropagateRequestCancellation: true,
 		DisableLocalhostProtection:   true,
 	})
-	return checkOrigin(publicURL, requireToken(access, publicURL, transport))
+	return checkOrigin(publicURL, requireToken(access, publicURL, rejectBatch(transport)))
 }
 
 func newServer(role string, guard callGuard, schemas *sdk.SchemaCache) *sdk.Server {
