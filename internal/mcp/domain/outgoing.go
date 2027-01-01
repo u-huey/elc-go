@@ -6,9 +6,9 @@ import (
 )
 
 const (
-	untrustedPrefix   = "untrusted_"
-	maxUntrustedRunes = 300
-	masked            = "[đã che]"
+	untrustedPrefix = "untrusted_"
+	untrustedLimit  = 300
+	masked          = "[đã che]"
 )
 
 var (
@@ -24,7 +24,7 @@ func Outgoing(fields map[string]any) map[string]any {
 	kept := map[string]any{}
 	for name, value := range fields {
 		if text, ok := value.(string); ok && strings.HasPrefix(name, untrustedPrefix) {
-			value = truncate(MaskPersonal(text), maxUntrustedRunes)
+			value = truncate(MaskPersonal(text), untrustedLimit)
 		}
 		if value = withoutEmpty(value); value != nil {
 			kept[name] = value
