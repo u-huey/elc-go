@@ -30,7 +30,7 @@ func (s *savedClients) AddRegisteredClient(_ context.Context, client domain.Clie
 
 func newServer(repo *savedClients) http.Handler {
 	r := chi.NewRouter()
-	RegisterRoutes(r, NewHandler(application.Config{PublicURL: "https://mcp.example.com"}, application.NewClients(repo, nil)))
+	RegisterRoutes(r, NewHandler(application.Config{PublicURL: "https://mcp.example.com"}, application.NewClients(repo, nil), nil))
 	return r
 }
 

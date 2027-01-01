@@ -17,16 +17,25 @@ import (
 const (
 	maxRegistrationBytes = 16 << 10
 	registrationsPerHour = 20
+	authorizesPerMinute  = 30
 )
 
 type Handler struct {
-	config          application.Config
-	clients         *application.Clients
-	registerLimiter *ratelimit.Limiter
+	config           application.Config
+	clients          *application.Clients
+	authorize        *application.Authorize
+	registerLimiter  *ratelimit.Limiter
+	authorizeLimiter *ratelimit.Limiter
 }
 
-func NewHandler(config application.Config, clients *application.Clients) *Handler {
-	return &Handler{config: config, clients: clients, registerLimiter: ratelimit.New(registrationsPerHour, time.Hour)}
+func NewHandler(config application.Config, clients *application.Clients, authorize *application.Authorize) *Handler {
+	return &Handler{
+		config:           config,
+		clients:          clients,
+		authorize:        authorize,
+		registerLimiter:  ratelimit.New(registrationsPerHour, time.Hour),
+		authorizeLimiter: ratelimit.New(authorizesPerMinute, time.Minute),
+	}
 }
 
 func RegisterRoutes(r chi.Router, h *Handler) {
@@ -34,6 +43,7 @@ func RegisterRoutes(r chi.Router, h *Handler) {
 	r.Get("/.well-known/oauth-protected-resource/mcp", h.ProtectedResource)
 	r.Get("/.well-known/oauth-authorization-server", h.AuthorizationServer)
 	r.Post("/oauth/register", h.Register)
+	r.Get("/oauth/authorize", h.Authorize)
 }
 
 func (h *Handler) ProtectedResource(w http.ResponseWriter, _ *http.Request) {
@@ -87,6 +97,30 @@ func (h *Handler) Register(w http.ResponseWriter, r *http.Request) {
 		ResponseTypes: responseTypes,
 		AuthMethod:    publicAuthMethod,
 	})
+}
+
+func (h *Handler) Authorize(w http.ResponseWriter, r *http.Request) {
+	if !h.authorizeLimiter.Allow(httpserver.ClientNetwork(r)) {
+		writeError(w, domain.TemporarilyUnavailable(http.StatusTooManyRequests))
+		return
+	}
+	query := r.URL.Query()
+	location, err := h.authorize.Start(r.Context(), application.AuthorizeParams{
+		ResponseType:    query.Get("response_type"),
+		ClientID:        query.Get("client_id"),
+		RedirectURI:     query.Get("redirect_uri"),
+		State:           query.Get("state"),
+		Scope:           query.Get("scope"),
+		Challenge:       query.Get("code_challenge"),
+		ChallengeMethod: query.Get("code_challenge_method"),
+		Resources:       query["resource"],
+	})
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	http.Redirect(w, r, location, http.StatusFound)
 }
 
 func writeError(w http.ResponseWriter, err error) {
