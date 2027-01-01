@@ -1,4 +1,4 @@
-package presentation
+package application
 
 import (
 	"encoding/json"
@@ -7,21 +7,21 @@ import (
 	"github.com/u-huey/elc-go/internal/service/domain"
 )
 
-type imageAssetDTO struct {
+type ImageAssetDTO struct {
 	URL     string `json:"url"`
 	Alt     string `json:"alt,omitempty"`
 	Caption string `json:"caption,omitempty"`
 }
 
-func toImageAssetDTOList(images []domain.ImageAsset) []imageAssetDTO {
-	result := make([]imageAssetDTO, len(images))
+func toImageAssetDTOList(images []domain.ImageAsset) []ImageAssetDTO {
+	result := make([]ImageAssetDTO, len(images))
 	for i, img := range images {
-		result[i] = imageAssetDTO{URL: img.URL, Alt: img.Alt, Caption: img.Caption}
+		result[i] = ImageAssetDTO{URL: img.URL, Alt: img.Alt, Caption: img.Caption}
 	}
 	return result
 }
 
-func toImageAssetDomainList(dtos []imageAssetDTO) []domain.ImageAsset {
+func toImageAssetDomainList(dtos []ImageAssetDTO) []domain.ImageAsset {
 	if dtos == nil {
 		return nil
 	}
@@ -32,8 +32,7 @@ func toImageAssetDomainList(dtos []imageAssetDTO) []domain.ImageAsset {
 	return result
 }
 
-// briefFieldDTO is the wire shape of domain.BriefField.
-type briefFieldDTO struct {
+type BriefFieldDTO struct {
 	Key     string   `json:"key"`
 	Label   string   `json:"label"`
 	Kind    string   `json:"kind"`
@@ -41,17 +40,15 @@ type briefFieldDTO struct {
 	Options []string `json:"options,omitempty"`
 }
 
-func toBriefFieldDTOList(fields []domain.BriefField) []briefFieldDTO {
-	result := make([]briefFieldDTO, len(fields))
+func toBriefFieldDTOList(fields []domain.BriefField) []BriefFieldDTO {
+	result := make([]BriefFieldDTO, len(fields))
 	for i, f := range fields {
-		result[i] = briefFieldDTO{Key: f.Key, Label: f.Label, Kind: f.Kind, Unit: f.Unit, Options: f.Options}
+		result[i] = BriefFieldDTO{Key: f.Key, Label: f.Label, Kind: f.Kind, Unit: f.Unit, Options: f.Options}
 	}
 	return result
 }
 
-// toBriefFieldDomainList keeps nil as nil: for an update, "not sent" must stay
-// distinct from "sent empty" (which clears the list).
-func toBriefFieldDomainList(dtos []briefFieldDTO) []domain.BriefField {
+func toBriefFieldDomainList(dtos []BriefFieldDTO) []domain.BriefField {
 	if dtos == nil {
 		return nil
 	}
@@ -62,7 +59,7 @@ func toBriefFieldDomainList(dtos []briefFieldDTO) []domain.BriefField {
 	return result
 }
 
-type serviceResponse struct {
+type ServiceView struct {
 	TopicLabels     []string        `json:"topic_labels,omitempty"`
 	ID              string          `json:"id"`
 	Title           string          `json:"title"`
@@ -72,11 +69,11 @@ type serviceResponse struct {
 	Labels          []string        `json:"labels"`
 	Line            string          `json:"line"`
 	BriefPrompts    []string        `json:"brief_prompts"`
-	BriefFields     []briefFieldDTO `json:"brief_fields"`
+	BriefFields     []BriefFieldDTO `json:"brief_fields"`
 	CategoryIDs     []string        `json:"category_ids"`
 	Description     *string         `json:"description"`
 	Content         json.RawMessage `json:"content"`
-	Images          []imageAssetDTO `json:"images"`
+	Images          []ImageAssetDTO `json:"images"`
 	MetaTitle       *string         `json:"meta_title"`
 	MetaDescription *string         `json:"meta_description"`
 	IsPublished     bool            `json:"is_published"`
@@ -86,8 +83,8 @@ type serviceResponse struct {
 	DeletedAt       *time.Time      `json:"deleted_at"`
 }
 
-func toServiceResponse(sr *domain.ServiceWithRelations) serviceResponse {
-	resp := serviceResponse{
+func NewServiceView(sr *domain.ServiceWithRelations) ServiceView {
+	resp := ServiceView{
 		ID:              sr.ID(),
 		TopicLabels:     sr.TopicLabels(),
 		Title:           sr.Title(),
@@ -113,15 +110,15 @@ func toServiceResponse(sr *domain.ServiceWithRelations) serviceResponse {
 	return resp
 }
 
-func toServiceResponseList(services []*domain.ServiceWithRelations) []serviceResponse {
-	result := make([]serviceResponse, len(services))
+func NewServiceViews(services []*domain.ServiceWithRelations) []ServiceView {
+	result := make([]ServiceView, len(services))
 	for i, s := range services {
-		result[i] = toServiceResponse(s)
+		result[i] = NewServiceView(s)
 	}
 	return result
 }
 
-type createServiceRequest struct {
+type CreateServiceRequest struct {
 	TopicLabels     []string        `json:"topic_labels"`
 	Title           string          `json:"title"`
 	ShortTitle      *string         `json:"short_title"`
@@ -130,18 +127,18 @@ type createServiceRequest struct {
 	Labels          []string        `json:"labels"`
 	Line            string          `json:"line"`
 	BriefPrompts    []string        `json:"brief_prompts"`
-	BriefFields     []briefFieldDTO `json:"brief_fields"`
+	BriefFields     []BriefFieldDTO `json:"brief_fields"`
 	CategoryIDs     []string        `json:"category_ids"`
 	Description     *string         `json:"description"`
 	Content         json.RawMessage `json:"content"`
-	Images          []imageAssetDTO `json:"images"`
+	Images          []ImageAssetDTO `json:"images"`
 	MetaTitle       *string         `json:"meta_title"`
 	MetaDescription *string         `json:"meta_description"`
 	IsPublished     bool            `json:"is_published"`
 	OrderIndex      int             `json:"order_index"`
 }
 
-type updateServiceRequest struct {
+type UpdateServiceRequest struct {
 	TopicLabels     []string        `json:"topic_labels"`
 	Title           *string         `json:"title"`
 	ShortTitle      *string         `json:"short_title"`
@@ -150,21 +147,65 @@ type updateServiceRequest struct {
 	Labels          []string        `json:"labels"`
 	Line            *string         `json:"line"`
 	BriefPrompts    []string        `json:"brief_prompts"`
-	BriefFields     []briefFieldDTO `json:"brief_fields"`
+	BriefFields     []BriefFieldDTO `json:"brief_fields"`
 	CategoryIDs     []string        `json:"category_ids"`
 	Description     *string         `json:"description"`
 	Content         json.RawMessage `json:"content"`
-	Images          []imageAssetDTO `json:"images"`
+	Images          []ImageAssetDTO `json:"images"`
 	MetaTitle       *string         `json:"meta_title"`
 	MetaDescription *string         `json:"meta_description"`
 	IsPublished     *bool           `json:"is_published"`
 	OrderIndex      *int            `json:"order_index"`
 }
 
-// orEmpty keeps JSON output as [] instead of null for an unset list.
 func orEmpty(list []string) []string {
 	if list == nil {
 		return []string{}
 	}
 	return list
+}
+
+func toCreateServiceInput(req CreateServiceRequest) domain.CreateServiceInput {
+	return domain.CreateServiceInput{
+		TopicLabels:     req.TopicLabels,
+		Title:           req.Title,
+		ShortTitle:      req.ShortTitle,
+		TitleAlign:      req.TitleAlign,
+		Slug:            req.Slug,
+		Labels:          req.Labels,
+		Line:            req.Line,
+		BriefPrompts:    req.BriefPrompts,
+		BriefFields:     toBriefFieldDomainList(req.BriefFields),
+		CategoryIDs:     req.CategoryIDs,
+		Description:     req.Description,
+		Content:         req.Content,
+		Images:          toImageAssetDomainList(req.Images),
+		MetaTitle:       req.MetaTitle,
+		MetaDescription: req.MetaDescription,
+		IsPublished:     req.IsPublished,
+		OrderIndex:      req.OrderIndex,
+	}
+}
+
+func toUpdateServiceInput(id string, req UpdateServiceRequest) domain.UpdateServiceInput {
+	return domain.UpdateServiceInput{
+		ID:              id,
+		TopicLabels:     req.TopicLabels,
+		Title:           req.Title,
+		ShortTitle:      req.ShortTitle,
+		TitleAlign:      req.TitleAlign,
+		Slug:            req.Slug,
+		Labels:          req.Labels,
+		Line:            req.Line,
+		BriefPrompts:    req.BriefPrompts,
+		BriefFields:     toBriefFieldDomainList(req.BriefFields),
+		CategoryIDs:     req.CategoryIDs,
+		Description:     req.Description,
+		Content:         req.Content,
+		Images:          toImageAssetDomainList(req.Images),
+		MetaTitle:       req.MetaTitle,
+		MetaDescription: req.MetaDescription,
+		IsPublished:     req.IsPublished,
+		OrderIndex:      req.OrderIndex,
+	}
 }
