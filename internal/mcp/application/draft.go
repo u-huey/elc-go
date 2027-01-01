@@ -31,13 +31,16 @@ func (p Proposer) create(ctx context.Context, in Proposal, from startingPoint) (
 	if err := domain.CheckLinks(in.Type, old, payload); err != nil {
 		return nil, err
 	}
+	if err := p.checkRefs(ctx, in.Type, old, payload); err != nil {
+		return nil, err
+	}
 	if in.Type == "faq" {
 		err = p.checkOwner(ctx, payload)
 	}
 	return payload, err
 }
 
-func (p Proposer) update(rule domain.WriteRule, in Proposal, from startingPoint) (json.RawMessage, error) {
+func (p Proposer) update(ctx context.Context, rule domain.WriteRule, in Proposal, from startingPoint) (json.RawMessage, error) {
 	current, err := p.Changes.Merge(rule.Entity, rule.Action, from.current, emptyPatch)
 	if err != nil {
 		return nil, err
@@ -57,6 +60,9 @@ func (p Proposer) update(rule domain.WriteRule, in Proposal, from startingPoint)
 		return nil, err
 	}
 	if err := domain.CheckLinks(in.Type, shown, payload); err != nil {
+		return nil, err
+	}
+	if err := p.checkRefs(ctx, in.Type, shown, payload); err != nil {
 		return nil, err
 	}
 	if err := checkChanged(shown, payload); err != nil {

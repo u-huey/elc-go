@@ -21,16 +21,16 @@ const (
 var getSources = map[string]string{
 	"news": `
 		SELECT x.id::text AS id, x.content AS body, ` + seoFields + ` AS seo, ` + gallery + ` AS images, NULL::jsonb AS variants,
-			jsonb_build_object(` + articleFields + `, 'excerpt', x.excerpt, 'topic_labels', x.topic_labels,
+			jsonb_build_object(` + articleFields + `, 'title', x.title, 'excerpt', x.excerpt, 'topic_labels', x.topic_labels,
 				'category_id', x.category_id, 'category', (SELECT name FROM categories WHERE id = x.category_id)) AS details
 		FROM news x`,
 	"page": `
 		SELECT x.id::text AS id, x.content AS body, ` + seoFields + ` AS seo, NULL::jsonb AS images, NULL::jsonb AS variants,
-			jsonb_build_object(` + articleFields + `) AS details
+			jsonb_build_object(` + articleFields + `, 'title', x.title) AS details
 		FROM pages x`,
 	"service": `
 		SELECT x.id::text AS id, x.content AS body, ` + seoFields + ` AS seo, ` + gallery + ` AS images, NULL::jsonb AS variants,
-			jsonb_build_object(` + articleFields + `, 'description', x.description, 'labels', x.labels,
+			jsonb_build_object(` + articleFields + `, 'title', x.title, 'description', x.description, 'labels', x.labels,
 				'topic_labels', x.topic_labels, 'brief_prompts', x.brief_prompts, 'brief_fields', x.brief_fields,
 				'category_ids', (SELECT jsonb_agg(l.category_id ORDER BY l.category_id) FROM service_categories l WHERE l.service_id = x.id),
 				'categories', (SELECT jsonb_agg(c.name ORDER BY c.name) FROM service_categories l
@@ -38,7 +38,7 @@ var getSources = map[string]string{
 		FROM services x`,
 	"project": `
 		SELECT x.id::text AS id, x.description AS body, ` + seoFields + ` AS seo, ` + gallery + ` AS images, NULL::jsonb AS variants,
-			jsonb_build_object(` + articleFields + `, 'is_featured', x.is_featured, 'topic_labels', x.topic_labels, 'location', x.location,
+			jsonb_build_object(` + articleFields + `, 'title', x.title, 'is_featured', x.is_featured, 'topic_labels', x.topic_labels, 'location', x.location,
 				'project_type_id', x.project_type_id, 'ward', x.ward, 'completed_at', x.completed_at, 'completed_precision', x.completed_precision,
 				'indoor_units', x.indoor_units, 'capacity_hp', x.capacity_hp, 'airflow_m3h', x.airflow_m3h,
 				'area_m2', x.area_m2, 'floors', x.floors, 'duration_days', x.duration_days,
