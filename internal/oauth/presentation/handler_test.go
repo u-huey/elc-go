@@ -2,6 +2,7 @@ package presentation
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -33,8 +34,15 @@ func newServer(repo *savedClients) http.Handler {
 }
 
 func register(server http.Handler, body string) *httptest.ResponseRecorder {
+	return registerFrom(server, body, "203.0.113.5")
+}
+
+func registerFrom(server http.Handler, body, ip string) *httptest.ResponseRecorder {
+	r := httptest.NewRequest(http.MethodPost, "/oauth/register", strings.NewReader(body))
+	r.RemoteAddr = "127.0.0.1:1"
+	r.Header.Set("X-Forwarded-For", ip)
 	w := httptest.NewRecorder()
-	server.ServeHTTP(w, httptest.NewRequest(http.MethodPost, "/oauth/register", strings.NewReader(body)))
+	server.ServeHTTP(w, r)
 	return w
 }
 
@@ -73,14 +81,14 @@ func TestRegisterRejects(t *testing.T) {
 	}
 }
 
-func TestRegisterLimitedPerIP(t *testing.T) {
+func TestRegisterLimitedPerNetwork(t *testing.T) {
 	server := newServer(&savedClients{})
-	for range registrationsPerHour {
-		if w := register(server, claudeCode); w.Code != http.StatusCreated {
+	for i := range registrationsPerHour {
+		if w := registerFrom(server, claudeCode, fmt.Sprintf("2001:db8:1:2::%x", i+1)); w.Code != http.StatusCreated {
 			t.Fatalf("status %d before the limit", w.Code)
 		}
 	}
-	if w := register(server, claudeCode); w.Code != http.StatusTooManyRequests {
+	if w := registerFrom(server, claudeCode, "2001:db8:1:2:ffff::1"); w.Code != http.StatusTooManyRequests {
 		t.Fatalf("status %d, want 429", w.Code)
 	}
 }

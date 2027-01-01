@@ -62,7 +62,7 @@ func (h *Handler) AuthorizationServer(w http.ResponseWriter, _ *http.Request) {
 }
 
 func (h *Handler) Register(w http.ResponseWriter, r *http.Request) {
-	if !h.registerLimiter.Allow(httpserver.ClientIP(r)) {
+	if !h.registerLimiter.Allow(httpserver.ClientNetwork(r)) {
 		writeError(w, domain.TemporarilyUnavailable(http.StatusTooManyRequests))
 		return
 	}

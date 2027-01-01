@@ -3,6 +3,8 @@ package domain
 import (
 	"net/url"
 	"slices"
+	"strconv"
+	"strings"
 )
 
 var hostedRedirects = []string{
@@ -18,6 +20,14 @@ func AllowedRedirect(raw string) bool {
 
 func isLoopback(raw string) bool {
 	u, err := url.Parse(raw)
-	return err == nil && u.Scheme == "http" && u.User == nil && u.Fragment == "" &&
+	return err == nil && u.Scheme == "http" && u.User == nil && !strings.Contains(raw, "#") && validPort(u) &&
 		slices.Contains(loopbackHosts, u.Hostname())
+}
+
+func validPort(u *url.URL) bool {
+	if u.Port() == "" {
+		return !strings.HasSuffix(u.Host, ":")
+	}
+	port, err := strconv.Atoi(u.Port())
+	return err == nil && port >= 1 && port <= 65535
 }
