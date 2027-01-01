@@ -6,13 +6,15 @@ import (
 	"strings"
 
 	authdomain "github.com/u-huey/elc-go/internal/auth/domain"
+	changesapplication "github.com/u-huey/elc-go/internal/changes/application"
+	changes "github.com/u-huey/elc-go/internal/changes/domain"
 	"github.com/u-huey/elc-go/internal/mcp/domain"
 	"github.com/u-huey/elc-go/internal/platform/apperr"
 	"github.com/u-huey/elc-go/internal/platform/db"
 	"github.com/u-huey/elc-go/internal/platform/topiclabel"
 )
 
-const describeDescription = "Cho biết bạn được đề xuất đổi gì. Không có type: các loại và hành động được phép. " +
+const describeDescription = "Cho biết bạn được đề xuất đổi gì. Không có type: các loại và hành động được phép, số lượt đề xuất còn lại hôm nay và số yêu cầu còn mở thêm được. " +
 	"Có type: thêm các trường nhận được, kiểu, giới hạn, trường bắt buộc; body là true thì loại đó có bài viết. Gọi trước khi dùng propose."
 
 type describeInput struct {
@@ -24,6 +26,12 @@ type describeOutput struct {
 	Actions []string            `json:"actions,omitempty"`
 	Fields  []domain.WriteField `json:"fields,omitempty"`
 	Body    bool                `json:"body,omitempty"`
+	Limits  *writeLimits        `json:"limits,omitempty"`
+}
+
+type writeLimits struct {
+	WritesLeftToday int `json:"writes_left_today"`
+	OpenLeft        int `json:"open_left"`
 }
 
 type writableType struct {
@@ -31,13 +39,17 @@ type writableType struct {
 	Actions []string `json:"actions"`
 }
 
-func describeTool(q db.Querier) Tool {
+func describeTool(q db.Querier, changeService *changesapplication.Service) Tool {
 	return WriteGuideTool("describe", describeDescription, authdomain.CanWriteContent,
 		func(ctx context.Context, in describeInput) (describeOutput, error) {
-			role := IdentityFrom(ctx).Role
+			caller := IdentityFrom(ctx)
+			role := caller.Role
 			switch {
 			case in.Type == "":
-				return describeOutput{Types: writableTypes(role)}, nil
+				usage, err := changeService.MCPUsage(ctx, caller.UserID)
+				return describeOutput{Types: writableTypes(role), Limits: &writeLimits{
+					WritesLeftToday: max(0, changes.MaxMCPWritesPerDay-usage.WritesToday), OpenLeft: max(0, changes.MaxMCPOpen-usage.Open),
+				}}, err
 			case !slices.Contains(domain.WritableTypes, in.Type):
 				return describeOutput{}, apperr.NewValidationError("type phải là một trong: "+strings.Join(domain.WritableTypes, ", "), nil)
 			}
