@@ -37,8 +37,12 @@ func CheckVariantRemoval(role string, fields map[string]any) error {
 	return nil
 }
 
-func completeVariants(sent []any, current []map[string]any) ([]map[string]any, error) {
+func completeVariants(sent []any, current, original []map[string]any) ([]map[string]any, error) {
 	variants, err := componentsByMPN(current)
+	if err != nil {
+		return nil, err
+	}
+	originals, err := componentsByMPN(original)
 	if err != nil {
 		return nil, err
 	}
@@ -74,11 +78,17 @@ func completeVariants(sent []any, current []map[string]any) ([]map[string]any, e
 			newDefault = mpn
 		}
 		if at < 0 {
-			if changes["original_price"] == nil || changes["is_active"] == nil {
+			if from := indexOfMPN(originals, mpn); from >= 0 {
+				at = min(from, len(variants))
+				variants = slices.Insert(variants, at, restoredVariant(originals[from], variants))
+			} else if hasMPNInAnyCase(mpn, current, original, variants) {
+				return nil, invalid(path + ".mpn: " + mpn + " chỉ khác chữ hoa, chữ thường với mã đã có")
+			} else if changes["original_price"] == nil || changes["is_active"] == nil {
 				return nil, invalid(path + ": biến thể mới " + mpn + " cần original_price và is_active")
+			} else {
+				at = len(variants)
+				variants = append(variants, map[string]any{"order_index": at})
 			}
-			at = len(variants)
-			variants = append(variants, map[string]any{"order_index": at})
 		}
 		maps.Copy(variants[at], changes)
 		for _, key := range clearableVariantKeys {
@@ -98,7 +108,28 @@ func completeVariants(sent []any, current []map[string]any) ([]map[string]any, e
 	return variants, componentsByIndex(variants)
 }
 
+func restoredVariant(original map[string]any, variants []map[string]any) map[string]any {
+	restored := maps.Clone(original)
+	if hasDefault(variants) {
+		restored["is_default"] = false
+	}
+	return restored
+}
+
+func hasMPNInAnyCase(mpn string, lists ...[]map[string]any) bool {
+	return slices.ContainsFunc(slices.Concat(lists...), func(variant map[string]any) bool {
+		other, _ := variant["mpn"].(string)
+		return strings.EqualFold(other, mpn)
+	})
+}
+
 func tidyVariant(path string, changes map[string]any) error {
+	if discount, given := changes["discount_percent"].(float64); given && (discount < 0 || discount > 100) {
+		return invalid(path + ".discount_percent: phải từ 0 đến 100")
+	}
+	if weight, given := changes["weight"].(float64); given && weight < 0 {
+		return invalid(path + ".weight: không được âm")
+	}
 	if sku, given := changes["sku"]; given && sku == "" {
 		return invalid(path + ".sku: không bỏ trống được; biến thể mới không gửi sku thì server tự đặt")
 	}

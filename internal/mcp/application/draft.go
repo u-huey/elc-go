@@ -15,7 +15,7 @@ func (p Proposer) create(ctx context.Context, in Proposal, from startingPoint) (
 	if from.open != nil {
 		old = from.open.Payload
 	}
-	patch, err := p.patch(old, in, from.open != nil)
+	patch, err := p.patch(old, nil, in, from.open != nil)
 	if err != nil {
 		return nil, err
 	}
@@ -46,7 +46,7 @@ func (p Proposer) update(rule domain.WriteRule, in Proposal, from startingPoint)
 			return nil, err
 		}
 	}
-	patch, err := p.patch(shown, in, from.open != nil)
+	patch, err := p.patch(shown, current, in, from.open != nil)
 	if err != nil {
 		return nil, err
 	}
@@ -91,7 +91,7 @@ func checkChanged(old, payload json.RawMessage) error {
 	return err
 }
 
-func (p Proposer) patch(shown json.RawMessage, in Proposal, editsOpen bool) (json.RawMessage, error) {
+func (p Proposer) patch(shown, original json.RawMessage, in Proposal, editsOpen bool) (json.RawMessage, error) {
 	patch := map[string]any{}
 	maps.Copy(patch, in.Fields)
 	if images, sent := patch["images"]; sent {
@@ -103,7 +103,7 @@ func (p Proposer) patch(shown json.RawMessage, in Proposal, editsOpen bool) (jso
 		return nil, err
 	}
 	if in.Type == "product" {
-		if err := domain.CompleteProduct(patch, shown); err != nil {
+		if err := domain.CompleteProduct(patch, shown, original); err != nil {
 			return nil, err
 		}
 	}

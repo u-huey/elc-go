@@ -106,6 +106,37 @@ func TestEditingAnOpenRequestKeepsTheCostAnAdminSent(t *testing.T) {
 	p.want(strings.Replace(wholeSet, "vốn=7654321|9500000|9000000", "vốn=55|100|90", 1), indoor, outdoor)
 }
 
+func TestReaddingAVariantInAnOpenRequestRestoresIt(t *testing.T) {
+	d := startDesk(t)
+	writer, approver := d.hire("admin"), d.hire("admin")
+	p := d.seedVariants()
+	d.exec(t, "UPDATE product_variants SET sku = 'SKU-' || mpn WHERE product_id = $1", p.id)
+	rows := func() string {
+		return p.value("SELECT string_agg(concat_ws('|', mpn, sku, is_standalone, is_default, order_index), ' ' ORDER BY order_index) FROM product_variants WHERE product_id = $1", p.id)
+	}
+	was := rows()
+	onlyOutdoor := p.variant("BO", map[string]any{"components": []any{p.variant("NONG", nil)}})
+	open := d.propose(writer, p.set(map[string]any{"name": "Máy mới", "variants": []any{p.variant("LANH", map[string]any{"remove": true}), onlyOutdoor}}))
+	d.refuse(writer, "propose", "VALIDATION_ERROR", with(p.setVariants(p.variant("lanh", map[string]any{"original_price": 1, "is_active": true})), editing(open, nil)))
+	edited := d.propose(writer, with(p.setVariants(p.variant("LANH", map[string]any{"stock_status": "order_from_supplier"})), editing(open, nil)))
+	d.mustApprove(approver, edited)
+	if got := rows(); got != was {
+		t.Errorf("rows:\nwas %s\nnow %s", was, got)
+	}
+	p.want(strings.Replace(wholeSet, "LANHx2bo-phan,NONGx2bo-phan", "NONGx1", 1), strings.Replace(indoor, "in_stock", "order_from_supplier", 1), outdoor)
+}
+
+func TestReaddingTheOldDefaultKeepsTheNewOne(t *testing.T) {
+	d := startDesk(t)
+	writer, approver := d.hire("admin"), d.hire("admin")
+	p := d.seedVariants()
+	open := d.propose(writer, p.setVariants(p.variant("BO", map[string]any{"remove": true}),
+		p.variant("MOI", map[string]any{"original_price": 5, "is_active": true, "is_default": true})))
+	edited := d.propose(writer, with(p.setVariants(p.variant("BO", map[string]any{"sale_price": 90})), editing(open, nil)))
+	d.mustApprove(approver, edited)
+	p.want(strings.Replace(strings.Replace(wholeSet, "9000000", "90", 1), "|mặc định", "", 1), indoor, outdoor, "MOI|vốn=trống|5|-|in_stock|mặc định")
+}
+
 func TestRevertingVariantsInAnOpenRequestLeavesTheTreeAlone(t *testing.T) {
 	d := startDesk(t)
 	approver, user := d.hire("admin"), d.hire("user")
@@ -168,29 +199,34 @@ func TestProposeVariantRefusals(t *testing.T) {
 		code string
 		args map[string]any
 	}{
-		"cost_price":              {"VALIDATION_ERROR", p.setVariants(p.variant("BO", map[string]any{"cost_price": 1}))},
-		"same values":             {"NO_CHANGE", p.setVariants(p.variant("BO", map[string]any{"original_price": 9500000, "gtin": "", "components": []any{p.variant("NONG", map[string]any{"quantity": 2, "role": "bo-phan"}), p.variant("LANH", map[string]any{"quantity": 2, "role": "bo-phan"})}}))},
-		"same options":            {"NO_CHANGE", p.set(map[string]any{"options": []any{map[string]any{"name": "Màu", "values": []any{"Trắng", "Đen"}}}})},
-		"no mpn":                  {"VALIDATION_ERROR", p.setVariants(price)},
-		"padded mpn":              {"VALIDATION_ERROR", p.setVariants(p.variant("BO ", price))},
-		"same mpn twice":          {"VALIDATION_ERROR", p.setVariants(p.variant("BO", price), p.variant("BO", price))},
-		"new without price":       {"VALIDATION_ERROR", p.setVariants(p.variant("MOI", map[string]any{"is_active": true}))},
-		"new without is_active":   {"VALIDATION_ERROR", p.setVariants(p.variant("MOI", map[string]any{"original_price": 1}))},
-		"remove an unknown one":   {"VALIDATION_ERROR", p.setVariants(p.variant("MOI", remove))},
-		"remove with a price":     {"VALIDATION_ERROR", p.setVariants(p.variant("BO", with(remove, price)))},
-		"remove a part in use":    {"VALIDATION_ERROR", p.setVariants(p.variant("LANH", remove))},
-		"remove the default":      {"VALIDATION_ERROR", p.setVariants(p.variant("BO", remove))},
-		"unset the default":       {"VALIDATION_ERROR", p.setVariants(p.variant("BO", map[string]any{"is_default": false}))},
-		"two defaults":            {"VALIDATION_ERROR", p.setVariants(p.variant("BO", map[string]any{"is_default": true}), p.variant("MOI", with(price, map[string]any{"is_default": true})))},
-		"a part as the default":   {"VALIDATION_ERROR", p.setVariants(p.variant("LANH", map[string]any{"is_default": true}))},
-		"blank sku":               {"VALIDATION_ERROR", p.setVariants(p.variant("BO", map[string]any{"sku": ""}))},
-		"bad stock_status":        {"VALIDATION_ERROR", p.setVariants(p.variant("BO", map[string]any{"stock_status": "còn"}))},
-		"unknown option value":    {"VALIDATION_ERROR", p.setVariants(p.variant("BO", map[string]any{"option_selections": []any{map[string]any{"option_name": "Màu", "value": "Tím"}}}))},
-		"drop an option in use":   {"VALIDATION_ERROR", p.set(map[string]any{"options": []any{}})},
-		"unknown part":            {"VALIDATION_ERROR", p.setVariants(p.variant("BO", part("MOI")))},
-		"itself as a part":        {"VALIDATION_ERROR", p.setVariants(p.variant("BO", part("BO")))},
-		"taken sku":               {"CONFLICT", p.setVariants(p.variant("BO", map[string]any{"sku": d.slug + "-LANH"}))},
-		"create without variants": {"VALIDATION_ERROR", map[string]any{"type": "product", "action": "create", "fields": map[string]any{"name": "X", "slug": d.slug + "-x", "category_id": p.attributes["hp"], "brand_id": p.attributes["hp"]}}},
+		"discount below 0":         {"VALIDATION_ERROR", p.setVariants(p.variant("BO", map[string]any{"discount_percent": -1}))},
+		"discount above 100":       {"VALIDATION_ERROR", p.setVariants(p.variant("BO", map[string]any{"discount_percent": 101}))},
+		"negative weight":          {"VALIDATION_ERROR", p.setVariants(p.variant("BO", map[string]any{"weight": -1}))},
+		"mpn differs only in case": {"VALIDATION_ERROR", p.setVariants(p.variant("bo", price))},
+		"two mpn differ in case":   {"VALIDATION_ERROR", p.setVariants(p.variant("MOI", price), p.variant("moi", price))},
+		"cost_price":               {"VALIDATION_ERROR", p.setVariants(p.variant("BO", map[string]any{"cost_price": 1}))},
+		"same values":              {"NO_CHANGE", p.setVariants(p.variant("BO", map[string]any{"original_price": 9500000, "gtin": "", "components": []any{p.variant("NONG", map[string]any{"quantity": 2, "role": "bo-phan"}), p.variant("LANH", map[string]any{"quantity": 2, "role": "bo-phan"})}}))},
+		"same options":             {"NO_CHANGE", p.set(map[string]any{"options": []any{map[string]any{"name": "Màu", "values": []any{"Trắng", "Đen"}}}})},
+		"no mpn":                   {"VALIDATION_ERROR", p.setVariants(price)},
+		"padded mpn":               {"VALIDATION_ERROR", p.setVariants(p.variant("BO ", price))},
+		"same mpn twice":           {"VALIDATION_ERROR", p.setVariants(p.variant("BO", price), p.variant("BO", price))},
+		"new without price":        {"VALIDATION_ERROR", p.setVariants(p.variant("MOI", map[string]any{"is_active": true}))},
+		"new without is_active":    {"VALIDATION_ERROR", p.setVariants(p.variant("MOI", map[string]any{"original_price": 1}))},
+		"remove an unknown one":    {"VALIDATION_ERROR", p.setVariants(p.variant("MOI", remove))},
+		"remove with a price":      {"VALIDATION_ERROR", p.setVariants(p.variant("BO", with(remove, price)))},
+		"remove a part in use":     {"VALIDATION_ERROR", p.setVariants(p.variant("LANH", remove))},
+		"remove the default":       {"VALIDATION_ERROR", p.setVariants(p.variant("BO", remove))},
+		"unset the default":        {"VALIDATION_ERROR", p.setVariants(p.variant("BO", map[string]any{"is_default": false}))},
+		"two defaults":             {"VALIDATION_ERROR", p.setVariants(p.variant("BO", map[string]any{"is_default": true}), p.variant("MOI", with(price, map[string]any{"is_default": true})))},
+		"a part as the default":    {"VALIDATION_ERROR", p.setVariants(p.variant("LANH", map[string]any{"is_default": true}))},
+		"blank sku":                {"VALIDATION_ERROR", p.setVariants(p.variant("BO", map[string]any{"sku": ""}))},
+		"bad stock_status":         {"VALIDATION_ERROR", p.setVariants(p.variant("BO", map[string]any{"stock_status": "còn"}))},
+		"unknown option value":     {"VALIDATION_ERROR", p.setVariants(p.variant("BO", map[string]any{"option_selections": []any{map[string]any{"option_name": "Màu", "value": "Tím"}}}))},
+		"drop an option in use":    {"VALIDATION_ERROR", p.set(map[string]any{"options": []any{}})},
+		"unknown part":             {"VALIDATION_ERROR", p.setVariants(p.variant("BO", part("MOI")))},
+		"itself as a part":         {"VALIDATION_ERROR", p.setVariants(p.variant("BO", part("BO")))},
+		"taken sku":                {"CONFLICT", p.setVariants(p.variant("BO", map[string]any{"sku": d.slug + "-LANH"}))},
+		"create without variants":  {"VALIDATION_ERROR", map[string]any{"type": "product", "action": "create", "fields": map[string]any{"name": "X", "slug": d.slug + "-x", "category_id": p.attributes["hp"], "brand_id": p.attributes["hp"]}}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			d := d

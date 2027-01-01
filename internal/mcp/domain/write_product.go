@@ -35,16 +35,27 @@ const variantsNote = "mỗi biến thể nhận theo mpn, chỉ gửi biến th�
 	"option_selections (option_name, value), components (mpn, quantity, role; thay cả danh sách). gtin, sale_price, weight gửi \"\" là xoá trắng. " +
 	"Bỏ biến thể thì gửi mpn và remove: true, cần quyền xoá"
 
-func CompleteProduct(patch map[string]any, shown json.RawMessage) error {
-	var current struct {
-		AttributeValues []map[string]any `json:"attribute_values"`
-		Options         []any            `json:"options"`
-		Variants        []map[string]any `json:"variants"`
+type productTrees struct {
+	AttributeValues []map[string]any `json:"attribute_values"`
+	Options         []any            `json:"options"`
+	Variants        []map[string]any `json:"variants"`
+}
+
+func parseTrees(data json.RawMessage) (trees productTrees, err error) {
+	if len(data) > 0 {
+		err = json.Unmarshal(data, &trees)
 	}
-	if len(shown) > 0 {
-		if err := json.Unmarshal(shown, &current); err != nil {
-			return err
-		}
+	return trees, err
+}
+
+func CompleteProduct(patch map[string]any, shown, original json.RawMessage) error {
+	current, err := parseTrees(shown)
+	if err != nil {
+		return err
+	}
+	before, err := parseTrees(original)
+	if err != nil {
+		return err
 	}
 	if sent, given := patch[attributeValuesField].([]any); given {
 		values, err := completeAttributeValues(sent, current.AttributeValues)
@@ -61,7 +72,7 @@ func CompleteProduct(patch map[string]any, shown json.RawMessage) error {
 	if !changesOptions {
 		options = append([]any{}, current.Options...)
 	}
-	variants, err := completeVariants(sent, current.Variants)
+	variants, err := completeVariants(sent, current.Variants, before.Variants)
 	if err != nil {
 		return err
 	}
