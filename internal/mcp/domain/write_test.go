@@ -52,6 +52,7 @@ func TestWhoMayProposeWhat(t *testing.T) {
 		"project_type create": everyone, "project_type update": everyone, "project_type delete": admins,
 		"branch create": everyone, "branch update": everyone, "branch delete": admins,
 		"contact create": everyone, "contact update": everyone, "contact delete": admins,
+		"url update": everyone,
 		"faq create": everyone, "faq update": everyone, "faq reorder": everyone, "faq delete": admins,
 		"product create": everyone, "product update": everyone, "product archive": everyone, "product unarchive": everyone, "product restore": everyone, "product delete": admins,
 	}

@@ -27,7 +27,7 @@ type WriteRule struct {
 }
 
 var (
-	WritableTypes = []string{"news", "page", "service", "faq", "brand", "category", "group", "attribute", "product_line", "hp_page", "catalog_page", "product", "project", "project_type", "branch", "contact"}
+	WritableTypes = []string{"news", "page", "service", "faq", "brand", "category", "group", "attribute", "product_line", "hp_page", "catalog_page", "product", "project", "project_type", "branch", "contact", URLType}
 	writeRules    = map[string][]WriteRule{
 		"news":      contentRules("news"),
 		"page":      contentRules("page"),
@@ -47,6 +47,7 @@ var (
 		"project_type": rulesWithoutRestore("project_type"),
 		"branch":       rulesWithoutRestore("branch"),
 		"contact":      rulesWithoutRestore("contact"),
+		URLType:        urlRules,
 
 		"faq": {
 			{actionCreate, "faq", changes.ActionCreate, authdomain.CanWriteContent},

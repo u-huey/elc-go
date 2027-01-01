@@ -60,6 +60,7 @@ var typeNotes = map[string]string{
 	"project_type": "Không có bản nháp: duyệt tạo là hiện ngay. delete làm mọi dự án thuộc loại này mất loại công trình; tạo lại loại không gắn lại, và không có restore.",
 	"branch":       "delete là mất hẳn: confirm_name phải gõ lại đúng name; muốn ẩn tạm thì tắt is_published.",
 	"contact":      "delete là mất hẳn: confirm_name phải gõ lại đúng value; muốn ẩn tạm thì tắt is_active.",
+	URLType:        urlNote,
 }
 
 func TypeNote(contentType string) string {
