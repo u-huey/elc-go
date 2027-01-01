@@ -5,6 +5,7 @@ package presentation
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -16,6 +17,7 @@ import (
 
 	"github.com/u-huey/elc-go/internal/changes/application"
 	changesinfra "github.com/u-huey/elc-go/internal/changes/infrastructure"
+	"github.com/u-huey/elc-go/internal/platform/apperr"
 	"github.com/u-huey/elc-go/internal/platform/httpserver"
 	"github.com/u-huey/elc-go/internal/redirect/infrastructure"
 )
@@ -134,4 +136,33 @@ func TestRedirectAPIDraftPreviewPublish(t *testing.T) {
 		t.Fatalf("versions = %v", versions)
 	}
 	call("POST", "/admin/redirects/draft/publish", "", http.StatusBadRequest) // empty draft
+
+	twin := func(sql string) {
+		t.Helper()
+		if _, err := pool.Exec(ctx, sql); err != nil {
+			t.Fatal(err)
+		}
+	}
+	const addTwin = `INSERT INTO redirects (from_path, to_path) VALUES ('/zz-r17-http-máy', '/a')`
+	twin(addTwin)
+	call("POST", "/admin/redirects", `{"from_path":"/zz-r17-http-máy","to_path":"/b"}`, http.StatusAccepted)
+	wantMessage := func(what, got string) {
+		t.Helper()
+		if !strings.Contains(got, "/zz-r17-http-máy") || !strings.Contains(got, "đích khác nhau") {
+			t.Errorf("%s does not name the path: %q", what, got)
+		}
+	}
+	for _, step := range []string{"preview", "publish"} {
+		refused := call("POST", "/admin/redirects/draft/"+step, "", http.StatusConflict)
+		wantMessage(step, refused["message"].(string))
+	}
+	twin(`DELETE FROM redirects WHERE to_path = '/a'`)
+	sent = call("POST", "/admin/redirects/draft/publish", "", http.StatusAccepted)
+	twin(addTwin)
+	_, err = changes.Approve(ctx, sent["change_id"].(string), approver, 1)
+	var failed *apperr.AppError
+	if !errors.As(err, &failed) || failed.Status != http.StatusConflict {
+		t.Fatalf("approve: %v", err)
+	}
+	wantMessage("approve", failed.Message)
 }
