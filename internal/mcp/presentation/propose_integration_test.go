@@ -42,6 +42,7 @@ import (
 	productpresentation "github.com/u-huey/elc-go/internal/product/presentation"
 	projecttypepresentation "github.com/u-huey/elc-go/internal/project-type/presentation"
 	projectpresentation "github.com/u-huey/elc-go/internal/project/presentation"
+	redirectpresentation "github.com/u-huey/elc-go/internal/redirect/presentation"
 	servicepresentation "github.com/u-huey/elc-go/internal/service/presentation"
 )
 
@@ -86,6 +87,7 @@ func startDesk(t *testing.T) desk {
 	service.Register(projecttypepresentation.ProjectTypeEntity, projecttypepresentation.ProjectTypeChanges{Repo: projecttypepresentation.NewProjectTypeStore})
 	service.Register(branchpresentation.BranchEntity, branchpresentation.BranchChanges{Repo: branchpresentation.NewBranchStore})
 	service.Register(contactpresentation.ContactEntity, contactpresentation.ContactChanges{Repo: contactpresentation.NewContactStore})
+	service.Register(redirectpresentation.URLDecisionEntity, redirectpresentation.URLDecisionChanges{Repo: redirectpresentation.NewURLStore})
 	registerProduct(service)
 	tools := append(presentation.Tools(g.pool, service),
 		presentation.WriteTools(g.pool, service, "https://web.example.com", "https://anh.example.com")...)

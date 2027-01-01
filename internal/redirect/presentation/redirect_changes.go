@@ -2,11 +2,8 @@ package presentation
 
 import (
 	"context"
-	"crypto/md5"
 	"encoding/json"
 	"reflect"
-
-	"github.com/google/uuid"
 
 	changesdomain "github.com/u-huey/elc-go/internal/changes/domain"
 	"github.com/u-huey/elc-go/internal/platform/apperr"
@@ -109,10 +106,6 @@ type URLDecisionChanges struct {
 
 var urlDecisionFields = changesdomain.JSONFields(reflect.TypeOf(decisionRequest{}))
 
-func URLDecisionID(path string) string {
-	return uuid.UUID(md5.Sum([]byte(path))).String()
-}
-
 func (c URLDecisionChanges) Snapshot(ctx context.Context, q db.Querier, id string) (*changesdomain.Snapshot, error) {
 	u, err := c.Repo(q).LockURL(ctx, id)
 	if err != nil || u == nil {
@@ -130,7 +123,7 @@ func (c URLDecisionChanges) Apply(ctx context.Context, q db.Querier, action chan
 	if err := changesdomain.Decode(payload, &req); err != nil {
 		return err
 	}
-	if action != changesdomain.ActionUpdate || URLDecisionID(req.Path) != id {
+	if action != changesdomain.ActionUpdate || domain.URLDecisionID(req.Path) != id {
 		return apperr.NewValidationError("yêu cầu này chỉ quyết định cho đúng đường dẫn đã gửi", nil)
 	}
 	_, err := application.DecideURL(ctx, c.Repo(q), req.Path, domain.Decision(req.Decision), req.Note)

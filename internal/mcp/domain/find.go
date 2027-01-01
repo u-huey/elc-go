@@ -17,6 +17,7 @@ var (
 		"news", "page", "service", "project", "project_type", "product", "product_line", "brand", "category", "group",
 		"attribute", "hp_page", "catalog_page", "branch", "contact", "faq", "review", "redirect", "redirect_release", "url", "lead",
 	}
+	FindTypes          = append(slices.Clone(ContentTypes), AccountType)
 	typesWithoutStatus = []string{"redirect", "redirect_release", "url", "lead"}
 	findStatuses       = []string{"", "all", "draft", "published", "deleted", "archived"}
 )
@@ -39,10 +40,12 @@ func (f FindFilter) Checked() (FindFilter, error) {
 		f.Limit = defaultFound
 	}
 	switch {
-	case !slices.Contains(ContentTypes, f.Type):
-		return f, invalid("type phải là một trong: " + strings.Join(ContentTypes, ", "))
+	case !slices.Contains(FindTypes, f.Type):
+		return f, invalid("type phải là một trong: " + strings.Join(FindTypes, ", "))
 	case f.Type == "lead" && f.Query != "":
 		return f, invalid("khách liên hệ không tìm theo từ khoá, bỏ query")
+	case f.Type == AccountType && f.Status != "":
+		return f, invalid("account không nhận status")
 	case !slices.Contains(findStatuses, f.Status):
 		return f, invalid("status phải là draft, published, deleted, archived hoặc all")
 	case f.Status == "archived" && f.Type != "product":
