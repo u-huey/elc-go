@@ -91,7 +91,9 @@ var getSources = map[string]string{
 		FROM group_categories x`,
 	"attribute": `
 		SELECT x.id::text AS id, ` + nothingElse + `,
-			jsonb_build_object('group_label', x.group_label, 'options', x.options, 'is_required', x.is_required,
+			jsonb_build_object('updated_at', ` + exactUpdatedAt + `, 'group_label', x.group_label, 'options', x.options,
+				'is_required', x.is_required, 'order_index', x.order_index,
+				'category_ids', (SELECT jsonb_agg(l.category_id ORDER BY l.category_id) FROM category_attribute_definitions l WHERE l.attribute_definition_id = x.id),
 				'categories', (SELECT jsonb_agg(c.name ORDER BY c.name) FROM category_attribute_definitions l
 					JOIN categories c ON c.id = l.category_id WHERE l.attribute_definition_id = x.id)) AS details
 		FROM attribute_definitions x`,

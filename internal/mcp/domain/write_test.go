@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	attributeapplication "github.com/u-huey/elc-go/internal/attribute/application"
 	brandapplication "github.com/u-huey/elc-go/internal/brand/application"
 	categoryapplication "github.com/u-huey/elc-go/internal/category/application"
 	changes "github.com/u-huey/elc-go/internal/changes/domain"
@@ -37,6 +38,7 @@ func TestWhoMayProposeWhat(t *testing.T) {
 		"brand create": everyone, "brand update": everyone, "brand restore": everyone, "brand delete": admins,
 		"category create": everyone, "category update": everyone, "category restore": everyone, "category delete": admins,
 		"group create": everyone, "group update": everyone, "group restore": everyone, "group delete": admins,
+		"attribute create": everyone, "attribute update": everyone, "attribute restore": everyone, "attribute delete": admins,
 		"faq create": everyone, "faq update": everyone, "faq reorder": everyone, "faq delete": admins,
 	}
 	types := append([]string{"", "user", "changes", "redirect_release", "upload"}, domain.ContentTypes...)
@@ -68,6 +70,7 @@ func TestWriteFieldsMatchWhatTheModulesKeep(t *testing.T) {
 		"brand create": brandapplication.CreateBrandRequest{}, "brand update": brandapplication.UpdateBrandRequest{},
 		"category create": categoryapplication.CreateCategoryRequest{}, "category update": categoryapplication.UpdateCategoryRequest{},
 		"group create": groupapplication.CreateGroupRequest{}, "group update": groupapplication.UpdateGroupRequest{},
+		"attribute create": attributeapplication.CreateAttributeDefinitionRequest{}, "attribute update": attributeapplication.UpdateAttributeDefinitionRequest{},
 		"faq create": faqapplication.CreateFAQRequest{}, "faq update": faqapplication.UpdateFAQRequest{},
 	} {
 		contentType, action, _ := strings.Cut(key, " ")
@@ -128,6 +131,10 @@ func TestCheckFieldsIsStrictAtEveryLevel(t *testing.T) {
 		{"service", "update", "category_ids", list("")},
 		{"faq", "update", "owner_id", id},
 		{"news", "delete", "title", "x"},
+		{"attribute", "update", "code", "ma"},
+		{"attribute", "update", "data_type", "text"},
+		{"attribute", "update", "slug", "ma"},
+		{"attribute", "update", "category_ids", list("")},
 		{"category", "create", "group_id", ""},
 		{"group", "update", "group_id", id},
 		{"brand", "update", "logo_url", 1.0},

@@ -122,7 +122,7 @@ func NullClearedIDs(contentType string, patch map[string]any) {
 	}
 }
 
-func LowerIDs(contentType string, sent map[string]any) map[string]any {
+func NormalizeIDs(contentType string, sent map[string]any) map[string]any {
 	lowered := maps.Clone(sent)
 	for _, field := range writeFields[contentType] {
 		switch value := sent[field.Name].(type) {
@@ -136,6 +136,10 @@ func LowerIDs(contentType string, sent map[string]any) map[string]any {
 				for i, id := range value {
 					text, _ := id.(string)
 					ids[i] = strings.ToLower(text)
+				}
+				if !slices.Contains(field.Actions, ActionReorder) {
+					slices.SortFunc(ids, func(a, b any) int { return strings.Compare(a.(string), b.(string)) })
+					ids = slices.Compact(ids)
 				}
 				lowered[field.Name] = ids
 			}

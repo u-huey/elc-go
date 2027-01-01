@@ -1,5 +1,7 @@
 package domain
 
+import attributedomain "github.com/u-huey/elc-go/internal/attribute/domain"
+
 const imageURLKind = "image_url"
 
 var (
@@ -27,12 +29,28 @@ var (
 	groupFields = []WriteField{
 		nameField, slugField, coverField, featuredField, hiddenField, orderField, metaTitleField, metaDescField,
 	}
+	attributeFields = []WriteField{
+		{Name: "code", Kind: "text", Actions: onCreate, RequiredFor: onCreate, Note: "mã không đổi được sau khi tạo"},
+		{Name: "data_type", Kind: "text", Actions: onCreate, RequiredFor: onCreate, Options: attributeDataTypes, Note: "không đổi được sau khi tạo"},
+		nameField,
+		{Name: "group_label", Kind: "text", Actions: onSave, Note: "tên nhóm thông số trên trang sản phẩm"},
+		{Name: "unit", Kind: "text", Actions: onSave},
+		{Name: "options", Kind: "text[]", Actions: onSave, Note: "các giá trị được chọn của select, multiselect; thay cả danh sách"},
+		orderField,
+		{Name: "is_required", Kind: "boolean", Actions: onSave, Note: "true: sản phẩm thiếu thông số này sẽ không lưu được"},
+		{Name: "category_ids", Kind: "id[]", Actions: onSave, Note: "id lấy từ find type category; thay cả danh sách; [] hoặc tạo mà không gửi là áp dụng cho mọi danh mục, không phải gỡ hết"},
+	}
+	attributeDataTypes = []string{
+		attributedomain.DataTypeNumber, attributedomain.DataTypeText, attributedomain.DataTypeBoolean,
+		attributedomain.DataTypeSelect, attributedomain.DataTypeMultiselect,
+	}
 )
 
 var typeNotes = map[string]string{
-	"brand":    "Không có bản nháp: duyệt tạo là hiện ngay.",
-	"category": "delete gỡ danh mục khỏi loại công trình; restore không gắn lại. Muốn ẩn thì gửi is_hidden.",
-	"group":    "delete xoá luôn mọi danh mục trong nhóm; restore nhóm không đưa danh mục về. Muốn ẩn thì gửi is_hidden.",
+	"brand":     "Không có bản nháp: duyệt tạo là hiện ngay.",
+	"attribute": "Không có bản nháp: duyệt tạo là có hiệu lực ngay.",
+	"category":  "delete gỡ danh mục khỏi loại công trình; restore không gắn lại. Muốn ẩn thì gửi is_hidden.",
+	"group":     "delete xoá luôn mọi danh mục trong nhóm; restore nhóm không đưa danh mục về. Muốn ẩn thì gửi is_hidden.",
 }
 
 func TypeNote(contentType string) string {

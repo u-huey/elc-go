@@ -58,6 +58,7 @@ func (p Proposer) update(rule domain.WriteRule, in Proposal, from startingPoint)
 func createKey(contentType string, payload json.RawMessage) (map[string]string, error) {
 	var item struct {
 		Slug      string `json:"slug"`
+		Code      string `json:"code"`
 		OwnerType string `json:"owner_type"`
 		OwnerID   string `json:"owner_id"`
 		Question  string `json:"question"`
@@ -65,8 +66,11 @@ func createKey(contentType string, payload json.RawMessage) (map[string]string, 
 	if err := json.Unmarshal(payload, &item); err != nil {
 		return nil, err
 	}
-	if contentType == "faq" {
+	switch contentType {
+	case "faq":
 		return map[string]string{"owner_type": item.OwnerType, "owner_id": item.OwnerID, "question": item.Question}, nil
+	case "attribute":
+		return map[string]string{"code": item.Code}, nil
 	}
 	return map[string]string{"slug": item.Slug}, nil
 }

@@ -18,6 +18,7 @@ import (
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 	"go.uber.org/zap"
 
+	attributepresentation "github.com/u-huey/elc-go/internal/attribute/presentation"
 	authdomain "github.com/u-huey/elc-go/internal/auth/domain"
 	authinfra "github.com/u-huey/elc-go/internal/auth/infrastructure"
 	brandpresentation "github.com/u-huey/elc-go/internal/brand/presentation"
@@ -62,6 +63,7 @@ func startDesk(t *testing.T) desk {
 	service.Register(servicepresentation.ServiceEntity, servicepresentation.ServiceChanges{Repo: servicepresentation.NewServiceStore})
 	service.Register(faqpresentation.FAQEntity, faqpresentation.FAQChanges{Repo: faqpresentation.NewFAQStore})
 	service.Register(faqpresentation.FAQOrderEntity, faqpresentation.FAQOrderChanges{Repo: faqpresentation.NewFAQStore})
+	service.Register(attributepresentation.AttributeEntity, attributepresentation.AttributeChanges{Repo: attributepresentation.NewAttributeStore})
 	service.Register(brandpresentation.BrandEntity, brandpresentation.BrandChanges{Repo: brandpresentation.NewBrandStore})
 	service.Register(categorypresentation.CategoryEntity, categorypresentation.CategoryChanges{Repo: categorypresentation.NewCategoryStore})
 	service.Register(grouppresentation.GroupEntity, grouppresentation.GroupChanges{Repo: grouppresentation.NewGroupStore})
@@ -78,6 +80,7 @@ func startDesk(t *testing.T) desk {
 		for _, table := range []string{"news", "pages", "services", "brands", "categories", "group_categories"} {
 			g.exec(t, "DELETE FROM "+table+" WHERE slug LIKE $1", d.slug+"%")
 		}
+		g.exec(t, "DELETE FROM attribute_definitions WHERE code LIKE $1", d.slug+"%")
 		g.exec(t, "DELETE FROM redirects WHERE from_path LIKE '%' || $1 || '%'", d.slug)
 		g.exec(t, "DELETE FROM urls WHERE path LIKE '%' || $1 || '%'", d.slug)
 	})
@@ -124,6 +127,7 @@ func (d desk) web() string {
 	return d.value(`SELECT concat_ws('|',
 		(SELECT md5(string_agg(x::text, '' ORDER BY id)) FROM news x), (SELECT md5(string_agg(x::text, '' ORDER BY id)) FROM pages x),
 		(SELECT md5(string_agg(x::text, '' ORDER BY id)) FROM services x), (SELECT md5(string_agg(x::text, '' ORDER BY id)) FROM faqs x),
+		(SELECT md5(string_agg(x::text, '' ORDER BY id)) FROM attribute_definitions x), (SELECT md5(string_agg(x::text, '' ORDER BY x::text)) FROM category_attribute_definitions x),
 		(SELECT md5(string_agg(x::text, '' ORDER BY id)) FROM brands x), (SELECT md5(string_agg(x::text, '' ORDER BY id)) FROM categories x),
 		(SELECT md5(string_agg(x::text, '' ORDER BY id)) FROM group_categories x), (SELECT md5(string_agg(x::text, '' ORDER BY path)) FROM urls x))`)
 }
