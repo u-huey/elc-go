@@ -19,8 +19,8 @@ func (s *Service) Merge(entityType string, action domain.Action, base, patch jso
 	return m.Merge(action, base, patch)
 }
 
-func (s *Service) MergeCurrent(ctx context.Context, entityType, entityID string, patch json.RawMessage) (json.RawMessage, error) {
-	m, err := s.merger(entityType)
+func (s *Service) Current(ctx context.Context, entityType, entityID string) (*domain.Snapshot, error) {
+	m, err := s.module(entityType)
 	if err != nil {
 		return nil, err
 	}
@@ -38,7 +38,7 @@ func (s *Service) MergeCurrent(ctx context.Context, entityType, entityID string,
 	if current == nil {
 		return nil, apperr.NewNotFoundError("nội dung")
 	}
-	return m.Merge(domain.ActionUpdate, current.Data, patch)
+	return current, nil
 }
 
 func (s *Service) merger(entityType string) (domain.Merger, error) {
