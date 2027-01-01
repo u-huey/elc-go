@@ -36,6 +36,7 @@ func (p Proposer) Propose(ctx context.Context, actor, role string, in Proposal) 
 	if err != nil {
 		return nil, err
 	}
+	in.ID, in.Fields = strings.ToLower(in.ID), domain.LowerIDs(in.Type, in.Fields)
 	guard := &changesapplication.Guard{ExpectedUpdatedAt: readAt}
 	payload, err := p.payload(ctx, rule, in, guard)
 	if err != nil {

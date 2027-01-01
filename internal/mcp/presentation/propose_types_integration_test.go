@@ -116,7 +116,10 @@ func TestProposeFAQ(t *testing.T) {
 	d.refuse(writer, "propose", "BASE_CHANGED", reorder(swapped, shown[:1]))
 	d.refuse(writer, "propose", "NO_CHANGE", reorder(shown, shown))
 	d.refuse(writer, "propose", "VALIDATION_ERROR", reorder(shown, swapped[:1]))
-	d.fullRound(writer, approver, reorder(shown, swapped))
+	upper := func(ids []string) []string { return strings.Split(strings.ToUpper(strings.Join(ids, ",")), ",") }
+	shouted := reorder(upper(shown), upper(swapped))
+	shouted["id"] = strings.ToUpper(owner)
+	d.fullRound(writer, approver, shouted)
 	if got := d.value("SELECT string_agg(id::text, ',' ORDER BY order_index) FROM faqs WHERE owner_id = $1", owner); got != strings.Join(swapped, ",") {
 		t.Errorf("order = %s, want %v", got, swapped)
 	}
