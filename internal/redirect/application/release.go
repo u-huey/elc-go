@@ -189,6 +189,16 @@ func applyDraft(ctx context.Context, tx domain.ReleaseRepository, d domain.Draft
 		return tx.Delete(ctx, existing.ID())
 	}
 	if existing == nil {
+		if err := domain.CheckStoredPath("from_path", d.FromPath); err != nil {
+			return err
+		}
+	}
+	if existing == nil || d.ToPath != existing.ToPath() {
+		if err := domain.CheckStoredPath("to_path", d.ToPath); err != nil {
+			return err
+		}
+	}
+	if existing == nil {
 		created, err := CreateRedirect(ctx, tx, domain.CreateRedirectInput{FromPath: d.FromPath, ToPath: d.ToPath, Note: d.Note})
 		if err != nil || d.IsActive {
 			return err

@@ -22,6 +22,13 @@ func TestWritesKeepOneSpellingOfAPath(t *testing.T) {
 		"/a%FF":                           "",
 		"/ma\u0301y":                      "",
 		"/ma%CC%81y":                      "",
+		"/a/../b":                         "",
+		"/a/%2E/b":                        "",
+		"/..":                             "",
+		"/a..b/.c":                        "/a..b/.c",
+		"/a\u200bb":                       "",
+		"/a\u202eb":                       "",
+		"/a%E2%80%A8b":                    "",
 	} {
 		created, err := NewRedirect(raw, "/dich", "", SourceManual)
 		if (err == nil) != (want != "") || err == nil && created.FromPath() != want {

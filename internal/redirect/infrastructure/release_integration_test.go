@@ -450,3 +450,41 @@ func TestDraftsKeepOneSpellingOfAPath(t *testing.T) {
 	}
 	publish(t, repo, actor)
 }
+
+func TestPublishRefusesStoredPathsItWouldRewrite(t *testing.T) {
+	pool, repo, actor := releasePool(t)
+	ctx := context.Background()
+	refuse := func(what string) {
+		t.Helper()
+		if _, err := application.PublishDraft(ctx, repo, actor, "", true); err == nil {
+			t.Errorf("%s was published", what)
+		}
+		exec(t, pool, `DELETE FROM redirect_drafts`)
+		exec(t, pool, `DELETE FROM redirects WHERE from_path LIKE $1`, r17+"%")
+	}
+	for _, odd := range []string{r17 + "/x-%61", r17 + "/a?q=1"} {
+		for _, row := range [][2]string{{odd, "/"}, {r17 + "/new", odd}, {r17 + "/live", odd}} {
+			exec(t, pool, `INSERT INTO redirects (from_path, to_path) VALUES ($1, '/')`, r17+"/live")
+			exec(t, pool, `INSERT INTO redirect_drafts (from_path, action, to_path, drafted_by) VALUES ($1, 'upsert', $2, $3)`, row[0], row[1], actor)
+			refuse(row[0] + " -> " + row[1])
+		}
+		for _, row := range [][2]string{{odd, "/"}, {r17 + "/old", odd}} {
+			exec(t, pool, `INSERT INTO redirects (from_path, to_path) VALUES ($1, $2)`, row[0], row[1])
+			draftCreate(t, repo, actor, r17+"/mark", "/")
+			version := publish(t, repo, actor).Version.ID
+			r, err := repo.GetByFrom(ctx, row[0])
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := application.DraftDelete(ctx, repo, actor, r.ID()); err != nil {
+				t.Fatal(err)
+			}
+			publish(t, repo, actor)
+			plan, err := application.RestoreVersion(ctx, repo, actor, version)
+			if err != nil || len(plan.Drafts) != 1 || plan.Drafts[0].FromPath != row[0] || plan.Drafts[0].ToPath != row[1] {
+				t.Fatalf("restore plan: %+v, %v", plan, err)
+			}
+			refuse("restored " + row[0] + " -> " + row[1])
+		}
+	}
+}
