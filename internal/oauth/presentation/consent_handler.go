@@ -43,6 +43,7 @@ func (h *ConsentHandler) Show(w http.ResponseWriter, r *http.Request) {
 		httpserver.WriteError(w, err)
 		return
 	}
+	w.Header().Set("Cache-Control", "no-store")
 	httpserver.WriteJSON(w, http.StatusOK, pendingRequest{
 		ClientName:   request.ClientName,
 		RedirectHost: domain.RedirectHost(request.RedirectURI),

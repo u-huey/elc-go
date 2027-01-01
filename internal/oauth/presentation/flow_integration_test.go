@@ -121,6 +121,9 @@ func (f *flow) admin(method, path, token string) (status int, body map[string]an
 	if err := json.Unmarshal(w.Body.Bytes(), &body); err != nil {
 		f.t.Fatalf("%s %s: status %d, body %q", method, path, w.Code, w.Body)
 	}
+	if w.Code == http.StatusOK && w.Header().Get("Cache-Control") != "no-store" {
+		f.t.Errorf("%s %s may be cached", method, path)
+	}
 	return w.Code, body
 }
 
