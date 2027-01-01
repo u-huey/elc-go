@@ -38,6 +38,12 @@ type TokenRepository interface {
 	AddToken(ctx context.Context, token Token) error
 }
 
+type ConnectionRepository interface {
+	IsStaff(ctx context.Context, userID string) (bool, error)
+	ConnectionsVisibleTo(ctx context.Context, viewerID string) ([]Connection, error)
+	Disconnect(ctx context.Context, id, actorID string) (found bool, err error)
+}
+
 type DocumentFetcher interface {
 	Fetch(ctx context.Context, clientID string) (ClientMetadata, error)
 }

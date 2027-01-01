@@ -4,15 +4,17 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"regexp"
 	"time"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/u-huey/elc-go/internal/oauth/domain"
 )
 
 var _ domain.RequestRepository = (*Repository)(nil)
+
+var uuidPattern = regexp.MustCompile(`^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$`)
 
 func (r *Repository) IsStaff(ctx context.Context, userID string) (bool, error) {
 	var staff bool
@@ -89,6 +91,5 @@ func (r *Repository) decide(ctx context.Context, update, id string, args ...any)
 }
 
 func isUUID(text string) bool {
-	var id pgtype.UUID
-	return id.Scan(text) == nil
+	return uuidPattern.MatchString(text)
 }

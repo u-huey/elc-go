@@ -18,7 +18,7 @@ func NewConsent(config Config, repo domain.RequestRepository) *Consent {
 }
 
 func (c *Consent) Pending(ctx context.Context, id, userID string) (domain.PendingRequest, error) {
-	if err := c.requireStaff(ctx, userID); err != nil {
+	if err := requireStaff(ctx, c.repo, userID); err != nil {
 		return domain.PendingRequest{}, err
 	}
 	request, err := c.repo.PendingRequest(ctx, id)
@@ -32,7 +32,7 @@ func (c *Consent) Pending(ctx context.Context, id, userID string) (domain.Pendin
 }
 
 func (c *Consent) Approve(ctx context.Context, id, userID string) (redirectURL string, err error) {
-	if err := c.requireStaff(ctx, userID); err != nil {
+	if err := requireStaff(ctx, c.repo, userID); err != nil {
 		return "", err
 	}
 	code, codeHash, err := authdomain.GenerateSecureToken()
@@ -44,7 +44,7 @@ func (c *Consent) Approve(ctx context.Context, id, userID string) (redirectURL s
 }
 
 func (c *Consent) Deny(ctx context.Context, id, userID string) (redirectURL string, err error) {
-	if err := c.requireStaff(ctx, userID); err != nil {
+	if err := requireStaff(ctx, c.repo, userID); err != nil {
 		return "", err
 	}
 	request, err := c.repo.DenyRequest(ctx, id, userID)
@@ -59,15 +59,4 @@ func (c *Consent) answer(request *domain.AuthRequest, err error, params map[stri
 		return "", apperr.NewNotFoundError("request")
 	}
 	return request.Callback(c.config.PublicURL, params), nil
-}
-
-func (c *Consent) requireStaff(ctx context.Context, userID string) error {
-	staff, err := c.repo.IsStaff(ctx, userID)
-	if err != nil {
-		return err
-	}
-	if !staff {
-		return apperr.NewForbiddenError("insufficient permission")
-	}
-	return nil
 }

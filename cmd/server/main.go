@@ -462,6 +462,8 @@ func main() {
 	purgeCtx, stopPurge := context.WithCancel(context.Background())
 	defer stopPurge()
 	go oauthapplication.RunPurge(purgeCtx, oauthRepo, time.Hour, func(err error) { log.Warn("oauth purge", zap.Error(err)) })
+	connections := oauthapplication.NewConnections(oauthRepo)
+	oauthpresentation.RegisterConnectionRoutes(router, oauthpresentation.NewConnectionHandler(connections), tokenIssuer)
 	mcpConfig, mcpEnabled, err := oauthapplication.ConfigFromEnv(os.Getenv)
 	if err != nil {
 		log.Error("MCP stays off", zap.Error(err))
