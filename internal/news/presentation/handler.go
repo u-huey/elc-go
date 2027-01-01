@@ -24,6 +24,10 @@ func NewNewsHandler(repo domain.NewsRepository, changes *changesapplication.Serv
 	return &NewsHandler{repo: repo, changes: changes}
 }
 
+type countResponse struct {
+	Count int `json:"count"`
+}
+
 func parseNewsFilter(r *http.Request) (domain.NewsFilter, error) {
 	q := r.URL.Query()
 	filter := domain.NewsFilter{
@@ -65,7 +69,7 @@ func (h *NewsHandler) List(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	httpserver.WriteJSON(w, http.StatusOK, toNewsResponseList(items))
+	httpserver.WriteJSON(w, http.StatusOK, application.NewNewsViews(items))
 }
 
 func (h *NewsHandler) Count(w http.ResponseWriter, r *http.Request) {
@@ -97,7 +101,7 @@ func (h *NewsHandler) GetByID(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	httpserver.WriteJSON(w, http.StatusOK, toNewsResponse(n))
+	httpserver.WriteJSON(w, http.StatusOK, application.NewNewsView(n))
 }
 
 func (h *NewsHandler) GetBySlug(w http.ResponseWriter, r *http.Request) {
@@ -113,7 +117,7 @@ func (h *NewsHandler) GetBySlug(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	httpserver.WriteJSON(w, http.StatusOK, toNewsResponse(n))
+	httpserver.WriteJSON(w, http.StatusOK, application.NewNewsView(n))
 }
 
 func (h *NewsHandler) Create(w http.ResponseWriter, r *http.Request) {
@@ -130,41 +134,4 @@ func (h *NewsHandler) Delete(w http.ResponseWriter, r *http.Request) {
 
 func (h *NewsHandler) Restore(w http.ResponseWriter, r *http.Request) {
 	changespresentation.Submit(w, r, h.changes, NewsEntity, changes.ActionRestore, chi.URLParam(r, "id"), nil)
-}
-
-func toCreateNewsInput(req createNewsRequest) domain.CreateNewsInput {
-	return domain.CreateNewsInput{
-		TopicLabels:     req.TopicLabels,
-		Title:           req.Title,
-		ShortTitle:      req.ShortTitle,
-		TitleAlign:      req.TitleAlign,
-		Slug:            req.Slug,
-		Images:          toImageAssetDomainList(req.Images),
-		Content:         req.Content,
-		Excerpt:         req.Excerpt,
-		CategoryID:      req.CategoryID,
-		IsPublished:     req.IsPublished,
-		MetaTitle:       req.MetaTitle,
-		MetaDescription: req.MetaDescription,
-		OrderIndex:      req.OrderIndex,
-	}
-}
-
-func toUpdateNewsInput(id string, req updateNewsRequest) domain.UpdateNewsInput {
-	return domain.UpdateNewsInput{
-		ID:              id,
-		TopicLabels:     req.TopicLabels,
-		Title:           req.Title,
-		ShortTitle:      req.ShortTitle,
-		TitleAlign:      req.TitleAlign,
-		Slug:            req.Slug,
-		Images:          toImageAssetDomainList(req.Images),
-		Content:         req.Content,
-		Excerpt:         req.Excerpt,
-		CategoryID:      req.CategoryID,
-		IsPublished:     req.IsPublished,
-		MetaTitle:       req.MetaTitle,
-		MetaDescription: req.MetaDescription,
-		OrderIndex:      req.OrderIndex,
-	}
 }

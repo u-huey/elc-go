@@ -1,4 +1,4 @@
-package presentation
+package application
 
 import (
 	"encoding/json"
@@ -7,21 +7,21 @@ import (
 	"github.com/u-huey/elc-go/internal/news/domain"
 )
 
-type imageAssetDTO struct {
+type ImageAssetDTO struct {
 	URL     string `json:"url"`
 	Alt     string `json:"alt,omitempty"`
 	Caption string `json:"caption,omitempty"`
 }
 
-func toImageAssetDTOList(images []domain.ImageAsset) []imageAssetDTO {
-	result := make([]imageAssetDTO, len(images))
+func toImageAssetDTOList(images []domain.ImageAsset) []ImageAssetDTO {
+	result := make([]ImageAssetDTO, len(images))
 	for i, img := range images {
-		result[i] = imageAssetDTO{URL: img.URL, Alt: img.Alt, Caption: img.Caption}
+		result[i] = ImageAssetDTO{URL: img.URL, Alt: img.Alt, Caption: img.Caption}
 	}
 	return result
 }
 
-func toImageAssetDomainList(dtos []imageAssetDTO) []domain.ImageAsset {
+func toImageAssetDomainList(dtos []ImageAssetDTO) []domain.ImageAsset {
 	if dtos == nil {
 		return nil
 	}
@@ -32,14 +32,14 @@ func toImageAssetDomainList(dtos []imageAssetDTO) []domain.ImageAsset {
 	return result
 }
 
-type newsResponse struct {
+type NewsView struct {
 	TopicLabels     []string        `json:"topic_labels,omitempty"`
 	ID              string          `json:"id"`
 	Title           string          `json:"title"`
 	ShortTitle      *string         `json:"short_title,omitempty"`
 	TitleAlign      string          `json:"title_align"`
 	Slug            string          `json:"slug"`
-	Images          []imageAssetDTO `json:"images"`
+	Images          []ImageAssetDTO `json:"images"`
 	Content         json.RawMessage `json:"content"`
 	Excerpt         string          `json:"excerpt"`
 	CategoryID      *string         `json:"category_id"`
@@ -52,8 +52,8 @@ type newsResponse struct {
 	DeletedAt       *time.Time      `json:"deleted_at"`
 }
 
-func toNewsResponse(n *domain.News) newsResponse {
-	return newsResponse{
+func NewNewsView(n *domain.News) NewsView {
+	return NewsView{
 		ID:              n.ID(),
 		TopicLabels:     n.TopicLabels(),
 		Title:           n.Title(),
@@ -74,21 +74,21 @@ func toNewsResponse(n *domain.News) newsResponse {
 	}
 }
 
-func toNewsResponseList(items []*domain.News) []newsResponse {
-	result := make([]newsResponse, len(items))
+func NewNewsViews(items []*domain.News) []NewsView {
+	result := make([]NewsView, len(items))
 	for i, n := range items {
-		result[i] = toNewsResponse(n)
+		result[i] = NewNewsView(n)
 	}
 	return result
 }
 
-type createNewsRequest struct {
+type CreateNewsRequest struct {
 	TopicLabels     []string        `json:"topic_labels"`
 	Title           string          `json:"title"`
 	ShortTitle      *string         `json:"short_title"`
 	TitleAlign      string          `json:"title_align"`
 	Slug            string          `json:"slug"`
-	Images          []imageAssetDTO `json:"images"`
+	Images          []ImageAssetDTO `json:"images"`
 	Content         json.RawMessage `json:"content"`
 	Excerpt         string          `json:"excerpt"`
 	CategoryID      *string         `json:"category_id"`
@@ -98,13 +98,13 @@ type createNewsRequest struct {
 	OrderIndex      int             `json:"order_index"`
 }
 
-type updateNewsRequest struct {
+type UpdateNewsRequest struct {
 	TopicLabels     []string        `json:"topic_labels"`
 	Title           *string         `json:"title"`
 	ShortTitle      *string         `json:"short_title"`
 	TitleAlign      *string         `json:"title_align"`
 	Slug            *string         `json:"slug"`
-	Images          []imageAssetDTO `json:"images"`
+	Images          []ImageAssetDTO `json:"images"`
 	Content         json.RawMessage `json:"content"`
 	Excerpt         *string         `json:"excerpt"`
 	CategoryID      *string         `json:"category_id"`
@@ -114,6 +114,39 @@ type updateNewsRequest struct {
 	OrderIndex      *int            `json:"order_index"`
 }
 
-type countResponse struct {
-	Count int `json:"count"`
+func toCreateNewsInput(req CreateNewsRequest) domain.CreateNewsInput {
+	return domain.CreateNewsInput{
+		TopicLabels:     req.TopicLabels,
+		Title:           req.Title,
+		ShortTitle:      req.ShortTitle,
+		TitleAlign:      req.TitleAlign,
+		Slug:            req.Slug,
+		Images:          toImageAssetDomainList(req.Images),
+		Content:         req.Content,
+		Excerpt:         req.Excerpt,
+		CategoryID:      req.CategoryID,
+		IsPublished:     req.IsPublished,
+		MetaTitle:       req.MetaTitle,
+		MetaDescription: req.MetaDescription,
+		OrderIndex:      req.OrderIndex,
+	}
+}
+
+func toUpdateNewsInput(id string, req UpdateNewsRequest) domain.UpdateNewsInput {
+	return domain.UpdateNewsInput{
+		ID:              id,
+		TopicLabels:     req.TopicLabels,
+		Title:           req.Title,
+		ShortTitle:      req.ShortTitle,
+		TitleAlign:      req.TitleAlign,
+		Slug:            req.Slug,
+		Images:          toImageAssetDomainList(req.Images),
+		Content:         req.Content,
+		Excerpt:         req.Excerpt,
+		CategoryID:      req.CategoryID,
+		IsPublished:     req.IsPublished,
+		MetaTitle:       req.MetaTitle,
+		MetaDescription: req.MetaDescription,
+		OrderIndex:      req.OrderIndex,
+	}
 }
