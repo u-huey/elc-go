@@ -52,7 +52,7 @@ func (h *GroupHandler) List(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	httpserver.WriteJSON(w, http.StatusOK, toGroupResponseList(groups))
+	httpserver.WriteJSON(w, http.StatusOK, application.NewGroupViews(groups))
 }
 
 func (h *GroupHandler) GetByID(w http.ResponseWriter, r *http.Request) {
@@ -68,7 +68,7 @@ func (h *GroupHandler) GetByID(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	httpserver.WriteJSON(w, http.StatusOK, toGroupResponse(g))
+	httpserver.WriteJSON(w, http.StatusOK, application.NewGroupView(g))
 }
 
 func (h *GroupHandler) GetBySlug(w http.ResponseWriter, r *http.Request) {
@@ -84,7 +84,7 @@ func (h *GroupHandler) GetBySlug(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	httpserver.WriteJSON(w, http.StatusOK, toGroupResponse(g))
+	httpserver.WriteJSON(w, http.StatusOK, application.NewGroupView(g))
 }
 
 func (h *GroupHandler) Create(w http.ResponseWriter, r *http.Request) {
@@ -101,33 +101,4 @@ func (h *GroupHandler) Delete(w http.ResponseWriter, r *http.Request) {
 
 func (h *GroupHandler) Restore(w http.ResponseWriter, r *http.Request) {
 	changespresentation.Submit(w, r, h.changes, GroupEntity, changes.ActionRestore, chi.URLParam(r, "id"), nil)
-}
-
-func toCreateGroupInput(req createGroupRequest) domain.CreateGroupInput {
-	return domain.CreateGroupInput{
-		Name:            req.Name,
-		Slug:            req.Slug,
-		ImageURL:        req.ImageURL,
-		MetaTitle:       req.MetaTitle,
-		MetaDescription: req.MetaDescription,
-		IsFeatured:      req.IsFeatured,
-		IsHidden:        req.IsHidden,
-		OrderIndex:      req.OrderIndex,
-		Content:         req.Content,
-	}
-}
-
-func toUpdateGroupInput(id string, req updateGroupRequest) domain.UpdateGroupInput {
-	return domain.UpdateGroupInput{
-		ID:              id,
-		Name:            req.Name,
-		Slug:            req.Slug,
-		ImageURL:        req.ImageURL,
-		MetaTitle:       req.MetaTitle,
-		MetaDescription: req.MetaDescription,
-		IsFeatured:      req.IsFeatured,
-		IsHidden:        req.IsHidden,
-		OrderIndex:      req.OrderIndex,
-		Content:         req.Content,
-	}
 }

@@ -61,7 +61,7 @@ func (h *CategoryHandler) List(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	httpserver.WriteJSON(w, http.StatusOK, toCategoryResponseList(categories, httpserver.HasRole(r, authdomain.CanWriteContent)))
+	httpserver.WriteJSON(w, http.StatusOK, application.NewCategoryViews(categories, httpserver.HasRole(r, authdomain.CanWriteContent)))
 }
 
 func (h *CategoryHandler) Count(w http.ResponseWriter, r *http.Request) {
@@ -93,7 +93,7 @@ func (h *CategoryHandler) GetByID(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	httpserver.WriteJSON(w, http.StatusOK, toCategoryResponse(c, httpserver.HasRole(r, authdomain.CanWriteContent)))
+	httpserver.WriteJSON(w, http.StatusOK, application.NewCategoryView(c, httpserver.HasRole(r, authdomain.CanWriteContent)))
 }
 
 func (h *CategoryHandler) GetBySlug(w http.ResponseWriter, r *http.Request) {
@@ -109,7 +109,7 @@ func (h *CategoryHandler) GetBySlug(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	httpserver.WriteJSON(w, http.StatusOK, toCategoryResponse(c, httpserver.HasRole(r, authdomain.CanWriteContent)))
+	httpserver.WriteJSON(w, http.StatusOK, application.NewCategoryView(c, httpserver.HasRole(r, authdomain.CanWriteContent)))
 }
 
 func (h *CategoryHandler) Create(w http.ResponseWriter, r *http.Request) {
@@ -126,35 +126,4 @@ func (h *CategoryHandler) Delete(w http.ResponseWriter, r *http.Request) {
 
 func (h *CategoryHandler) Restore(w http.ResponseWriter, r *http.Request) {
 	changespresentation.Submit(w, r, h.changes, CategoryEntity, changes.ActionRestore, chi.URLParam(r, "id"), nil)
-}
-
-func toCreateCategoryInput(req createCategoryRequest) domain.CreateCategoryInput {
-	return domain.CreateCategoryInput{
-		Name:            req.Name,
-		Slug:            req.Slug,
-		GroupID:         req.GroupID,
-		ImageURL:        req.ImageURL,
-		MetaTitle:       req.MetaTitle,
-		MetaDescription: req.MetaDescription,
-		IsFeatured:      req.IsFeatured,
-		IsHidden:        req.IsHidden,
-		OrderIndex:      req.OrderIndex,
-		Content:         req.Content,
-	}
-}
-
-func toUpdateCategoryInput(id string, req updateCategoryRequest) domain.UpdateCategoryInput {
-	return domain.UpdateCategoryInput{
-		ID:              id,
-		Name:            req.Name,
-		Slug:            req.Slug,
-		GroupID:         req.GroupID,
-		ImageURL:        req.ImageURL,
-		MetaTitle:       req.MetaTitle,
-		MetaDescription: req.MetaDescription,
-		IsFeatured:      req.IsFeatured,
-		IsHidden:        req.IsHidden,
-		OrderIndex:      req.OrderIndex,
-		Content:         req.Content,
-	}
 }

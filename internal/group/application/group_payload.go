@@ -1,4 +1,4 @@
-package presentation
+package application
 
 import (
 	"encoding/json"
@@ -7,7 +7,7 @@ import (
 	"github.com/u-huey/elc-go/internal/group/domain"
 )
 
-type groupResponse struct {
+type GroupView struct {
 	ID              string          `json:"id"`
 	Name            string          `json:"name"`
 	Slug            string          `json:"slug"`
@@ -23,8 +23,8 @@ type groupResponse struct {
 	DeletedAt       *time.Time      `json:"deleted_at"`
 }
 
-func toGroupResponse(g *domain.Group) groupResponse {
-	return groupResponse{
+func NewGroupView(g *domain.Group) GroupView {
+	return GroupView{
 		ID:              g.ID(),
 		Name:            g.Name(),
 		Slug:            g.Slug(),
@@ -41,15 +41,15 @@ func toGroupResponse(g *domain.Group) groupResponse {
 	}
 }
 
-func toGroupResponseList(groups []*domain.Group) []groupResponse {
-	result := make([]groupResponse, len(groups))
+func NewGroupViews(groups []*domain.Group) []GroupView {
+	result := make([]GroupView, len(groups))
 	for i, g := range groups {
-		result[i] = toGroupResponse(g)
+		result[i] = NewGroupView(g)
 	}
 	return result
 }
 
-type createGroupRequest struct {
+type CreateGroupRequest struct {
 	Name            string          `json:"name"`
 	Slug            string          `json:"slug"`
 	ImageURL        *string         `json:"image_url"`
@@ -61,7 +61,7 @@ type createGroupRequest struct {
 	Content         json.RawMessage `json:"content"`
 }
 
-type updateGroupRequest struct {
+type UpdateGroupRequest struct {
 	Name            *string         `json:"name"`
 	Slug            *string         `json:"slug"`
 	ImageURL        *string         `json:"image_url"`
@@ -71,4 +71,33 @@ type updateGroupRequest struct {
 	IsHidden        *bool           `json:"is_hidden"`
 	OrderIndex      *int            `json:"order_index"`
 	Content         json.RawMessage `json:"content"`
+}
+
+func toCreateGroupInput(req CreateGroupRequest) domain.CreateGroupInput {
+	return domain.CreateGroupInput{
+		Name:            req.Name,
+		Slug:            req.Slug,
+		ImageURL:        req.ImageURL,
+		MetaTitle:       req.MetaTitle,
+		MetaDescription: req.MetaDescription,
+		IsFeatured:      req.IsFeatured,
+		IsHidden:        req.IsHidden,
+		OrderIndex:      req.OrderIndex,
+		Content:         req.Content,
+	}
+}
+
+func toUpdateGroupInput(id string, req UpdateGroupRequest) domain.UpdateGroupInput {
+	return domain.UpdateGroupInput{
+		ID:              id,
+		Name:            req.Name,
+		Slug:            req.Slug,
+		ImageURL:        req.ImageURL,
+		MetaTitle:       req.MetaTitle,
+		MetaDescription: req.MetaDescription,
+		IsFeatured:      req.IsFeatured,
+		IsHidden:        req.IsHidden,
+		OrderIndex:      req.OrderIndex,
+		Content:         req.Content,
+	}
 }
