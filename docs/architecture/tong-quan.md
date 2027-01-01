@@ -54,7 +54,7 @@ flowchart TD
   end
 ```
 
-- **API Go** (repo này): một binary (`cmd/server`), chi + pgx, cổng 8090 **chỉ mở trên loopback** (`127.0.0.1:8090`); chỉ Next trên cùng máy gọi được. Container `elc-go`.
+- **API Go** (repo này): một binary (`cmd/server`), chi + pgx, cổng 8090 **chỉ mở trên loopback** (`127.0.0.1:8090`); chỉ Next trên cùng máy gọi được, trừ các đường MCP mà nginx mở trên `mcp.dienmayelc.com.vn` (xem `mcp/`). Container `elc-go`.
 - **Web Next.js** (repo `elc-temp`): trang công khai và trang quản trị, chạy bằng pm2, gọi API Go qua `GO_API_URL`. Bộ định tuyến URL nằm trong Next (Proxy) và nhận bảng từ Go qua luồng `/routing-stream` (xem `routing/`).
 - **Postgres**: không mở cổng ra ngoài mạng Docker. Một database `elc` cho mọi module.
 - **nginx** chỉ chuẩn hoá `/` cuối và www; luật URL không nằm ở nginx.
@@ -70,7 +70,7 @@ Code chia theo **module nghiệp vụ** (`internal/<module>`), mỗi module có 
 | `area:catalog` | product, brand, category, group, attribute, project-type |
 | `area:content` | news, page, hp-page, faq, contact, branch, service, project, review, contentvar |
 | `area:leads` | inquiry, event, adsconversion, recently-viewed |
-| `area:seo` | redirect (bảng `urls`, sitemap, luồng định tuyến) |
+| `area:seo` | redirect (bảng `urls`, sitemap, luồng định tuyến), mcp (cổng `/mcp` và công cụ cho AI) |
 | `area:auth` | auth (đăng nhập, vai trò, liên kết Zalo), oauth (kết nối AI qua MCP) |
 | `area:platform` | platform, upload, settings |
 
