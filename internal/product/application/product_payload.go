@@ -1,4 +1,4 @@
-package presentation
+package application
 
 import (
 	"encoding/json"
@@ -9,11 +9,11 @@ import (
 )
 
 var (
-	createRequestFields = changes.JSONFields(reflect.TypeOf(createProductRequest{}))
-	updateRequestFields = changes.JSONFields(reflect.TypeOf(updateProductRequest{}))
+	createRequestFields = changes.JSONFields(reflect.TypeOf(CreateProductRequest{}))
+	updateRequestFields = changes.JSONFields(reflect.TypeOf(UpdateProductRequest{}))
 )
 
-func toCreateInput(req createProductRequest) domain.CreateProductInput {
+func toCreateInput(req CreateProductRequest) domain.CreateProductInput {
 	return domain.CreateProductInput{
 		TopicLabels: req.TopicLabels,
 		CategoryID:  req.CategoryID, BrandID: req.BrandID,
@@ -31,7 +31,7 @@ func toCreateInput(req createProductRequest) domain.CreateProductInput {
 }
 
 func decodeCreatePayload(payload json.RawMessage) (domain.CreateProductInput, error) {
-	var req createProductRequest
+	var req CreateProductRequest
 	if err := json.Unmarshal(payload, &req); err != nil {
 		return domain.CreateProductInput{}, err
 	}
@@ -39,7 +39,7 @@ func decodeCreatePayload(payload json.RawMessage) (domain.CreateProductInput, er
 }
 
 func decodeUpdatePayload(id string, payload json.RawMessage) (domain.UpdateProductInput, error) {
-	var req updateProductRequest
+	var req UpdateProductRequest
 	if err := json.Unmarshal(payload, &req); err != nil {
 		return domain.UpdateProductInput{}, err
 	}
