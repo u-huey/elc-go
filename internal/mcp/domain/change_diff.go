@@ -10,28 +10,25 @@ import (
 
 const (
 	maxValueRunes   = 500
-	maxQuoteRunes   = 300
 	contextRunes    = 100
-	quoteField      = "testimonial_quote"
 	secretPriceKey  = "cost_price"
 	hiddenValueNote = "yêu cầu có gửi giá trị ẩn"
 )
 
 var (
-	hiddenKeys         = []string{secretPriceKey, "client_name", "client_consent_note", "testimonial_author", "drafted_by"}
+	hiddenKeys = []string{secretPriceKey, "client_name", "client_kind", "client_consent_at", "client_consent_note",
+		"testimonial_quote", "testimonial_author", "drafted_by"}
 	changeEmailPattern = regexp.MustCompile(`[\p{L}\p{N}._%+-]+@[\p{L}\p{N}.-]+\.\p{L}{2,}`)
 	changePhonePattern = regexp.MustCompile(`(?:\+84|\(0|\b84|\b0)(?:[ .\-()]{0,2}\d){8,10}\b`)
 )
 
 type FieldChange struct {
-	Field           string `json:"field"`
-	Before          any    `json:"before,omitempty"`
-	After           any    `json:"after,omitempty"`
-	UntrustedBefore any    `json:"untrusted_before,omitempty"`
-	UntrustedAfter  any    `json:"untrusted_after,omitempty"`
-	Truncated       bool   `json:"truncated,omitempty"`
-	HiddenChange    bool   `json:"hidden_change,omitempty"`
-	Note            string `json:"note,omitempty"`
+	Field        string `json:"field"`
+	Before       any    `json:"before,omitempty"`
+	After        any    `json:"after,omitempty"`
+	Truncated    bool   `json:"truncated,omitempty"`
+	HiddenChange bool   `json:"hidden_change,omitempty"`
+	Note         string `json:"note,omitempty"`
 }
 
 func DiffChange(before, payload json.RawMessage) ([]FieldChange, error) {
@@ -46,6 +43,8 @@ func DiffChange(before, payload json.RawMessage) ([]FieldChange, error) {
 	if drafts, ok := old["drafts"]; ok && sent["drafts"] == nil {
 		sent["drafts"], old["drafts"] = drafts, nil
 	}
+	liftFacts(old)
+	liftFacts(sent)
 	fields := []FieldChange{}
 	for _, name := range slices.Sorted(maps.Keys(sent)) {
 		if change, changed := compareField(name, old[name], sent[name]); changed {
@@ -68,20 +67,11 @@ func compareField(name string, was, is any) (FieldChange, bool) {
 		return change, true
 	}
 	was, is = scrub(was), scrub(is)
-	limit := maxValueRunes
-	if name == quoteField {
-		was, is, limit = maskPhonesIn(was), maskPhonesIn(is), maxQuoteRunes
-	}
 	if same(was, is) {
 		change.HiddenChange = true
 		return change, true
 	}
-	was, is, change.Truncated = shorten(was, is, limit)
-	if name == quoteField {
-		change.UntrustedBefore, change.UntrustedAfter = was, is
-	} else {
-		change.Before, change.After = was, is
-	}
+	change.Before, change.After, change.Truncated = shorten(was, is, maxValueRunes)
 	return change, true
 }
 
@@ -136,13 +126,6 @@ func blank(value any) bool {
 		return len(v) == 0
 	}
 	return false
-}
-
-func maskPhonesIn(value any) any {
-	if text, isText := value.(string); isText {
-		return MaskContacts(text)
-	}
-	return value
 }
 
 func containsKey(value any, key string) bool {

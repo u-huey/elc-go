@@ -114,13 +114,10 @@ func TestGetArticleAsBlocks(t *testing.T) {
 
 func TestGetHidesPersonalData(t *testing.T) {
 	r := startReader(t, "super_admin")
-	project := r.open("project", "mcpdoc")
-	if project["client_name"] != nil || project["untrusted_testimonial"] != "Tốt, gọi [đã che]" {
-		t.Errorf("project = %v", project)
-	}
 	r.gateway.exec(t, `UPDATE projects SET client_kind = 'business', client_name = 'Công ty Mcpdoc' WHERE slug = 'mcp-doc-du-an'`)
-	if project = r.open("project", "mcpdoc"); project["client_name"] != "Công ty Mcpdoc" {
-		t.Errorf("business client = %v", project["client_name"])
+	if project := asJSON(r.open("project", "mcpdoc", heavySections["project"]...)); strings.Contains(project, "client") ||
+		strings.Contains(project, "testimonial") || strings.Contains(project, "Công ty Mcpdoc") || strings.Contains(project, "Tốt, gọi") {
+		t.Errorf("project = %s", project)
 	}
 	if redirect := r.open("redirect", "mcp-doc-cu"); redirect["note"] != "[đã che] yêu cầu" {
 		t.Errorf("redirect = %v", redirect)

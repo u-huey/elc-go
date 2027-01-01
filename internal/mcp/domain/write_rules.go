@@ -25,7 +25,7 @@ type WriteRule struct {
 }
 
 var (
-	WritableTypes = []string{"news", "page", "service", "faq", "brand", "category", "group", "attribute", "product_line", "hp_page", "catalog_page"}
+	WritableTypes = []string{"news", "page", "service", "faq", "brand", "category", "group", "attribute", "product_line", "hp_page", "catalog_page", "project", "project_type"}
 	writeRules    = map[string][]WriteRule{
 		"news":      contentRules("news"),
 		"page":      contentRules("page"),
@@ -38,6 +38,8 @@ var (
 		"product_line": contentRules("product_line"),
 		"hp_page":      contentRules("hp_page"),
 		"catalog_page": catalogPageRules,
+		"project":      contentRules("project"),
+		"project_type": rulesWithoutRestore("project_type"),
 
 		"faq": {
 			{actionCreate, "faq", changes.ActionCreate, authdomain.CanWriteContent},
@@ -55,6 +57,10 @@ func contentRules(entity string) []WriteRule {
 		{actionRestore, entity, changes.ActionRestore, authdomain.CanWriteContent},
 		{actionDelete, entity, changes.ActionDelete, authdomain.CanDeleteContent},
 	}
+}
+
+func rulesWithoutRestore(entity string) []WriteRule {
+	return slices.DeleteFunc(contentRules(entity), func(rule WriteRule) bool { return rule.Name == actionRestore })
 }
 
 func AllowedActions(contentType, role string) []string {

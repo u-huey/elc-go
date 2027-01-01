@@ -20,6 +20,8 @@ import (
 	pagedomain "github.com/u-huey/elc-go/internal/page/domain"
 	"github.com/u-huey/elc-go/internal/platform/apperr"
 	productapplication "github.com/u-huey/elc-go/internal/product/application"
+	projecttypeapplication "github.com/u-huey/elc-go/internal/project-type/application"
+	projectapplication "github.com/u-huey/elc-go/internal/project/application"
 	serviceapplication "github.com/u-huey/elc-go/internal/service/application"
 )
 
@@ -44,7 +46,9 @@ func TestWhoMayProposeWhat(t *testing.T) {
 		"product_line create": everyone, "product_line update": everyone, "product_line restore": everyone, "product_line delete": admins,
 		"hp_page create": everyone, "hp_page update": everyone, "hp_page restore": everyone, "hp_page delete": admins,
 		"catalog_page update": everyone,
-		"faq create":          everyone, "faq update": everyone, "faq reorder": everyone, "faq delete": admins,
+		"project create":      everyone, "project update": everyone, "project restore": everyone, "project delete": admins,
+		"project_type create": everyone, "project_type update": everyone, "project_type delete": admins,
+		"faq create": everyone, "faq update": everyone, "faq reorder": everyone, "faq delete": admins,
 	}
 	types := append([]string{"", "user", "changes", "redirect_release", "upload"}, domain.ContentTypes...)
 	for _, role := range []string{"", "member", "user", "admin", "super_admin"} {
@@ -67,6 +71,8 @@ func TestWhoMayProposeWhat(t *testing.T) {
 	}
 }
 
+var personalFields = []string{"client_name", "client_kind", "client_consent_at", "client_consent_note", "testimonial_quote", "testimonial_author"}
+
 func TestWriteFieldsMatchWhatTheModulesKeep(t *testing.T) {
 	for key, request := range map[string]any{
 		"news create": newsapplication.CreateNewsRequest{}, "news update": newsapplication.UpdateNewsRequest{},
@@ -79,11 +85,20 @@ func TestWriteFieldsMatchWhatTheModulesKeep(t *testing.T) {
 		"product_line create": productapplication.ProductLineCreate{}, "product_line update": productapplication.ProductLineUpdate{},
 		"hp_page create": hppageapplication.CreateHpPageRequest{}, "hp_page update": hppageapplication.UpdateHpPageRequest{},
 		"catalog_page update": productapplication.UpdateCatalogPageRequest{},
-		"faq create":          faqapplication.CreateFAQRequest{}, "faq update": faqapplication.UpdateFAQRequest{},
+		"project create":      projectapplication.CreateProjectRequest{}, "project update": projectapplication.UpdateProjectRequest{},
+		"project_type create": projecttypeapplication.CreateProjectTypeRequest{}, "project_type update": projecttypeapplication.UpdateProjectTypeRequest{},
+		"faq create": faqapplication.CreateFAQRequest{}, "faq update": faqapplication.UpdateFAQRequest{},
 	} {
 		contentType, action, _ := strings.Cut(key, " ")
 		kept := changes.JSONFields(reflect.TypeOf(request))
-		delete(kept, "content")
+		delete(kept, domain.ArticleField(contentType))
+		if contentType == "project" {
+			delete(kept, "facts")
+			maps.Copy(kept, changes.JSONFields(reflect.TypeOf(projectapplication.FactsDTO{})))
+			for _, personal := range personalFields {
+				delete(kept, personal)
+			}
+		}
 		var described []string
 		for _, field := range domain.WriteFields(contentType) {
 			if slices.Contains(field.Actions, action) {
@@ -108,6 +123,7 @@ func TestCheckFieldsIsStrictAtEveryLevel(t *testing.T) {
 		{"news", "create", map[string]any{"title": "Tin", "slug": "tin", "images": list(map[string]any{"url": "x", "alt": ""})}},
 		{"service", "update", map[string]any{"brief_fields": list(map[string]any{"label": "A", "options": list("b")}), "category_ids": list(id)}},
 		{"category", "update", map[string]any{"group_id": "", "image_url": "", "is_hidden": true}},
+		{"project", "update", map[string]any{"completed_at": "", "capacity_hp": 2.5, "floors": "", "images": list(map[string]any{"url": "x", "role": "before"})}},
 		{"faq", "reorder", map[string]any{"owner_type": "news", "ids": list(id), "expected_ids": list(id)}},
 	}
 	for _, c := range valid {
@@ -152,6 +168,17 @@ func TestCheckFieldsIsStrictAtEveryLevel(t *testing.T) {
 		{"product_line", "create", "category_id", ""},
 		{"hp_page", "update", "attribute_code", nil},
 		{"catalog_page", "update", "slug", "san-pham"},
+		{"project", "update", "client_name", "Nguyễn A"},
+		{"project", "update", "client_kind", "business"},
+		{"project", "create", "testimonial_quote", "Tốt"},
+		{"project", "update", "facts", map[string]any{}},
+		{"project", "update", "description", map[string]any{}},
+		{"project", "update", "completed_at", "2026-13-01"},
+		{"project", "update", "completed_at", "2026-01-02T00:00:00Z"},
+		{"project", "update", "floors", 1.5},
+		{"project", "create", "floors", ""},
+		{"project", "update", "categories", list(map[string]any{"category_id": "x", "condition": "new"})},
+		{"project_type", "update", "project_ids", []any{}},
 	}
 	for _, c := range bad {
 		err := domain.CheckFields(c.contentType, c.action, map[string]any{c.field: c.value})

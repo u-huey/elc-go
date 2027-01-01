@@ -6,13 +6,16 @@ import (
 	"math"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/google/uuid"
 )
 
 var objectKeys = map[string]map[string]string{
-	"image":       {"url": "text", "alt": "text", "caption": "text"},
-	"brief_field": {"key": "text", "label": "text", "kind": "text", "unit": "text", "options": "text[]"},
+	"image":            {"url": "text", "alt": "text", "caption": "text"},
+	"project_image":    {"url": "text", "alt": "text", "caption": "text", "role": "text"},
+	"project_category": {"category_id": "id", "condition": "text"},
+	"brief_field":      {"key": "text", "label": "text", "kind": "text", "unit": "text", "options": "text[]"},
 }
 
 func CheckFields(contentType, action string, sent map[string]any) error {
@@ -93,6 +96,12 @@ func matchesKind(kind string, value any) bool {
 	case "boolean":
 		_, ok := value.(bool)
 		return ok
+	case "number":
+		_, ok := value.(float64)
+		return ok
+	case "date":
+		_, err := time.Parse(time.DateOnly, text)
+		return isText && err == nil
 	case "integer":
 		number, ok := value.(float64)
 		return ok && number == math.Trunc(number) && math.Abs(number) <= math.MaxInt32

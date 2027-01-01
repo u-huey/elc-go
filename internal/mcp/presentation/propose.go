@@ -61,7 +61,7 @@ func proposedOutput(c *changes.Change, appURL string) (proposeOutput, error) {
 	diff, err := domain.DiffChange(c.Before, c.Payload)
 	for _, field := range diff {
 		name := field.Field
-		if name == "content" {
+		if name == domain.ArticleField(c.EntityType) {
 			name = "body"
 		}
 		out.Changed = append(out.Changed, name)

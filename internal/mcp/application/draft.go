@@ -100,12 +100,17 @@ func (p Proposer) patch(shown json.RawMessage, in Proposal, from startingPoint) 
 		return nil, err
 	}
 	domain.NullCleared(in.Type, patch)
+	if in.Type == "project" {
+		if err := domain.ShapeProject(patch, shown); err != nil {
+			return nil, err
+		}
+	}
 	body, err := p.article(shown, in, from.open != nil)
 	if err != nil {
 		return nil, invalid("bài viết: " + err.Error())
 	}
 	if body != nil {
-		patch["content"] = body
+		patch[domain.ArticleField(in.Type)] = body
 	}
 	return json.Marshal(patch)
 }
@@ -117,18 +122,17 @@ func (p Proposer) article(shown json.RawMessage, in Proposal, editsOpen bool) (j
 	if len(in.BodyEdits) == 0 {
 		return nil, nil
 	}
-	var item struct {
-		Content json.RawMessage `json:"content"`
-	}
+	var item map[string]json.RawMessage
 	if err := json.Unmarshal(shown, &item); err != nil {
 		return nil, err
 	}
+	article := item[domain.ArticleField(in.Type)]
 	if editsOpen {
-		if err := domain.CheckMaskedBlocks(item.Content, in.BodyEdits); err != nil {
+		if err := domain.CheckMaskedBlocks(article, in.BodyEdits); err != nil {
 			return nil, err
 		}
 	}
-	return domain.ApplyBodyEdits(item.Content, in.BodyEdits, p.ImageBase)
+	return domain.ApplyBodyEdits(article, in.BodyEdits, p.ImageBase)
 }
 
 func overlay(base, patch json.RawMessage) (json.RawMessage, error) {

@@ -55,6 +55,8 @@ var typeNotes = map[string]string{
 	"product_line": "Không có bản nháp: duyệt tạo là có hiệu lực ngay.",
 	"hp_page":      "Không có bản nháp: duyệt tạo là hiện ngay. Phải còn ít nhất một bộ lọc: attribute_code kèm attribute_values, category_ids hoặc brand_ids.",
 	"catalog_page": "Trang Tất cả sản phẩm, chỉ có một; id lấy từ find type catalog_page.",
+	"project":      "Không đưa tên khách cá nhân vào tiêu đề, bài hay chú thích ảnh; tên khách, lời chứng thực chỉ sửa trên trang quản trị. Bật is_published cần đủ: loại công trình, dịch vụ, tỉnh, hãng, thiết bị kèm tình trạng, số thiết bị, ít nhất 3 ảnh đều có alt.",
+	"project_type": "Không có bản nháp: duyệt tạo là hiện ngay. delete làm mọi dự án thuộc loại này mất loại công trình; tạo lại loại không gắn lại, và không có restore.",
 }
 
 func TypeNote(contentType string) string {
