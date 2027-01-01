@@ -209,7 +209,7 @@ func TestProposeNewsChangesNothingUntilAnotherPersonApproves(t *testing.T) {
 	}
 
 	created := check(map[string]any{"type": "news", "action": "create", "body": "## Mục\n\nThân bài",
-		"fields": map[string]any{"title": "Tin tạo", "slug": slug, "category_id": ""}})
+		"fields": map[string]any{"title": "Tin tạo", "slug": slug}})
 	newID, _ := created["entity_id"].(string)
 	if got := row(newID); !strings.HasPrefix(got, "Tin tạo|"+slug+"||f|f|") || !strings.Contains(got, "Thân bài") || created["revives"] != nil {
 		t.Errorf("created = %s %v", got, created)
