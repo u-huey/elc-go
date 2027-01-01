@@ -188,6 +188,8 @@ func TestRedirectRefusals(t *testing.T) {
 	d.refuse(writer, "propose", "VALIDATION_ERROR", with(d.newRedirect("-x", "/"), map[string]any{"action": "restore"}))
 	d.refuse(user, "propose", "VALIDATION_ERROR", d.newRedirect("-x", "/a?x=1"))
 	d.refuse(user, "propose", "VALIDATION_ERROR", d.newRedirect("-x", "/%5Cevil.com"))
+	d.refuse(user, "propose", "VALIDATION_ERROR", d.newRedirect("-x", "/%255Cevil.com"))
+	d.refuse(user, "propose", "VALIDATION_ERROR", d.newRedirect("-son%2567", "/"))
 	d.refuse(user, "propose", "VALIDATION_ERROR", with(d.newRedirect("-x", "/"), map[string]any{"fields": map[string]any{"from_path": "/admin/x", "to_path": "/"}}))
 	missing := with(d.onRedirect(user, "update", id, map[string]any{"note": "a"}), map[string]any{"id": redirect.ReleaseID})
 	d.refuse(user, "propose", "NOT_FOUND", missing)
