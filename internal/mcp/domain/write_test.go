@@ -40,13 +40,13 @@ func TestWhoMayProposeWhat(t *testing.T) {
 		"category create": everyone, "category update": everyone, "category restore": everyone, "category delete": admins,
 		"group create": everyone, "group update": everyone, "group restore": everyone, "group delete": admins,
 		"attribute create": everyone, "attribute update": everyone, "attribute restore": everyone, "attribute delete": admins,
-		"product update": everyone, "product restore": everyone, "product delete": admins,
+		"product create": everyone, "product update": everyone, "product archive": everyone, "product unarchive": everyone, "product restore": everyone, "product delete": admins,
 		"faq create": everyone, "faq update": everyone, "faq reorder": everyone, "faq delete": admins,
 	}
 	types := append([]string{"", "user", "changes", "redirect_release", "upload"}, domain.ContentTypes...)
 	for _, role := range []string{"", "member", "user", "admin", "super_admin"} {
 		for _, contentType := range types {
-			for _, action := range []string{"create", "update", "delete", "restore", "reorder", "archive", "approve", "reject", ""} {
+			for _, action := range []string{"create", "update", "delete", "restore", "reorder", "archive", "unarchive", "approve", "reject", ""} {
 				roles, listed := want[contentType+" "+action]
 				_, err := domain.FindWriteRule(contentType, action, role)
 				switch {
@@ -73,16 +73,12 @@ func TestWriteFieldsMatchWhatTheModulesKeep(t *testing.T) {
 		"category create": categoryapplication.CreateCategoryRequest{}, "category update": categoryapplication.UpdateCategoryRequest{},
 		"group create": groupapplication.CreateGroupRequest{}, "group update": groupapplication.UpdateGroupRequest{},
 		"attribute create": attributeapplication.CreateAttributeDefinitionRequest{}, "attribute update": attributeapplication.UpdateAttributeDefinitionRequest{},
-		"product update": productapplication.UpdateProductRequest{},
-		"faq create":     faqapplication.CreateFAQRequest{}, "faq update": faqapplication.UpdateFAQRequest{},
+		"product create": productapplication.CreateProductRequest{}, "product update": productapplication.UpdateProductRequest{},
+		"faq create": faqapplication.CreateFAQRequest{}, "faq update": faqapplication.UpdateFAQRequest{},
 	} {
 		contentType, action, _ := strings.Cut(key, " ")
 		kept := changes.JSONFields(reflect.TypeOf(request))
 		delete(kept, domain.ArticleField(contentType))
-		if contentType == "product" {
-			delete(kept, "options")
-			delete(kept, "variants")
-		}
 		var described []string
 		for _, field := range domain.WriteFields(contentType) {
 			if slices.Contains(field.Actions, action) {
@@ -150,6 +146,12 @@ func TestCheckFieldsIsStrictAtEveryLevel(t *testing.T) {
 		{"product", "update", "description", "chữ"},
 		{"product", "update", "attribute_values", list(map[string]any{"value_number": "1"})},
 		{"product", "update", "attribute_values", list(map[string]any{"cost_price": 1.0})},
+		{"product", "update", "variants", list(map[string]any{"mpn": "A", "cost_price": 1.0})},
+		{"product", "update", "variants", list(map[string]any{"mpn": "A", "order_index": 1.0})},
+		{"product", "update", "variants", list(map[string]any{"mpn": "A", "original_price": -1.0})},
+		{"product", "update", "variants", list(map[string]any{"mpn": "A", "original_price": ""})},
+		{"product", "update", "variants", list(map[string]any{"mpn": "A", "sale_price": 1.5})},
+		{"product", "update", "variants", list(map[string]any{"components": list(map[string]any{"component_index": 1.0})})},
 	}
 	for _, c := range bad {
 		err := domain.CheckFields(c.contentType, c.action, map[string]any{c.field: c.value})

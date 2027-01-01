@@ -10,11 +10,13 @@ import (
 )
 
 const (
-	actionCreate  = string(changes.ActionCreate)
-	actionUpdate  = string(changes.ActionUpdate)
-	actionDelete  = string(changes.ActionDelete)
-	actionRestore = string(changes.ActionRestore)
-	ActionReorder = "reorder"
+	actionCreate    = string(changes.ActionCreate)
+	actionUpdate    = string(changes.ActionUpdate)
+	actionDelete    = string(changes.ActionDelete)
+	actionRestore   = string(changes.ActionRestore)
+	actionArchive   = string(changes.ActionArchive)
+	actionUnarchive = string(changes.ActionUnarchive)
+	ActionReorder   = "reorder"
 )
 
 type WriteRule struct {
@@ -34,7 +36,9 @@ var (
 		"category":  contentRules("category"),
 		"group":     contentRules("category_group"),
 		"attribute": contentRules("attribute_definition"),
-		"product":   contentRules("product")[1:],
+		"product": append(contentRules("product"),
+			WriteRule{actionArchive, "product", changes.ActionArchive, authdomain.CanWriteContent},
+			WriteRule{actionUnarchive, "product", changes.ActionUnarchive, authdomain.CanWriteContent}),
 		"faq": {
 			{actionCreate, "faq", changes.ActionCreate, authdomain.CanWriteContent},
 			{actionUpdate, "faq", changes.ActionUpdate, authdomain.CanWriteContent},

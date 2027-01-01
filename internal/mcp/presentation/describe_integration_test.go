@@ -22,10 +22,10 @@ func TestDescribeFollowsTheRole(t *testing.T) {
 	for role, want := range map[string]string{
 		"user": `{"limits":{"open_left":20,"writes_left_today":50},"types":[{"actions":["create","update","restore"],"type":"news"},{"actions":["create","update","restore"],"type":"page"},` +
 			`{"actions":["create","update","restore"],"type":"service"},{"actions":["create","update","reorder"],"type":"faq"},` +
-			`{"actions":["create","update","restore"],"type":"brand"},{"actions":["create","update","restore"],"type":"category"},{"actions":["create","update","restore"],"type":"group"},{"actions":["create","update","restore"],"type":"attribute"},{"actions":["update","restore"],"type":"product"}]}`,
+			`{"actions":["create","update","restore"],"type":"brand"},{"actions":["create","update","restore"],"type":"category"},{"actions":["create","update","restore"],"type":"group"},{"actions":["create","update","restore"],"type":"attribute"},{"actions":["create","update","restore","archive","unarchive"],"type":"product"}]}`,
 		"admin": `{"limits":{"open_left":20,"writes_left_today":50},"types":[{"actions":["create","update","restore","delete"],"type":"news"},{"actions":["create","update","restore","delete"],"type":"page"},` +
 			`{"actions":["create","update","restore","delete"],"type":"service"},{"actions":["create","update","reorder","delete"],"type":"faq"},` +
-			`{"actions":["create","update","restore","delete"],"type":"brand"},{"actions":["create","update","restore","delete"],"type":"category"},{"actions":["create","update","restore","delete"],"type":"group"},{"actions":["create","update","restore","delete"],"type":"attribute"},{"actions":["update","restore","delete"],"type":"product"}]}`,
+			`{"actions":["create","update","restore","delete"],"type":"brand"},{"actions":["create","update","restore","delete"],"type":"category"},{"actions":["create","update","restore","delete"],"type":"group"},{"actions":["create","update","restore","delete"],"type":"attribute"},{"actions":["create","update","restore","delete","archive","unarchive"],"type":"product"}]}`,
 	} {
 		session, _ := g.openWriter(t, role)
 		result, err := callWrite(session, "describe", nil)
