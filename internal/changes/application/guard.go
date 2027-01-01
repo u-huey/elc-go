@@ -16,6 +16,7 @@ type Guard struct {
 	Version           int
 	ExpectedUpdatedAt time.Time
 	ExpectedIDs       []string
+	CreateKey         map[string]string
 }
 
 func (in SubmitInput) editsChange() bool {
@@ -50,6 +51,23 @@ func (s *Service) editable(ctx context.Context, repo domain.Repository, q db.Que
 		return nil, domain.ErrVersionMismatch
 	}
 	return c, nil
+}
+
+func checkQuota(ctx context.Context, repo domain.Repository, in SubmitInput) error {
+	if in.Guard != nil && in.Guard.CreateKey != nil {
+		id, err := repo.OpenCreateLike(ctx, in.Actor, in.EntityType, in.Guard.CreateKey, in.Guard.ChangeID)
+		if err != nil {
+			return err
+		}
+		if id != "" {
+			return domain.OpenExists(id)
+		}
+	}
+	usage, err := repo.MCPUsage(ctx, in.Actor)
+	if err != nil {
+		return err
+	}
+	return usage.Check(!in.editsChange())
 }
 
 func (s *Service) checkBase(ctx context.Context, q db.Querier, in SubmitInput, before json.RawMessage) error {

@@ -7,8 +7,6 @@ import (
 	"testing"
 
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
-
-	"github.com/u-huey/elc-go/internal/mcp/presentation"
 )
 
 func (g gateway) openWriter(t *testing.T, role string) (*sdk.ClientSession, staff) {
@@ -19,12 +17,12 @@ func (g gateway) openWriter(t *testing.T, role string) (*sdk.ClientSession, staf
 }
 
 func TestDescribeFollowsTheRole(t *testing.T) {
-	on := startGatewayWith(t, writesConfig, nil)
-	g := startGatewayWith(t, writesConfig, presentation.WriteTools(on.pool, nil, "", ""))
+	d := startDesk(t)
+	g := d.gateway
 	for role, want := range map[string]string{
-		"user": `{"types":[{"actions":["create","update","restore"],"type":"news"},{"actions":["create","update","restore"],"type":"page"},` +
+		"user": `{"limits":{"open_left":20,"writes_left_today":50},"types":[{"actions":["create","update","restore"],"type":"news"},{"actions":["create","update","restore"],"type":"page"},` +
 			`{"actions":["create","update","restore"],"type":"service"},{"actions":["create","update","reorder"],"type":"faq"}]}`,
-		"admin": `{"types":[{"actions":["create","update","restore","delete"],"type":"news"},{"actions":["create","update","restore","delete"],"type":"page"},` +
+		"admin": `{"limits":{"open_left":20,"writes_left_today":50},"types":[{"actions":["create","update","restore","delete"],"type":"news"},{"actions":["create","update","restore","delete"],"type":"page"},` +
 			`{"actions":["create","update","restore","delete"],"type":"service"},{"actions":["create","update","reorder","delete"],"type":"faq"}]}`,
 	} {
 		session, _ := g.openWriter(t, role)

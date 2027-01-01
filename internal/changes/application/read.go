@@ -16,6 +16,10 @@ func (s *Service) IsApprover(ctx context.Context, actor string) (bool, error) {
 	return s.approvers.CanApprove(ctx, actor)
 }
 
+func (s *Service) MCPUsage(ctx context.Context, userID string) (domain.MCPUsage, error) {
+	return s.store.Read().MCPUsage(ctx, userID)
+}
+
 func (s *Service) Open(ctx context.Context, entityType, entityID string) (*domain.Change, error) {
 	return s.store.Read().LockOpen(ctx, entityType, entityID)
 }

@@ -55,6 +55,22 @@ func (p Proposer) update(rule domain.WriteRule, in Proposal, from startingPoint)
 	return payload, checkChanged(from.current, payload)
 }
 
+func createKey(contentType string, payload json.RawMessage) (map[string]string, error) {
+	var item struct {
+		Slug      string `json:"slug"`
+		OwnerType string `json:"owner_type"`
+		OwnerID   string `json:"owner_id"`
+		Question  string `json:"question"`
+	}
+	if err := json.Unmarshal(payload, &item); err != nil {
+		return nil, err
+	}
+	if contentType == "faq" {
+		return map[string]string{"owner_type": item.OwnerType, "owner_id": item.OwnerID, "question": item.Question}, nil
+	}
+	return map[string]string{"slug": item.Slug}, nil
+}
+
 func checkChanged(old, payload json.RawMessage) error {
 	changed, err := domain.DiffChange(old, payload)
 	if err == nil && len(changed) == 0 {

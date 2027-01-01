@@ -66,6 +66,9 @@ type Repository interface {
 	AddEvent(ctx context.Context, changeID string, e Event) error
 	Events(ctx context.Context, changeID string) ([]Event, error)
 	List(ctx context.Context, f Filter) ([]*Change, int, error)
+	LockAuthor(ctx context.Context, userID string) error
+	MCPUsage(ctx context.Context, userID string) (MCPUsage, error)
+	OpenCreateLike(ctx context.Context, userID, entityType string, key map[string]string, exceptID string) (id string, err error)
 }
 
 type Store interface {

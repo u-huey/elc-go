@@ -55,6 +55,16 @@ func (m *memory) Save(_ context.Context, c *domain.Change) error {
 	return nil
 }
 
+func (m *memory) LockAuthor(context.Context, string) error { return nil }
+
+func (m *memory) MCPUsage(context.Context, string) (domain.MCPUsage, error) {
+	return domain.MCPUsage{}, nil
+}
+
+func (m *memory) OpenCreateLike(context.Context, string, string, map[string]string, string) (string, error) {
+	return "", nil
+}
+
 func (m *memory) AddEvent(context.Context, string, domain.Event) error { return nil }
 
 func (m *memory) Events(context.Context, string) ([]domain.Event, error) { return nil, nil }

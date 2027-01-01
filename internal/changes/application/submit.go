@@ -37,9 +37,19 @@ func (s *Service) Submit(ctx context.Context, in SubmitInput) (*domain.Change, e
 	}
 	var c *domain.Change
 	err = s.store.InTx(ctx, func(repo domain.Repository, q db.Querier) error {
+		if in.Via == domain.ViaMCP {
+			if err := repo.LockAuthor(ctx, in.Actor); err != nil {
+				return err
+			}
+		}
 		c, err = s.lockOpen(ctx, repo, q, in)
 		if err != nil {
 			return err
+		}
+		if in.Via == domain.ViaMCP {
+			if err := checkQuota(ctx, repo, in); err != nil {
+				return err
+			}
 		}
 		event := "edited"
 		if c == nil {

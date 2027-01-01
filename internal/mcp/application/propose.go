@@ -77,7 +77,10 @@ func (p Proposer) start(ctx context.Context, rule domain.WriteRule, submit chang
 func (p Proposer) payload(ctx context.Context, rule domain.WriteRule, in Proposal, from startingPoint, guard *changesapplication.Guard) (payload json.RawMessage, err error) {
 	switch rule.Name {
 	case string(changes.ActionCreate):
-		return p.create(ctx, in, from)
+		if payload, err = p.create(ctx, in, from); err == nil {
+			guard.CreateKey, err = createKey(in.Type, payload)
+		}
+		return payload, err
 	case string(changes.ActionUpdate):
 		return p.update(rule, in, from)
 	case domain.ActionReorder:
