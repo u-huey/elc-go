@@ -125,7 +125,7 @@ func (h *Handler) Get(w http.ResponseWriter, r *http.Request) {
 	}
 	events := make([]eventResponse, len(d.Events))
 	for i, e := range d.Events {
-		events[i] = eventResponse{Event: e.Name, Actor: e.Actor, ActorName: e.ActorName, Reason: e.Reason, At: e.At}
+		events[i] = eventResponse{Event: e.Name, Actor: e.Actor, ActorName: e.ActorName, Reason: e.Reason, Via: string(e.Via), At: e.At}
 	}
 	httpserver.WriteJSON(w, http.StatusOK, detailResponse{
 		changeResponse: toResponse(d.Change, actor, approver),
@@ -157,7 +157,7 @@ func (h *Handler) Withdraw(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	actor, _ := httpserver.UserIDFromContext(r.Context())
-	c, err := h.svc.Withdraw(r.Context(), id, actor, 0)
+	c, err := h.svc.Withdraw(r.Context(), id, actor, 0, domain.ViaAdmin)
 	h.write(w, r, c, err)
 }
 

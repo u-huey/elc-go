@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"cmp"
 	"encoding/json"
 	"net/http"
 	"slices"
@@ -29,6 +30,13 @@ const (
 	StatusWithdrawn Status = "withdrawn"
 )
 
+type Via string
+
+const (
+	ViaAdmin Via = "admin"
+	ViaMCP   Via = "mcp"
+)
+
 type Change struct {
 	ID              string
 	EntityType      string
@@ -42,6 +50,7 @@ type Change struct {
 	Authors         []string
 	RequestedBy     string
 	RequestedByName string
+	Via             Via
 	DecidedBy       *string
 	Reason          string
 	CreatedAt       time.Time
@@ -88,8 +97,11 @@ func (c *Change) AddAuthors(ids ...string) {
 	}
 }
 
-func (c *Change) Submit(actor string) {
+func (c *Change) Submit(actor string, via Via) {
 	c.AddAuthors(actor)
+	if via == ViaMCP || c.Via == "" {
+		c.Via = cmp.Or(via, ViaAdmin)
+	}
 	c.Status, c.DecidedBy, c.Reason = StatusPending, nil, ""
 	c.Version++
 }
