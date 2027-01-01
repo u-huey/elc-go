@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	changes "github.com/u-huey/elc-go/internal/changes/domain"
+	faqpresentation "github.com/u-huey/elc-go/internal/faq/presentation"
 )
 
 func (p pool) mergeCurrent(entity, id, patch string) (json.RawMessage, error) {
@@ -92,7 +93,8 @@ func TestMergeKeepsAnOpenCreateAndRejectsBadInput(t *testing.T) {
 			t.Errorf("%s: want %s got %v", name, c.code, err)
 		}
 	}
-	if _, err := p.svc.Merge("catalog_page", changes.ActionUpdate, nil, json.RawMessage(`{}`)); code(err) != "VALIDATION_ERROR" {
+	p.svc.Register(faqpresentation.FAQOrderEntity, faqpresentation.FAQOrderChanges{Repo: faqpresentation.NewFAQStore})
+	if _, err := p.svc.Merge("faq_order", changes.ActionUpdate, nil, json.RawMessage(`{}`)); code(err) != "VALIDATION_ERROR" {
 		t.Errorf("loại chưa gộp: got %v", err)
 	}
 }
