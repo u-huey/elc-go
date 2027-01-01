@@ -64,10 +64,10 @@ func (r *Repository) PendingRequest(ctx context.Context, id string) (*domain.Pen
 	return &p, nil
 }
 
-func (r *Repository) ApproveRequest(ctx context.Context, id, userID, codeHash string, codeTTL time.Duration) (*domain.AuthRequest, error) {
+func (r *Repository) ApproveRequest(ctx context.Context, id, userID string, scopes []string, codeHash string, codeTTL time.Duration) (*domain.AuthRequest, error) {
 	return r.decide(ctx, `UPDATE mcp_auth_requests
-		SET user_id = $2, decided_at = now(), code_hash = $3, code_expires_at = now() + $4::interval`,
-		id, userID, codeHash, codeTTL)
+		SET user_id = $2, decided_at = now(), scopes = $3, code_hash = $4, code_expires_at = now() + $5::interval`,
+		id, userID, scopes, codeHash, codeTTL)
 }
 
 func (r *Repository) DenyRequest(ctx context.Context, id, userID string) (*domain.AuthRequest, error) {

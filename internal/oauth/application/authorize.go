@@ -52,7 +52,7 @@ func (a *Authorize) Start(ctx context.Context, p AuthorizeParams) (location stri
 	}
 	request := domain.AuthRequest{
 		ClientID: client.ID, RedirectURI: p.RedirectURI, State: p.State,
-		Scopes: []string{domain.ReadScope}, CodeChallenge: p.Challenge,
+		Scopes: a.config.askedScopes(p.Scope), CodeChallenge: p.Challenge,
 	}
 	if code := a.refusal(p); code != "" {
 		return request.Callback(a.config.PublicURL, map[string]string{"error": code}), nil
