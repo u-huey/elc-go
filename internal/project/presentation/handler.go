@@ -3,11 +3,12 @@ package presentation
 import (
 	"context"
 	"encoding/json"
+	"net/http"
+	"strings"
+
 	changesapplication "github.com/u-huey/elc-go/internal/changes/application"
 	changes "github.com/u-huey/elc-go/internal/changes/domain"
 	changespresentation "github.com/u-huey/elc-go/internal/changes/presentation"
-	"net/http"
-	"strings"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
@@ -106,7 +107,7 @@ func (h *ProjectHandler) List(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	httpserver.WriteJSON(w, http.StatusOK, toProjectResponseList(projects, staff))
+	httpserver.WriteJSON(w, http.StatusOK, application.NewProjectViews(projects, staff))
 }
 
 func (h *ProjectHandler) Count(w http.ResponseWriter, r *http.Request) {
@@ -149,10 +150,10 @@ func (h *ProjectHandler) writeProject(w http.ResponseWriter, r *http.Request, p 
 		return
 	}
 	if staff {
-		httpserver.WriteJSON(w, http.StatusOK, toAdminProjectResponse(p))
+		httpserver.WriteJSON(w, http.StatusOK, application.NewStaffProjectView(p))
 		return
 	}
-	httpserver.WriteJSON(w, http.StatusOK, toProjectResponse(p))
+	httpserver.WriteJSON(w, http.StatusOK, application.NewPublicProjectView(p))
 }
 
 func (h *ProjectHandler) GetBySlug(w http.ResponseWriter, r *http.Request) {
@@ -276,61 +277,4 @@ func (h *ProjectHandler) GetCategoriesByProjectType(w http.ResponseWriter, r *ht
 	}
 
 	httpserver.WriteJSON(w, http.StatusOK, toCategoryRefResponseList(categories))
-}
-
-func toCreateProjectInput(req createProjectRequest) domain.CreateProjectInput {
-	return domain.CreateProjectInput{
-		TopicLabels:       req.TopicLabels,
-		Title:             req.Title,
-		ShortTitle:        req.ShortTitle,
-		TitleAlign:        req.TitleAlign,
-		Slug:              req.Slug,
-		Description:       req.Description,
-		Images:            toImageAssetDomainList(req.Images),
-		IsFeatured:        req.IsFeatured,
-		IsPublished:       req.IsPublished,
-		MetaTitle:         req.MetaTitle,
-		MetaDescription:   req.MetaDescription,
-		OrderIndex:        req.OrderIndex,
-		ProjectTypeID:     req.ProjectTypeID,
-		ServiceIDs:        req.ServiceIDs,
-		Categories:        toCategoryConditionDomainList(req.Categories),
-		ClientName:        req.ClientName,
-		Location:          req.Location,
-		CompletedAt:       req.CompletedAt,
-		TestimonialQuote:  req.TestimonialQuote,
-		TestimonialAuthor: req.TestimonialAuthor,
-		Facts:             req.Facts.toDomain(),
-	}
-}
-
-func toUpdateProjectInput(id string, req updateProjectRequest) domain.UpdateProjectInput {
-	input := domain.UpdateProjectInput{
-		ID:                id,
-		TopicLabels:       req.TopicLabels,
-		Title:             req.Title,
-		ShortTitle:        req.ShortTitle,
-		TitleAlign:        req.TitleAlign,
-		Slug:              req.Slug,
-		Description:       req.Description,
-		Images:            toImageAssetDomainList(req.Images),
-		IsFeatured:        req.IsFeatured,
-		IsPublished:       req.IsPublished,
-		MetaTitle:         req.MetaTitle,
-		MetaDescription:   req.MetaDescription,
-		OrderIndex:        req.OrderIndex,
-		ProjectTypeID:     req.ProjectTypeID,
-		ServiceIDs:        req.ServiceIDs,
-		Categories:        toCategoryConditionDomainPtr(req.Categories),
-		ClientName:        req.ClientName,
-		Location:          req.Location,
-		CompletedAt:       req.CompletedAt,
-		TestimonialQuote:  req.TestimonialQuote,
-		TestimonialAuthor: req.TestimonialAuthor,
-	}
-	if req.Facts != nil {
-		facts := req.Facts.toDomain()
-		input.Facts = &facts
-	}
-	return input
 }

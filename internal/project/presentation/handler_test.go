@@ -12,6 +12,7 @@ import (
 	"github.com/go-chi/chi/v5"
 
 	"github.com/u-huey/elc-go/internal/platform/httpserver"
+	"github.com/u-huey/elc-go/internal/project/application"
 	"github.com/u-huey/elc-go/internal/project/domain"
 )
 
@@ -134,7 +135,7 @@ func TestPersonalClientNameMaskedForVisitors(t *testing.T) {
 
 	want := map[string]string{"person": "", "consented": "Mr. Vuong", "business": "Cong ty ABC"}
 	for slug, name := range want {
-		var body projectResponse
+		var body application.ProjectView
 		rec := get(t, h, "/projects/slug/"+slug, "")
 		if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
 			t.Fatal(err)
@@ -148,7 +149,7 @@ func TestPersonalClientNameMaskedForVisitors(t *testing.T) {
 	}
 
 	// Staff see the real value for editing.
-	var body projectResponse
+	var body application.ProjectView
 	_ = json.Unmarshal(get(t, h, "/projects/slug/person", "admin").Body.Bytes(), &body)
 	if body.ClientName != "Mrs. Tham" || body.Facts.ClientConsentNote == "" {
 		t.Errorf("staff must see the stored values, got %q / %+v", body.ClientName, body.Facts)
