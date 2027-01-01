@@ -249,7 +249,7 @@ func TestAuthorizeSavesRequestAndOpensConsentPage(t *testing.T) {
 
 func TestAuthorizeLimitedPerNetwork(t *testing.T) {
 	f := newFlow(t)
-	for range authorizesPerMinute {
+	for range authorizesPerWindow {
 		f.requestID()
 	}
 	if w := f.authorize(nil); w.Code != http.StatusTooManyRequests {
@@ -257,13 +257,68 @@ func TestAuthorizeLimitedPerNetwork(t *testing.T) {
 	}
 }
 
-func TestAuthorizeStopsWhenTooManyRequestsWait(t *testing.T) {
-	f := newFlow(t)
-	f.exec(`INSERT INTO mcp_auth_requests (client_id, redirect_uri, scopes, code_challenge, expires_at)
-		SELECT 'client-1', $1, ARRAY['elc.read'], $2, now() + interval '5 minutes' FROM generate_series(1, 1000)`, callback, challenge)
-	if w := f.authorize(nil); w.Code != http.StatusServiceUnavailable || w.Header().Get("Location") != "" {
-		t.Fatalf("status %d, want 503", w.Code)
+func (f *flow) count(query string, args ...any) (n int) {
+	f.t.Helper()
+	if err := f.tx.QueryRow(context.Background(), query, args...).Scan(&n); err != nil {
+		f.t.Fatalf("%s: %v", query, err)
 	}
-	f.exec("UPDATE mcp_auth_requests SET expires_at = now() WHERE id = (SELECT id FROM mcp_auth_requests WHERE expires_at > now() LIMIT 1)")
-	f.requestID()
+	return n
+}
+
+func TestAuthorizeDropsOldestWaitingRequestWhenFull(t *testing.T) {
+	f := newFlow(t)
+	f.exec("DELETE FROM mcp_auth_requests")
+	code := f.approvedCode()
+	f.exec("UPDATE mcp_auth_requests SET created_at = now() - interval '1 hour'")
+	f.exec(`INSERT INTO mcp_auth_requests (client_id, redirect_uri, state, scopes, code_challenge, created_at, expires_at)
+		SELECT 'client-1', $1, n, ARRAY['elc.read'], $2, now() - n * interval '1 second', now() + interval '5 minutes'
+		FROM generate_series(1, 1000) n`, callback, challenge)
+
+	id := f.requestID()
+
+	if status, _ := f.admin(http.MethodGet, id, f.userID); status != http.StatusOK {
+		t.Errorf("new request: status %d", status)
+	}
+	if n := f.count("SELECT count(*) FROM mcp_auth_requests WHERE decided_at IS NULL"); n != 1000 {
+		t.Errorf("%d requests wait, want 1000", n)
+	}
+	if f.count("SELECT count(*) FROM mcp_auth_requests WHERE state = '1000'") != 0 ||
+		f.count("SELECT count(*) FROM mcp_auth_requests WHERE state = '999'") != 1 {
+		t.Error("only the oldest waiting request must be dropped")
+	}
+	if answer := f.exchange(code, nil); answer.status != http.StatusOK {
+		t.Errorf("approved code lost: %+v", answer)
+	}
+}
+
+func TestRegisterDropsOldestIdleClientWhenFull(t *testing.T) {
+	f := newFlow(t)
+	f.exec("UPDATE mcp_clients SET last_used_at = now()")
+	f.exec(`INSERT INTO mcp_clients (client_id, source, name, redirect_uris, created_at)
+		SELECT 'idle-' || n, 'dcr', 'App', ARRAY['http://localhost/callback'], now() - n * interval '1 second'
+		FROM generate_series(1, 1000) n`)
+	f.exec(`INSERT INTO mcp_clients (client_id, source, name, redirect_uris, created_at, last_used_at)
+		SELECT id, 'dcr', 'App', ARRAY['http://localhost/callback'], now() - interval '1 hour',
+			CASE WHEN id = 'kept-used' THEN now() END
+		FROM unnest(ARRAY['kept-used', 'kept-waiting', 'kept-code', 'kept-grant']) id`)
+	f.exec(`INSERT INTO mcp_auth_requests (client_id, redirect_uri, scopes, code_challenge, expires_at)
+		VALUES ('kept-waiting', $1, ARRAY['elc.read'], $2, now() + interval '5 minutes')`, callback, challenge)
+	f.exec(`INSERT INTO mcp_auth_requests (client_id, redirect_uri, scopes, code_challenge, expires_at,
+			user_id, decided_at, code_hash, code_expires_at)
+		VALUES ('kept-code', $1, ARRAY['elc.read'], $2, now() - interval '1 second',
+			$3, now(), repeat('a', 64), now() + interval '30 seconds')`, callback, challenge, f.userID)
+	f.exec(`INSERT INTO mcp_grants (client_id, user_id, redirect_host, scopes)
+		VALUES ('kept-grant', $1, 'localhost', ARRAY['elc.read'])`, f.userID)
+
+	if w := register(f.server, claudeCode); w.Code != http.StatusCreated {
+		t.Fatalf("status %d, body %s", w.Code, w.Body)
+	}
+
+	if f.count("SELECT count(*) FROM mcp_clients WHERE client_id = 'idle-1000'") != 0 ||
+		f.count("SELECT count(*) FROM mcp_clients WHERE client_id LIKE 'idle-%'") != 999 {
+		t.Error("only the oldest idle client must be dropped")
+	}
+	if n := f.count("SELECT count(*) FROM mcp_clients WHERE client_id LIKE 'kept-%'"); n != 4 {
+		t.Errorf("%d clients in use are left, want 4", n)
+	}
 }

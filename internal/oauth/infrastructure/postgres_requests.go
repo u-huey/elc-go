@@ -26,21 +26,23 @@ func (r *Repository) IsStaff(ctx context.Context, userID string) (bool, error) {
 	return staff, nil
 }
 
-func (r *Repository) AddRequest(ctx context.Context, request domain.AuthRequest, ttl time.Duration, maxPending int) (string, bool, error) {
+func (r *Repository) AddRequest(ctx context.Context, request domain.AuthRequest, ttl time.Duration, maxPending int) (string, error) {
 	var id string
 	err := r.q.QueryRow(ctx, `
+		WITH dropped AS (
+			DELETE FROM mcp_auth_requests WHERE decided_at IS NULL AND id IN (
+				SELECT id FROM mcp_auth_requests WHERE decided_at IS NULL AND expires_at > now()
+				ORDER BY created_at DESC, id OFFSET $7 - 1
+			)
+		)
 		INSERT INTO mcp_auth_requests (client_id, redirect_uri, state, scopes, code_challenge, expires_at)
-		SELECT $1, $2, $3, $4, $5, now() + $6::interval
-		WHERE (SELECT count(*) FROM mcp_auth_requests WHERE decided_at IS NULL AND expires_at > now()) < $7
+		VALUES ($1, $2, $3, $4, $5, now() + $6::interval)
 		RETURNING id`,
 		request.ClientID, request.RedirectURI, request.State, request.Scopes, request.CodeChallenge, ttl, maxPending).Scan(&id)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return "", false, nil
-	}
 	if err != nil {
-		return "", false, fmt.Errorf("oauth add request: %w", err)
+		return "", fmt.Errorf("oauth add request: %w", err)
 	}
-	return id, true, nil
+	return id, nil
 }
 
 func (r *Repository) PendingRequest(ctx context.Context, id string) (*domain.PendingRequest, error) {

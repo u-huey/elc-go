@@ -4,26 +4,13 @@ package infrastructure
 
 import (
 	"context"
+	"slices"
 	"testing"
 	"time"
 
 	"github.com/u-huey/elc-go/internal/oauth/application"
 	"github.com/u-huey/elc-go/internal/oauth/domain"
 )
-
-func TestAddRegisteredClientStopsAtCap(t *testing.T) {
-	c := connect(t)
-	c.exec(t, "UPDATE mcp_clients SET last_used_at = now()")
-	client := domain.Client{Source: domain.RegisteredClient, Name: "App", RedirectURIs: []string{"http://localhost/callback"}}
-	client.ID = "first"
-	if added, err := c.repo.AddRegisteredClient(context.Background(), client, 1); err != nil || !added {
-		t.Fatalf("under the cap: added = %v, err = %v", added, err)
-	}
-	client.ID = "second"
-	if added, err := c.repo.AddRegisteredClient(context.Background(), client, 1); err != nil || added {
-		t.Fatalf("over the cap: added = %v, err = %v", added, err)
-	}
-}
 
 func TestPurgeKeepsWhatIsStillNeeded(t *testing.T) {
 	c := connect(t)
@@ -60,17 +47,21 @@ func TestPurgeKeepsClientBeingAuthorized(t *testing.T) {
 	c := connect(t)
 	c.exec(t, `INSERT INTO mcp_clients (client_id, source, name, redirect_uris, created_at)
 		SELECT id, 'dcr', 'App', ARRAY['http://localhost/callback'], now() - interval '25 hours'
-		FROM unnest(ARRAY['waiting', 'abandoned']) id`)
+		FROM unnest(ARRAY['waiting', 'approved', 'abandoned']) id`)
 	c.exec(t, `INSERT INTO mcp_auth_requests (client_id, redirect_uri, scopes, code_challenge, expires_at) VALUES
 		('waiting', 'http://localhost/callback', ARRAY['elc.read'], repeat('a', 43), now() + interval '5 minutes'),
 		('abandoned', 'http://localhost/callback', ARRAY['elc.read'], repeat('a', 43), now() - interval '5 minutes')`)
+	c.exec(t, `INSERT INTO mcp_auth_requests (client_id, redirect_uri, scopes, code_challenge, expires_at,
+			user_id, decided_at, code_hash, code_expires_at)
+		VALUES ('approved', 'http://localhost/callback', ARRAY['elc.read'], repeat('a', 43), now() - interval '1 second',
+			$1, now(), repeat('a', 64), now() + interval '30 seconds')`, c.userID)
 	if err := c.repo.Purge(context.Background()); err != nil {
 		t.Fatalf("purge: %v", err)
 	}
 	var left []string
-	if err := c.tx.QueryRow(context.Background(), `SELECT array_agg(client_id) FROM mcp_auth_requests
-		WHERE client_id IN ('waiting', 'abandoned')`).Scan(&left); err != nil ||
-		len(left) != 1 || left[0] != "waiting" {
+	if err := c.tx.QueryRow(context.Background(), `SELECT array_agg(client_id ORDER BY client_id) FROM mcp_auth_requests
+		WHERE client_id IN ('waiting', 'approved', 'abandoned')`).Scan(&left); err != nil ||
+		!slices.Equal(left, []string{"approved", "waiting"}) {
 		t.Fatalf("requests left = %v, err = %v", left, err)
 	}
 }

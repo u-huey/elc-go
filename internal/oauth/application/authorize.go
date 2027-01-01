@@ -2,7 +2,6 @@ package application
 
 import (
 	"context"
-	"net/http"
 	"net/url"
 	"slices"
 	"strings"
@@ -58,12 +57,9 @@ func (a *Authorize) Start(ctx context.Context, p AuthorizeParams) (location stri
 	if code := a.refusal(p); code != "" {
 		return request.Callback(a.config.PublicURL, map[string]string{"error": code}), nil
 	}
-	id, added, err := a.repo.AddRequest(ctx, request, domain.RequestTTL, maxPendingRequests)
+	id, err := a.repo.AddRequest(ctx, request, domain.RequestTTL, maxPendingRequests)
 	if err != nil {
 		return "", err
-	}
-	if !added {
-		return "", domain.TemporarilyUnavailable(http.StatusServiceUnavailable)
 	}
 	return a.config.AppURL + "/admin/ket-noi?request=" + url.QueryEscape(id), nil
 }

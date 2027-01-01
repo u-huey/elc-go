@@ -17,7 +17,8 @@ import (
 const (
 	maxRegistrationBytes = 16 << 10
 	registrationsPerHour = 20
-	authorizesPerMinute  = 30
+	authorizesPerWindow  = 10
+	authorizeWindow      = 10 * time.Minute
 )
 
 type Handler struct {
@@ -36,7 +37,7 @@ func NewHandler(config application.Config, clients *application.Clients, authori
 		authorize:        authorize,
 		tokens:           tokens,
 		registerLimiter:  ratelimit.New(registrationsPerHour, time.Hour),
-		authorizeLimiter: ratelimit.New(authorizesPerMinute, time.Minute),
+		authorizeLimiter: ratelimit.New(authorizesPerWindow, authorizeWindow),
 	}
 }
 
@@ -77,7 +78,7 @@ func (h *Handler) AuthorizationServer(w http.ResponseWriter, _ *http.Request) {
 
 func (h *Handler) Register(w http.ResponseWriter, r *http.Request) {
 	if !h.registerLimiter.Allow(httpserver.ClientNetwork(r)) {
-		writeError(w, domain.TemporarilyUnavailable(http.StatusTooManyRequests))
+		writeError(w, domain.TooManyRequests())
 		return
 	}
 	var meta domain.ClientMetadata
@@ -104,7 +105,7 @@ func (h *Handler) Register(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) Authorize(w http.ResponseWriter, r *http.Request) {
 	if !h.authorizeLimiter.Allow(httpserver.ClientNetwork(r)) {
-		writeError(w, domain.TemporarilyUnavailable(http.StatusTooManyRequests))
+		writeError(w, domain.TooManyRequests())
 		return
 	}
 	query := r.URL.Query()
