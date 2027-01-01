@@ -17,11 +17,12 @@ const proposeDescription = "Gửi một đề xuất đổi một mục. Web ch�
 type proposeInput struct {
 	Type              string            `json:"type" jsonschema:"news, page, service hoặc faq"`
 	Action            string            `json:"action" jsonschema:"xem describe"`
-	ID                string            `json:"id,omitempty" jsonschema:"id của mục; không gửi khi create"`
+	ID                string            `json:"id,omitempty" jsonschema:"id của mục; không gửi khi create; reorder thì là id của mục chứa câu hỏi"`
 	Fields            map[string]any    `json:"fields,omitempty" jsonschema:"các trường cần đổi, theo describe"`
 	Body              string            `json:"body,omitempty" jsonschema:"chỉ khi create: cả bài bằng Markdown, tối đa 60.000 ký tự"`
 	BodyEdits         []domain.BodyEdit `json:"body_edits,omitempty" jsonschema:"chỉ khi update. op: replace, insert_after (index -1 là đầu bài), delete; index là số get trả, tính trên bài gốc; không sửa khối locked"`
-	ExpectedUpdatedAt string            `json:"expected_updated_at,omitempty" jsonschema:"chép nguyên updated_at từ get; cần cho mọi action trừ create"`
+	ExpectedUpdatedAt string            `json:"expected_updated_at,omitempty" jsonschema:"chép nguyên updated_at từ get; cần cho update, delete, restore"`
+	ConfirmName       string            `json:"confirm_name,omitempty" jsonschema:"chỉ khi delete faq: gõ lại đúng câu hỏi"`
 }
 
 type proposeOutput struct {

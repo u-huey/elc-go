@@ -7,6 +7,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/u-huey/elc-go/internal/mcp/domain"
+	"github.com/u-huey/elc-go/internal/platform/db"
 )
 
 const itemFields = `m.extra || jsonb_build_object(
@@ -45,4 +46,9 @@ func Find(ctx context.Context, pool *pgxpool.Pool, filter domain.FindFilter) (do
 		return nil
 	})
 	return found, err
+}
+
+func ItemExists(ctx context.Context, q db.Querier, contentType, id string) (exists bool, err error) {
+	err = q.QueryRow(ctx, "SELECT EXISTS (SELECT 1 FROM ("+findSources[contentType].sql+") m WHERE m.id = $1 AND m.state <> 'deleted')", id).Scan(&exists)
+	return exists, err
 }

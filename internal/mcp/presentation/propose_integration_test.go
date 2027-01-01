@@ -23,9 +23,12 @@ import (
 	changesapplication "github.com/u-huey/elc-go/internal/changes/application"
 	changesinfra "github.com/u-huey/elc-go/internal/changes/infrastructure"
 	changespresentation "github.com/u-huey/elc-go/internal/changes/presentation"
+	faqpresentation "github.com/u-huey/elc-go/internal/faq/presentation"
 	"github.com/u-huey/elc-go/internal/mcp/presentation"
 	newspresentation "github.com/u-huey/elc-go/internal/news/presentation"
 	oauthapplication "github.com/u-huey/elc-go/internal/oauth/application"
+	pagepresentation "github.com/u-huey/elc-go/internal/page/presentation"
+	servicepresentation "github.com/u-huey/elc-go/internal/service/presentation"
 )
 
 const (
@@ -52,6 +55,10 @@ func startDesk(t *testing.T) desk {
 	g := startGatewayWith(t, writesConfig, nil)
 	service := changesapplication.NewService(changesinfra.NewStore(g.pool), flaggedApprovers{authinfra.NewPostgresUserRepository(g.pool)})
 	service.Register(newspresentation.NewsEntity, newspresentation.NewsChanges{Repo: newspresentation.NewNewsStore})
+	service.Register(pagepresentation.PageEntity, pagepresentation.PageChanges{Repo: pagepresentation.NewPageStore})
+	service.Register(servicepresentation.ServiceEntity, servicepresentation.ServiceChanges{Repo: servicepresentation.NewServiceStore})
+	service.Register(faqpresentation.FAQEntity, faqpresentation.FAQChanges{Repo: faqpresentation.NewFAQStore})
+	service.Register(faqpresentation.FAQOrderEntity, faqpresentation.FAQOrderChanges{Repo: faqpresentation.NewFAQStore})
 	tools := append(presentation.Tools(g.pool, service),
 		presentation.WriteTools(g.pool, service, "https://web.example.com", "https://anh.example.com")...)
 	router := chi.NewRouter()
@@ -61,7 +68,10 @@ func startDesk(t *testing.T) desk {
 	d := desk{gateway: g, t: t, slug: fmt.Sprintf("mcp-ghi-%d", time.Now().UnixNano())}
 	t.Cleanup(func() {
 		g.server.Close()
-		g.exec(t, "DELETE FROM news WHERE slug LIKE $1", d.slug+"%")
+		g.exec(t, "DELETE FROM faqs WHERE owner_id IN (SELECT id FROM news WHERE slug LIKE $1)", d.slug+"%")
+		for _, table := range []string{"news", "pages", "services"} {
+			g.exec(t, "DELETE FROM "+table+" WHERE slug LIKE $1", d.slug+"%")
+		}
 		g.exec(t, "DELETE FROM redirects WHERE from_path LIKE '%' || $1 || '%'", d.slug)
 		g.exec(t, "DELETE FROM urls WHERE path LIKE '%' || $1 || '%'", d.slug)
 	})
@@ -83,13 +93,13 @@ func (d desk) news(suffix string) (id, updatedAt string) {
 	d.exec(d.t, `INSERT INTO news (title, slug, is_published, excerpt, images, content)
 		VALUES ('Tin gốc', $1, true, 'Tóm tắt', '[{"url":"https://ngoai.example.org/cu.webp","alt":"chữ cũ","caption":"chú thích cũ"}]', $2)`, d.slug+suffix, oldArticle)
 	id = d.value("SELECT id::text FROM news WHERE slug = $1", d.slug+suffix)
-	return id, d.newsReadAt(id)
+	return id, d.readAt("news", id)
 }
 
-func (d desk) newsReadAt(id string) string {
+func (d desk) readAt(table, id string) string {
 	d.t.Helper()
 	var at time.Time
-	if err := d.pool.QueryRow(context.Background(), "SELECT updated_at FROM news WHERE id = $1", id).Scan(&at); err != nil {
+	if err := d.pool.QueryRow(context.Background(), "SELECT updated_at FROM "+table+" WHERE id = $1", id).Scan(&at); err != nil {
 		d.t.Fatal(err)
 	}
 	return at.UTC().Format("2006-01-02T15:04:05.000000Z")
@@ -164,6 +174,29 @@ func (d desk) mustApprove(who author, proposed map[string]any) {
 	}
 }
 
+func (d desk) fullRound(writer, approver author, args map[string]any) map[string]any {
+	d.t.Helper()
+	web := d.web()
+	proposed := d.propose(writer, args)
+	if proposed["status"] != "pending" || proposed["review_url"] != fmt.Sprintf("https://web.example.com/admin/changes/%v", proposed["change_id"]) {
+		d.t.Errorf("proposed = %v", proposed)
+	}
+	if got := d.value("SELECT concat_ws('|', via, status, requested_by) FROM content_changes WHERE id = $1", proposed["change_id"]); got != "mcp|pending|"+writer.userID {
+		d.t.Errorf("stored = %s", got)
+	}
+	if status, body := d.approve(writer, proposed); status != http.StatusForbidden || !strings.Contains(body, "SELF_APPROVAL") {
+		d.t.Errorf("author approves: %d %s", status, body)
+	}
+	if d.web() != web {
+		d.t.Errorf("%v changed the web before approval", args["action"])
+	}
+	d.mustApprove(approver, proposed)
+	if d.web() == web {
+		d.t.Errorf("%v: approval changed nothing", args["action"])
+	}
+	return proposed
+}
+
 func TestProposeNewsChangesNothingUntilAnotherPersonApproves(t *testing.T) {
 	d := startDesk(t)
 	writer, approver := d.hire("admin"), d.hire("admin")
@@ -174,25 +207,7 @@ func TestProposeNewsChangesNothingUntilAnotherPersonApproves(t *testing.T) {
 	}
 	check := func(args map[string]any) map[string]any {
 		t.Helper()
-		web := d.web()
-		proposed := d.propose(writer, args)
-		if proposed["status"] != "pending" || proposed["review_url"] != fmt.Sprintf("https://web.example.com/admin/changes/%v", proposed["change_id"]) {
-			t.Errorf("proposed = %v", proposed)
-		}
-		if got := d.value("SELECT concat_ws('|', via, status, requested_by) FROM content_changes WHERE id = $1", proposed["change_id"]); got != "mcp|pending|"+writer.userID {
-			t.Errorf("stored = %s", got)
-		}
-		if status, body := d.approve(writer, proposed); status != http.StatusForbidden || !strings.Contains(body, "SELF_APPROVAL") {
-			t.Errorf("author approves: %d %s", status, body)
-		}
-		if d.web() != web {
-			t.Errorf("%v changed the web before approval", args["action"])
-		}
-		d.mustApprove(approver, proposed)
-		if d.web() == web {
-			t.Errorf("%v: approval changed nothing", args["action"])
-		}
-		return proposed
+		return d.fullRound(writer, approver, args)
 	}
 
 	updated := check(map[string]any{"type": "news", "action": "update", "id": id, "expected_updated_at": readAt,
@@ -215,9 +230,9 @@ func TestProposeNewsChangesNothingUntilAnotherPersonApproves(t *testing.T) {
 		t.Errorf("created = %s %v", got, created)
 	}
 
-	check(map[string]any{"type": "news", "action": "delete", "id": newID, "expected_updated_at": d.newsReadAt(newID)})
-	check(map[string]any{"type": "news", "action": "restore", "id": newID, "expected_updated_at": d.newsReadAt(newID)})
-	check(map[string]any{"type": "news", "action": "delete", "id": newID, "expected_updated_at": d.newsReadAt(newID)})
+	check(map[string]any{"type": "news", "action": "delete", "id": newID, "expected_updated_at": d.readAt("news", newID)})
+	check(map[string]any{"type": "news", "action": "restore", "id": newID, "expected_updated_at": d.readAt("news", newID)})
+	check(map[string]any{"type": "news", "action": "delete", "id": newID, "expected_updated_at": d.readAt("news", newID)})
 	revived := check(map[string]any{"type": "news", "action": "create", "fields": map[string]any{"title": "Tin tạo lại", "slug": slug}})
 	if revived["revives"] != true || revived["entity_id"] != newID {
 		t.Errorf("revived = %v", revived)
