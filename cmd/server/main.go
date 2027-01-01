@@ -46,8 +46,11 @@ import (
 	inquiryapplication "github.com/u-huey/elc-go/internal/inquiry/application"
 	inquiryinfra "github.com/u-huey/elc-go/internal/inquiry/infrastructure"
 	inquirypresentation "github.com/u-huey/elc-go/internal/inquiry/presentation"
+	mcppresentation "github.com/u-huey/elc-go/internal/mcp/presentation"
 	newsinfra "github.com/u-huey/elc-go/internal/news/infrastructure"
 	newspresentation "github.com/u-huey/elc-go/internal/news/presentation"
+	oauthapplication "github.com/u-huey/elc-go/internal/oauth/application"
+	oauthinfra "github.com/u-huey/elc-go/internal/oauth/infrastructure"
 	pageinfra "github.com/u-huey/elc-go/internal/page/infrastructure"
 	pagepresentation "github.com/u-huey/elc-go/internal/page/presentation"
 	"github.com/u-huey/elc-go/internal/platform/alert"
@@ -453,6 +456,16 @@ func main() {
 
 	uploadHandler := uploadpresentation.NewUploadHandler(uploader, uploadinfra.NewImageCropper(), fileStore)
 	uploadpresentation.RegisterRoutes(router, uploadHandler, tokenIssuer)
+
+	mcpConfig, mcpEnabled, err := oauthapplication.ConfigFromEnv(os.Getenv)
+	if err != nil {
+		log.Error("MCP stays off", zap.Error(err))
+	}
+	if mcpEnabled {
+		mcpAccess := oauthapplication.NewService(oauthinfra.NewRepository(pool))
+		router.Method(http.MethodPost, "/mcp",
+			mcppresentation.NewHandler(mcpAccess, mcpConfig.PublicURL, mcppresentation.Tools(pool), log))
+	}
 
 	port := os.Getenv("PORT")
 	if port == "" {
