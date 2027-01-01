@@ -1,4 +1,4 @@
-package presentation
+package application
 
 import (
 	"time"
@@ -6,7 +6,7 @@ import (
 	"github.com/u-huey/elc-go/internal/faq/domain"
 )
 
-type faqResponse struct {
+type FAQView struct {
 	ID          string    `json:"id"`
 	OwnerType   string    `json:"owner_type"`
 	OwnerID     string    `json:"owner_id"`
@@ -18,8 +18,8 @@ type faqResponse struct {
 	UpdatedAt   time.Time `json:"updated_at"`
 }
 
-func toFAQResponse(f *domain.FAQ) faqResponse {
-	return faqResponse{
+func NewFAQView(f *domain.FAQ) FAQView {
+	return FAQView{
 		ID:          f.ID(),
 		OwnerType:   string(f.OwnerType()),
 		OwnerID:     f.OwnerID(),
@@ -32,15 +32,15 @@ func toFAQResponse(f *domain.FAQ) faqResponse {
 	}
 }
 
-func toFAQResponseList(faqs []*domain.FAQ) []faqResponse {
-	result := make([]faqResponse, len(faqs))
+func NewFAQViews(faqs []*domain.FAQ) []FAQView {
+	result := make([]FAQView, len(faqs))
 	for i, f := range faqs {
-		result[i] = toFAQResponse(f)
+		result[i] = NewFAQView(f)
 	}
 	return result
 }
 
-type createFAQRequest struct {
+type CreateFAQRequest struct {
 	OwnerType   string `json:"owner_type"`
 	OwnerID     string `json:"owner_id"`
 	Question    string `json:"question"`
@@ -49,9 +49,30 @@ type createFAQRequest struct {
 	IsPublished bool   `json:"is_published"`
 }
 
-type updateFAQRequest struct {
+type UpdateFAQRequest struct {
 	Question    *string `json:"question"`
 	Answer      *string `json:"answer"`
 	OrderIndex  *int    `json:"order_index"`
 	IsPublished *bool   `json:"is_published"`
+}
+
+func toCreateFAQInput(req CreateFAQRequest) domain.CreateFAQInput {
+	return domain.CreateFAQInput{
+		OwnerType:   domain.OwnerType(req.OwnerType),
+		OwnerID:     req.OwnerID,
+		Question:    req.Question,
+		Answer:      req.Answer,
+		OrderIndex:  req.OrderIndex,
+		IsPublished: req.IsPublished,
+	}
+}
+
+func toUpdateFAQInput(id string, req UpdateFAQRequest) domain.UpdateFAQInput {
+	return domain.UpdateFAQInput{
+		ID:          id,
+		Question:    req.Question,
+		Answer:      req.Answer,
+		OrderIndex:  req.OrderIndex,
+		IsPublished: req.IsPublished,
+	}
 }

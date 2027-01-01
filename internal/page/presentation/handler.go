@@ -64,7 +64,7 @@ func (h *PageHandler) List(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	httpserver.WriteJSON(w, http.StatusOK, toPageDTOList(pages))
+	httpserver.WriteJSON(w, http.StatusOK, application.NewPageViews(pages))
 }
 
 func (h *PageHandler) Count(w http.ResponseWriter, r *http.Request) {
@@ -107,7 +107,7 @@ func (h *PageHandler) GetByID(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	httpserver.WriteJSON(w, http.StatusOK, toPageDTO(p))
+	httpserver.WriteJSON(w, http.StatusOK, application.NewPageView(p))
 }
 
 func (h *PageHandler) GetBySlug(w http.ResponseWriter, r *http.Request) {
@@ -122,7 +122,7 @@ func (h *PageHandler) GetBySlug(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	httpserver.WriteJSON(w, http.StatusOK, toPageDTO(p))
+	httpserver.WriteJSON(w, http.StatusOK, application.NewPageView(p))
 }
 
 func (h *PageHandler) Create(w http.ResponseWriter, r *http.Request) {
