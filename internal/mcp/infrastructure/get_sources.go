@@ -58,11 +58,15 @@ var getSources = map[string]string{
 		FROM project_type x`,
 	"product": `
 		SELECT x.id::text AS id, x.description AS body, ` + seoFields + ` AS seo, ` + gallery + ` AS images, ` + productVariants + ` AS variants,
-			jsonb_build_object('highlights', x.highlights, 'topic_labels', x.topic_labels,
+			jsonb_build_object(` + catalogFields + `, 'name_align', x.name_align, 'category_id', x.category_id, 'brand_id', x.brand_id,
+				'highlights', x.highlights, 'topic_labels', x.topic_labels, 'product_line_id', x.product_line_id,
 				'product_line', (SELECT name FROM product_lines WHERE id = x.product_line_id),
-				'attributes', (SELECT jsonb_agg(jsonb_build_object('name', a.name, 'unit', a.unit,
-						'value', COALESCE(to_jsonb(v.value_number), to_jsonb(v.value_boolean), to_jsonb(NULLIF(v.value_text, '')),
-							to_jsonb(NULLIF(v.value_options, '{}')))) ORDER BY a.order_index, a.name)
+				'options', (SELECT jsonb_agg(jsonb_build_object('name', o.name,
+						'values', (SELECT jsonb_agg(ov.value ORDER BY ov.order_index, ov.id) FROM product_option_values ov WHERE ov.option_id = o.id))
+						ORDER BY o.order_index, o.id) FROM product_options o WHERE o.product_id = x.id),
+				'attribute_values', (SELECT jsonb_agg(jsonb_build_object('attribute_definition_id', a.id, 'name', a.name, 'unit', a.unit,
+						'data_type', a.data_type, 'value_number', v.value_number, 'value_boolean', v.value_boolean,
+						'value_text', v.value_text, 'value_options', v.value_options) ORDER BY a.order_index, a.name)
 					FROM product_attribute_values v JOIN attribute_definitions a ON a.id = v.attribute_definition_id
 					WHERE v.product_id = x.id AND v.deleted_at IS NULL AND a.deleted_at IS NULL)) AS details
 		FROM products x`,

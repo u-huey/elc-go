@@ -7,6 +7,13 @@ import (
 
 var typesWithArticleInDescription = []string{"product", "project", "branch"}
 
+func ArticleField(contentType string) string {
+	if slices.Contains(typesWithArticleInDescription, contentType) {
+		return "description"
+	}
+	return "content"
+}
+
 func ChangeBody(entityType string, payload json.RawMessage) ([]Block, error) {
 	if len(payload) == 0 {
 		return nil, nil
@@ -15,10 +22,7 @@ func ChangeBody(entityType string, payload json.RawMessage) ([]Block, error) {
 	if err := json.Unmarshal(payload, &sent); err != nil {
 		return nil, err
 	}
-	field := "content"
-	if slices.Contains(typesWithArticleInDescription, entityType) {
-		field = "description"
-	}
+	field := ArticleField(entityType)
 	if sent[field] == nil {
 		return nil, nil
 	}

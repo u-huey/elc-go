@@ -18,10 +18,14 @@ import (
 	groupapplication "github.com/u-huey/elc-go/internal/group/application"
 	newsapplication "github.com/u-huey/elc-go/internal/news/application"
 	pagedomain "github.com/u-huey/elc-go/internal/page/domain"
+	productapplication "github.com/u-huey/elc-go/internal/product/application"
 	serviceapplication "github.com/u-huey/elc-go/internal/service/application"
 )
 
 var fillWritable = []string{
+	`UPDATE products SET highlights = '{êm}', topic_labels = '{chu-de:chon-mua}', meta_description = 'Mô tả' WHERE slug = 'mcp-doc-san-pham'`,
+	`WITH o AS (INSERT INTO product_options (product_id, name) SELECT id, 'Màu' FROM products WHERE slug = 'mcp-doc-san-pham' RETURNING id)
+		INSERT INTO product_option_values (option_id, value) SELECT id, 'Trắng' FROM o`,
 	`UPDATE attribute_definitions SET group_label = 'Chung', options = '{a,b}' WHERE code = 'mcp-doc-thuoc-tinh'`,
 	`INSERT INTO category_attribute_definitions (category_id, attribute_definition_id) SELECT c.id, a.id FROM categories c, attribute_definitions a
 		WHERE c.slug = 'mcp-doc-danh-muc' AND a.code = 'mcp-doc-thuoc-tinh'`,
@@ -60,10 +64,14 @@ func TestGetReturnsEveryWritableFieldAndExactTime(t *testing.T) {
 		"brand":     {brandapplication.UpdateBrandRequest{}, "brands", "mcpdoc", []string{"body", "seo"}},
 		"category":  {categoryapplication.UpdateCategoryRequest{}, "categories", "mcpdoc", []string{"body", "seo"}},
 		"group":     {groupapplication.UpdateGroupRequest{}, "group_categories", "mcpdoc", []string{"body", "seo"}},
+		"product":   {productapplication.UpdateProductRequest{}, "products", "mcpdoc", []string{"body", "seo", "images", "variants"}},
 		"faq":       {faqapplication.CreateFAQRequest{}, "faqs", "mcpdoc", []string{}},
 	} {
 		item := r.open(kind, c.query, c.include...)
 		readable := map[string]any{"title": item["name"], "question": item["name"], "content": item["body"]}
+		if kind == "product" {
+			readable["description"] = item["body"]
+		}
 		for name, value := range item {
 			readable[name] = value
 		}
