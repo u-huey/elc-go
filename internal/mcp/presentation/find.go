@@ -19,7 +19,7 @@ var findDescription = "Tìm nội dung website theo loại và từ khoá, mới
 type findInput struct {
 	Type   string `json:"type" jsonschema:"loại nội dung"`
 	Query  string `json:"query,omitempty" jsonschema:"từ khoá trong tên, mã hoặc đường dẫn; không cần dấu, phải khớp mọi từ"`
-	Status string `json:"status,omitempty" jsonschema:"draft, published, deleted hoặc all; bỏ trống là mọi mục chưa xoá; redirect, url, lead không dùng"`
+	Status string `json:"status,omitempty" jsonschema:"draft, published, deleted, archived (chỉ product, hàng ngừng bán) hoặc all; bỏ trống là mọi mục chưa xoá; redirect, url, lead không dùng"`
 	Limit  int    `json:"limit,omitempty" jsonschema:"1 đến 20, mặc định 10"`
 }
 

@@ -8,6 +8,8 @@ import (
 	"github.com/u-huey/elc-go/internal/mcp/domain"
 )
 
+var emptyPatch = json.RawMessage(`{}`)
+
 func (p Proposer) create(ctx context.Context, in Proposal, from startingPoint) (json.RawMessage, error) {
 	var old json.RawMessage
 	if from.open != nil {
@@ -36,10 +38,13 @@ func (p Proposer) create(ctx context.Context, in Proposal, from startingPoint) (
 }
 
 func (p Proposer) update(rule domain.WriteRule, in Proposal, from startingPoint) (json.RawMessage, error) {
-	shown := from.current
+	current, err := p.Changes.Merge(rule.Entity, rule.Action, from.current, emptyPatch)
+	if err != nil {
+		return nil, err
+	}
+	shown := current
 	if from.open != nil {
-		var err error
-		if shown, err = overlay(from.current, from.open.Payload); err != nil {
+		if shown, err = overlay(current, from.open.Payload); err != nil {
 			return nil, err
 		}
 	}
@@ -57,7 +62,10 @@ func (p Proposer) update(rule domain.WriteRule, in Proposal, from startingPoint)
 	if err := checkChanged(shown, payload); err != nil {
 		return nil, err
 	}
-	return payload, checkChanged(from.current, payload)
+	if payload, err = domain.DropUnchangedTrees(in.Type, current, payload); err != nil {
+		return nil, err
+	}
+	return payload, checkChanged(current, payload)
 }
 
 func createKey(contentType string, payload json.RawMessage) (map[string]string, error) {
@@ -105,6 +113,11 @@ func (p Proposer) patch(shown json.RawMessage, in Proposal, from startingPoint) 
 	}
 	if err := domain.CheckImageURLs(in.Type, patch, shown, p.ImageBase); err != nil {
 		return nil, err
+	}
+	if in.Type == "product" {
+		if err := domain.CompleteProduct(patch, shown); err != nil {
+			return nil, err
+		}
 	}
 	if err := domain.KeepIDOrder(in.Type, patch, shown, from.current); err != nil {
 		return nil, err

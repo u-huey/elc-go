@@ -31,6 +31,9 @@ func (p Proposer) Propose(ctx context.Context, actor, role string, in Proposal) 
 	if err != nil {
 		return nil, err
 	}
+	if err := domain.CheckVariantRemoval(role, in.Fields); err != nil {
+		return nil, err
+	}
 	readAt, err := in.check(rule)
 	if err != nil {
 		return nil, err

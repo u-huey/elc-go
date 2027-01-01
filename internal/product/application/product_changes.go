@@ -43,6 +43,14 @@ func (p ProductChanges) Normalize(action changes.Action, payload json.RawMessage
 	return changes.Canonical(payload, known)
 }
 
+func (p ProductChanges) Merge(action changes.Action, base, patch json.RawMessage) (json.RawMessage, error) {
+	merged, err := changes.MergePayload(p, action, base, patch)
+	if err != nil {
+		return nil, err
+	}
+	return changes.DropNulls(merged, "description")
+}
+
 func (p ProductChanges) Apply(ctx context.Context, q db.Querier, action changes.Action, id string, payload json.RawMessage) error {
 	repo := p.Repo(q)
 	if action == changes.ActionCreate {
