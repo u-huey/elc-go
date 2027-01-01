@@ -3,6 +3,10 @@ package application
 import (
 	"fmt"
 	"net/url"
+	"slices"
+	"strings"
+
+	"github.com/u-huey/elc-go/internal/oauth/domain"
 )
 
 type Config struct {
@@ -22,6 +26,18 @@ func (c Config) AcceptsResources(requested []string) bool {
 		}
 	}
 	return true
+}
+
+func (c Config) Scopes() []string {
+	if c.WritesEnabled {
+		return []string{domain.ReadScope, domain.WriteScope}
+	}
+	return []string{domain.ReadScope}
+}
+
+func (c Config) askedScopes(scope string) []string {
+	asked := append(strings.Fields(scope), domain.ReadScope)
+	return slices.DeleteFunc(c.Scopes(), func(supported string) bool { return !slices.Contains(asked, supported) })
 }
 
 func ConfigFromEnv(getenv func(string) string) (config Config, enabled bool, err error) {
