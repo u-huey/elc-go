@@ -28,6 +28,10 @@ server {
     proxy_buffering off;
     proxy_read_timeout 300s;
 
+    if ($request_uri !~ "^/(mcp|oauth/(register|authorize|token)|\.well-known/oauth-(authorization-server|protected-resource(/mcp)?))(\?.*)?$") {
+        return 404;
+    }
+
     location = /mcp {
         proxy_pass http://127.0.0.1:8090;
     }

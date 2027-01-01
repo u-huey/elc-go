@@ -4,7 +4,13 @@ DNS: bản ghi wildcard sẵn có trên Cloudflare đã trỏ về VPS. Đườn
 
 ## Cài lần đầu (trên VPS, trong `/var/www/elc-go`)
 
+Chạy trong `bash`. Nếu `nginx -t` báo lỗi: xoá ngay symlink vừa tạo, để lần reload sau (kể cả gia hạn chứng chỉ web chính) không hỏng.
+
 ```sh
+set -e
+mkdir -p /root/backups
+ls /etc/letsencrypt/options-ssl-nginx.conf /etc/letsencrypt/ssl-dhparams.pem
+nginx -T | grep 'listen.*443'
 cp -a /etc/nginx /root/backups/nginx-$(date +%Y%m%d-%H%M%S)
 mkdir -p /var/www/certbot
 sed -n '1,/^}/p' deploy/nginx/mcp.dienmayelc.com.vn > /etc/nginx/sites-available/mcp.dienmayelc.com.vn
@@ -23,4 +29,4 @@ Kiểm: `https://dienmayelc.com.vn/` trả 200, `https://mcp.dienmayelc.com.vn/b
 rm /etc/nginx/sites-enabled/mcp.dienmayelc.com.vn && nginx -t && systemctl reload nginx
 ```
 
-Tắt riêng MCP mà giữ nginx: đặt biến repo `MCP_ENABLED=false` rồi chạy lại Deploy.
+Từ khi code MCP đã gộp (#246), tắt riêng MCP mà giữ nginx: đặt biến repo `MCP_ENABLED=false` rồi chạy lại Deploy.
