@@ -10,11 +10,13 @@ import (
 )
 
 const (
-	actionCreate  = string(changes.ActionCreate)
-	actionUpdate  = string(changes.ActionUpdate)
-	actionDelete  = string(changes.ActionDelete)
-	actionRestore = string(changes.ActionRestore)
-	ActionReorder = "reorder"
+	actionCreate    = string(changes.ActionCreate)
+	actionUpdate    = string(changes.ActionUpdate)
+	actionDelete    = string(changes.ActionDelete)
+	actionRestore   = string(changes.ActionRestore)
+	actionArchive   = string(changes.ActionArchive)
+	actionUnarchive = string(changes.ActionUnarchive)
+	ActionReorder   = "reorder"
 )
 
 type WriteRule struct {
@@ -25,7 +27,7 @@ type WriteRule struct {
 }
 
 var (
-	WritableTypes = []string{"news", "page", "service", "faq", "brand", "category", "group", "attribute", "product_line", "hp_page", "catalog_page", "project", "project_type"}
+	WritableTypes = []string{"news", "page", "service", "faq", "brand", "category", "group", "attribute", "product_line", "hp_page", "catalog_page", "product", "project", "project_type"}
 	writeRules    = map[string][]WriteRule{
 		"news":      contentRules("news"),
 		"page":      contentRules("page"),
@@ -38,6 +40,9 @@ var (
 		"product_line": contentRules("product_line"),
 		"hp_page":      contentRules("hp_page"),
 		"catalog_page": catalogPageRules,
+		"product": append(contentRules("product"),
+			WriteRule{actionArchive, "product", changes.ActionArchive, authdomain.CanWriteContent},
+			WriteRule{actionUnarchive, "product", changes.ActionUnarchive, authdomain.CanWriteContent}),
 		"project":      contentRules("project"),
 		"project_type": rulesWithoutRestore("project_type"),
 
