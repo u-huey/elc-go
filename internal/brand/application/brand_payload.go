@@ -1,4 +1,4 @@
-package presentation
+package application
 
 import (
 	"encoding/json"
@@ -7,7 +7,7 @@ import (
 	"github.com/u-huey/elc-go/internal/brand/domain"
 )
 
-type brandResponse struct {
+type BrandView struct {
 	ID              string          `json:"id"`
 	Name            string          `json:"name"`
 	Slug            string          `json:"slug"`
@@ -23,8 +23,8 @@ type brandResponse struct {
 	DeletedAt       *time.Time      `json:"deleted_at"`
 }
 
-func toBrandResponse(b *domain.Brand) brandResponse {
-	return brandResponse{
+func NewBrandView(b *domain.Brand) BrandView {
+	return BrandView{
 		ID:              b.ID(),
 		Name:            b.Name(),
 		Slug:            b.Slug(),
@@ -41,15 +41,15 @@ func toBrandResponse(b *domain.Brand) brandResponse {
 	}
 }
 
-func toBrandResponseList(brands []*domain.Brand) []brandResponse {
-	result := make([]brandResponse, len(brands))
+func NewBrandViews(brands []*domain.Brand) []BrandView {
+	result := make([]BrandView, len(brands))
 	for i, b := range brands {
-		result[i] = toBrandResponse(b)
+		result[i] = NewBrandView(b)
 	}
 	return result
 }
 
-type createBrandRequest struct {
+type CreateBrandRequest struct {
 	Name            string          `json:"name"`
 	Slug            string          `json:"slug"`
 	LogoURL         string          `json:"logo_url"`
@@ -61,7 +61,7 @@ type createBrandRequest struct {
 	WarrantyPolicy  *string         `json:"warranty_policy,omitempty"`
 }
 
-type updateBrandRequest struct {
+type UpdateBrandRequest struct {
 	Name            *string         `json:"name"`
 	Slug            *string         `json:"slug"`
 	LogoURL         *string         `json:"logo_url"`
@@ -71,4 +71,33 @@ type updateBrandRequest struct {
 	OrderIndex      *int            `json:"order_index"`
 	Content         json.RawMessage `json:"content"`
 	WarrantyPolicy  *string         `json:"warranty_policy"`
+}
+
+func toCreateBrandInput(req CreateBrandRequest) domain.CreateBrandInput {
+	return domain.CreateBrandInput{
+		Name:            req.Name,
+		Slug:            req.Slug,
+		LogoURL:         req.LogoURL,
+		MetaTitle:       req.MetaTitle,
+		MetaDescription: req.MetaDescription,
+		IsFeatured:      req.IsFeatured,
+		OrderIndex:      req.OrderIndex,
+		Content:         req.Content,
+		WarrantyPolicy:  req.WarrantyPolicy,
+	}
+}
+
+func toUpdateBrandInput(id string, req UpdateBrandRequest) domain.UpdateBrandInput {
+	return domain.UpdateBrandInput{
+		ID:              id,
+		Name:            req.Name,
+		Slug:            req.Slug,
+		LogoURL:         req.LogoURL,
+		MetaTitle:       req.MetaTitle,
+		MetaDescription: req.MetaDescription,
+		IsFeatured:      req.IsFeatured,
+		OrderIndex:      req.OrderIndex,
+		Content:         req.Content,
+		WarrantyPolicy:  req.WarrantyPolicy,
+	}
 }

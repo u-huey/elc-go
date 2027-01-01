@@ -1,4 +1,4 @@
-package presentation
+package application
 
 import (
 	"encoding/json"
@@ -7,7 +7,7 @@ import (
 	"github.com/u-huey/elc-go/internal/category/domain"
 )
 
-type groupRefResponse struct {
+type GroupRefView struct {
 	ID              string  `json:"id"`
 	Name            string  `json:"name"`
 	Slug            string  `json:"slug"`
@@ -19,28 +19,28 @@ type groupRefResponse struct {
 	OrderIndex      int     `json:"order_index"`
 }
 
-type categoryResponse struct {
-	ID              string            `json:"id"`
-	Name            string            `json:"name"`
-	Slug            string            `json:"slug"`
-	GroupID         *string           `json:"group_id"`
-	Group           *groupRefResponse `json:"group"`
-	ImageURL        *string           `json:"image_url"`
-	MetaTitle       *string           `json:"meta_title"`
-	MetaDescription *string           `json:"meta_description"`
-	IsFeatured      bool              `json:"is_featured"`
-	IsHidden        bool              `json:"is_hidden"`
-	OrderIndex      int               `json:"order_index"`
-	Content         json.RawMessage   `json:"content"`
-	CreatedAt       time.Time         `json:"created_at"`
-	UpdatedAt       time.Time         `json:"updated_at"`
-	DeletedAt       *time.Time        `json:"deleted_at"`
+type CategoryView struct {
+	ID              string          `json:"id"`
+	Name            string          `json:"name"`
+	Slug            string          `json:"slug"`
+	GroupID         *string         `json:"group_id"`
+	Group           *GroupRefView   `json:"group"`
+	ImageURL        *string         `json:"image_url"`
+	MetaTitle       *string         `json:"meta_title"`
+	MetaDescription *string         `json:"meta_description"`
+	IsFeatured      bool            `json:"is_featured"`
+	IsHidden        bool            `json:"is_hidden"`
+	OrderIndex      int             `json:"order_index"`
+	Content         json.RawMessage `json:"content"`
+	CreatedAt       time.Time       `json:"created_at"`
+	UpdatedAt       time.Time       `json:"updated_at"`
+	DeletedAt       *time.Time      `json:"deleted_at"`
 }
 
-func toCategoryResponse(c *domain.CategoryWithRelations, staff bool) categoryResponse {
-	var group *groupRefResponse
+func NewCategoryView(c *domain.CategoryWithRelations, staff bool) CategoryView {
+	var group *GroupRefView
 	if c.Group != nil && (staff || !c.Group.Deleted) {
-		group = &groupRefResponse{
+		group = &GroupRefView{
 			ID:              c.Group.ID,
 			Name:            c.Group.Name,
 			Slug:            c.Group.Slug,
@@ -53,7 +53,7 @@ func toCategoryResponse(c *domain.CategoryWithRelations, staff bool) categoryRes
 		}
 	}
 
-	return categoryResponse{
+	return CategoryView{
 		ID:              c.ID(),
 		Name:            c.Name(),
 		Slug:            c.Slug(),
@@ -72,21 +72,19 @@ func toCategoryResponse(c *domain.CategoryWithRelations, staff bool) categoryRes
 	}
 }
 
-func toCategoryResponseList(categories []*domain.CategoryWithRelations, staff bool) []categoryResponse {
-	result := make([]categoryResponse, len(categories))
+func NewCategoryViews(categories []*domain.CategoryWithRelations, staff bool) []CategoryView {
+	result := make([]CategoryView, len(categories))
 	for i, c := range categories {
-		result[i] = toCategoryResponse(c, staff)
+		result[i] = NewCategoryView(c, staff)
 	}
 	return result
 }
 
-// toBareCategoryResponse renders a plain *domain.Category (no group join) —
-// used by Create/Update, which don't re-fetch the joined shape.
-func toBareCategoryResponse(c *domain.Category) categoryResponse {
-	return toCategoryResponse(&domain.CategoryWithRelations{Category: c}, true)
+func newBareCategoryView(c *domain.Category) CategoryView {
+	return NewCategoryView(&domain.CategoryWithRelations{Category: c}, true)
 }
 
-type createCategoryRequest struct {
+type CreateCategoryRequest struct {
 	Name            string          `json:"name"`
 	Slug            string          `json:"slug"`
 	GroupID         *string         `json:"group_id"`
@@ -99,7 +97,7 @@ type createCategoryRequest struct {
 	Content         json.RawMessage `json:"content"`
 }
 
-type updateCategoryRequest struct {
+type UpdateCategoryRequest struct {
 	Name            *string         `json:"name"`
 	Slug            *string         `json:"slug"`
 	GroupID         *string         `json:"group_id"`
@@ -110,4 +108,35 @@ type updateCategoryRequest struct {
 	IsHidden        *bool           `json:"is_hidden"`
 	OrderIndex      *int            `json:"order_index"`
 	Content         json.RawMessage `json:"content"`
+}
+
+func toCreateCategoryInput(req CreateCategoryRequest) domain.CreateCategoryInput {
+	return domain.CreateCategoryInput{
+		Name:            req.Name,
+		Slug:            req.Slug,
+		GroupID:         req.GroupID,
+		ImageURL:        req.ImageURL,
+		MetaTitle:       req.MetaTitle,
+		MetaDescription: req.MetaDescription,
+		IsFeatured:      req.IsFeatured,
+		IsHidden:        req.IsHidden,
+		OrderIndex:      req.OrderIndex,
+		Content:         req.Content,
+	}
+}
+
+func toUpdateCategoryInput(id string, req UpdateCategoryRequest) domain.UpdateCategoryInput {
+	return domain.UpdateCategoryInput{
+		ID:              id,
+		Name:            req.Name,
+		Slug:            req.Slug,
+		GroupID:         req.GroupID,
+		ImageURL:        req.ImageURL,
+		MetaTitle:       req.MetaTitle,
+		MetaDescription: req.MetaDescription,
+		IsFeatured:      req.IsFeatured,
+		IsHidden:        req.IsHidden,
+		OrderIndex:      req.OrderIndex,
+		Content:         req.Content,
+	}
 }

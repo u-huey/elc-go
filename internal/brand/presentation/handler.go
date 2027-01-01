@@ -42,7 +42,7 @@ func (h *BrandHandler) List(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	httpserver.WriteJSON(w, http.StatusOK, toBrandResponseList(brands))
+	httpserver.WriteJSON(w, http.StatusOK, application.NewBrandViews(brands))
 }
 
 func (h *BrandHandler) GetByID(w http.ResponseWriter, r *http.Request) {
@@ -58,7 +58,7 @@ func (h *BrandHandler) GetByID(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	httpserver.WriteJSON(w, http.StatusOK, toBrandResponse(b))
+	httpserver.WriteJSON(w, http.StatusOK, application.NewBrandView(b))
 }
 
 func (h *BrandHandler) GetBySlug(w http.ResponseWriter, r *http.Request) {
@@ -74,7 +74,7 @@ func (h *BrandHandler) GetBySlug(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	httpserver.WriteJSON(w, http.StatusOK, toBrandResponse(b))
+	httpserver.WriteJSON(w, http.StatusOK, application.NewBrandView(b))
 }
 
 func (h *BrandHandler) Create(w http.ResponseWriter, r *http.Request) {
@@ -91,33 +91,4 @@ func (h *BrandHandler) Delete(w http.ResponseWriter, r *http.Request) {
 
 func (h *BrandHandler) Restore(w http.ResponseWriter, r *http.Request) {
 	changespresentation.Submit(w, r, h.changes, BrandEntity, changes.ActionRestore, chi.URLParam(r, "id"), nil)
-}
-
-func toCreateBrandInput(req createBrandRequest) domain.CreateBrandInput {
-	return domain.CreateBrandInput{
-		Name:            req.Name,
-		Slug:            req.Slug,
-		LogoURL:         req.LogoURL,
-		MetaTitle:       req.MetaTitle,
-		MetaDescription: req.MetaDescription,
-		IsFeatured:      req.IsFeatured,
-		OrderIndex:      req.OrderIndex,
-		Content:         req.Content,
-		WarrantyPolicy:  req.WarrantyPolicy,
-	}
-}
-
-func toUpdateBrandInput(id string, req updateBrandRequest) domain.UpdateBrandInput {
-	return domain.UpdateBrandInput{
-		ID:              id,
-		Name:            req.Name,
-		Slug:            req.Slug,
-		LogoURL:         req.LogoURL,
-		MetaTitle:       req.MetaTitle,
-		MetaDescription: req.MetaDescription,
-		IsFeatured:      req.IsFeatured,
-		OrderIndex:      req.OrderIndex,
-		Content:         req.Content,
-		WarrantyPolicy:  req.WarrantyPolicy,
-	}
 }
