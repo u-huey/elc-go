@@ -30,6 +30,9 @@ func checkRedirectPath(field, raw string) error {
 	if err != nil {
 		return invalid(field + ": không đọc được, kiểm lại khoảng trắng và ký tự lạ")
 	}
+	if again, err := redirectdomain.NormalizeTarget(stored); err != nil || again != stored {
+		return invalid(field + ": ký tự % bị mã hoá nhiều lần, gửi đường dẫn đã giải mã")
+	}
 	inSite := strings.HasPrefix(stored, "/")
 	if hasUnsafeURLChar(stored) || inSite && strings.ContainsAny(raw+stored, "?#") {
 		return invalid(field + ": đường dẫn trong website không nhận ?, #, \\ hay ký tự điều khiển, kể cả khi viết dạng %")
