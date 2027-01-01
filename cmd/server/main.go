@@ -464,7 +464,7 @@ func main() {
 	if mcpEnabled {
 		mcpAccess := oauthapplication.NewService(oauthinfra.NewRepository(pool))
 		router.Method(http.MethodPost, "/mcp",
-			mcppresentation.NewHandler(mcpAccess, mcpConfig.PublicURL, mcppresentation.Tools(pool), log))
+			mcppresentation.NewHandler(mcpAccess, mcpConfig.PublicURL, mcppresentation.Tools(pool, changeService), log))
 	}
 
 	port := os.Getenv("PORT")
