@@ -147,3 +147,41 @@ func TestEditingARequestSentFromAdmin(t *testing.T) {
 		t.Errorf("stored = %s", got)
 	}
 }
+
+func TestEditingACreateIntoAnItemThatAlreadyHasARequest(t *testing.T) {
+	d := startDesk(t)
+	writer, other := d.hire("admin"), d.hire("admin")
+	create := map[string]any{"type": "news", "action": "create"}
+	open := d.propose(writer, with(create, map[string]any{"fields": map[string]any{"title": "Tin", "slug": d.slug + "-nhap"}}))
+	for suffix, c := range map[string]struct {
+		code   string
+		holder author
+	}{"-cua-toi": {"OPEN_EXISTS", writer}, "-nguoi-khac": {"OPEN_BY_OTHER", other}} {
+		id, _ := d.news(suffix)
+		d.exec(t, "UPDATE news SET deleted_at = now() WHERE id = $1", id)
+		restore := d.propose(c.holder, map[string]any{"type": "news", "action": "restore", "id": id, "expected_updated_at": d.readAt("news", id)})
+		text := d.refuse(writer, "propose", c.code, with(create, editing(open, map[string]any{"fields": map[string]any{"slug": d.slug + suffix}})))
+		if c.code == "OPEN_EXISTS" && !strings.Contains(text, restore["change_id"].(string)) {
+			t.Errorf("want %v in %s", restore["change_id"], text)
+		}
+	}
+	d.propose(writer, with(create, map[string]any{"change_id": strings.ToUpper(open["change_id"].(string)), "version": open["version"], "fields": map[string]any{"title": "Tin sửa"}}))
+}
+
+func TestEditingAReorderNeedsANewOrder(t *testing.T) {
+	d := startDesk(t)
+	writer := d.hire("admin")
+	owner, _ := d.news("")
+	d.exec(t, `INSERT INTO faqs (owner_type, owner_id, question, answer, order_index)
+		SELECT 'news', $1, 'Câu ' || n, 'Đáp', n FROM generate_series(1, 3) n`, owner)
+	ids := strings.Split(d.value("SELECT string_agg(id::text, ',' ORDER BY order_index) FROM faqs WHERE owner_id = $1", owner), ",")
+	reorder := func(order ...string) map[string]any {
+		return map[string]any{"type": "faq", "action": "reorder", "id": owner, "fields": map[string]any{"owner_type": "news", "ids": order, "expected_ids": ids}}
+	}
+	open := d.propose(writer, reorder(ids[2], ids[1], ids[0]))
+	d.refuse(writer, "propose", "NO_CHANGE", with(reorder(ids[2], ids[1], ids[0]), editing(open, nil)))
+	edited := d.propose(writer, with(reorder(ids[1], ids[0], ids[2]), editing(open, nil)))
+	if edited["change_id"] != open["change_id"] || asJSON(edited["version"]) != "2" {
+		t.Errorf("edited = %v", edited)
+	}
+}

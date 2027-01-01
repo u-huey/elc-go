@@ -43,13 +43,13 @@ func confirmQuestion(in Proposal, current json.RawMessage) error {
 	return nil
 }
 
-func newOrder(in Proposal, current json.RawMessage) (payload json.RawMessage, expected []string, err error) {
+func newOrder(in Proposal, from startingPoint) (payload json.RawMessage, expected []string, err error) {
 	var order struct {
 		Items []struct {
 			ID string `json:"id"`
 		} `json:"items"`
 	}
-	if err := json.Unmarshal(current, &order); err != nil {
+	if err := json.Unmarshal(from.current, &order); err != nil {
 		return nil, nil, err
 	}
 	for _, item := range order.Items {
@@ -60,6 +60,17 @@ func newOrder(in Proposal, current json.RawMessage) (payload json.RawMessage, ex
 		return nil, nil, changes.ErrStaleBase
 	case slices.Equal(expected, texts(in.Fields["ids"])):
 		return nil, nil, errNoChange
+	}
+	if from.open != nil {
+		var proposed struct {
+			IDs []string `json:"ids"`
+		}
+		if err := json.Unmarshal(from.open.Payload, &proposed); err != nil {
+			return nil, nil, err
+		}
+		if slices.Equal(proposed.IDs, texts(in.Fields["ids"])) {
+			return nil, nil, errNoChange
+		}
 	}
 	payload, err = json.Marshal(map[string]any{"owner_type": in.Fields["owner_type"], "ids": in.Fields["ids"]})
 	return payload, expected, err
