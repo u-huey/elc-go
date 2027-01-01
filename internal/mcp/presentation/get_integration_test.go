@@ -77,8 +77,8 @@ func TestGetHeavySectionsOnlyWhenAsked(t *testing.T) {
 			t.Errorf("%s returned without include", section)
 		}
 	}
-	wantAttributes := `[{"name":"Mcpdoc công suất","unit":"HP","value":1.5}]`
-	if light["product_line"] != "Mcpdoc dòng" || asJSON(light["attributes"]) != wantAttributes {
+	wantAttributes := `[{"attribute_definition_id":"` + r.open("attribute", "mcpdoc")["id"].(string) + `","data_type":"number","name":"Mcpdoc công suất","unit":"HP","value_number":1.5}]`
+	if light["product_line"] != "Mcpdoc dòng" || asJSON(light["attribute_values"]) != wantAttributes {
 		t.Errorf("product = %v", light)
 	}
 

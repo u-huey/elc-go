@@ -49,6 +49,7 @@ var (
 var typeNotes = map[string]string{
 	"brand":     "Không có bản nháp: duyệt tạo là hiện ngay.",
 	"attribute": "Không có bản nháp: duyệt tạo là có hiệu lực ngay.",
+	"product":   "Không có bản nháp: duyệt tạo là hiện ngay. archive là ngừng bán, trang vẫn còn; unarchive là mở bán lại. Danh mục có thông số is_required mà sản phẩm thiếu thì không lưu được.",
 	"category":  "delete gỡ danh mục khỏi loại công trình; restore không gắn lại. Muốn ẩn thì gửi is_hidden.",
 	"group":     "delete xoá luôn mọi danh mục trong nhóm; restore nhóm không đưa danh mục về. Muốn ẩn thì gửi is_hidden.",
 

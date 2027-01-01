@@ -11,8 +11,13 @@ import (
 )
 
 var objectKeys = map[string]map[string]string{
-	"image":       {"url": "text", "alt": "text", "caption": "text"},
-	"brief_field": {"key": "text", "label": "text", "kind": "text", "unit": "text", "options": "text[]"},
+	"image":            {"url": "text", "alt": "text", "caption": "text"},
+	"attribute_value":  {attributeIDKey: "id", "remove": "boolean", "value_text": "text", "value_number": "number", "value_boolean": "boolean", "value_options": "text[]"},
+	"variant":          VariantKeys,
+	"option_selection": {"option_name": "text", "value": "text"},
+	"component":        {"mpn": "text", "quantity": "integer", "role": "text"},
+	"product_option":   {"name": "text", "values": "text[]"},
+	"brief_field":      {"key": "text", "label": "text", "kind": "text", "unit": "text", "options": "text[]"},
 }
 
 func CheckFields(contentType, action string, sent map[string]any) error {
@@ -84,6 +89,9 @@ func checkObject(path string, keys map[string]string, value any) error {
 }
 
 func matchesKind(kind string, value any) bool {
+	if plain, blankable := strings.CutSuffix(kind, " or blank"); blankable {
+		return value == "" || matchesKind(plain, value)
+	}
 	text, isText := value.(string)
 	switch kind {
 	case "text", imageURLKind:
@@ -93,6 +101,12 @@ func matchesKind(kind string, value any) bool {
 	case "boolean":
 		_, ok := value.(bool)
 		return ok
+	case "number":
+		_, ok := value.(float64)
+		return ok
+	case "money":
+		number, ok := value.(float64)
+		return ok && number == math.Trunc(number) && number >= 0 && number < 1e15
 	case "integer":
 		number, ok := value.(float64)
 		return ok && number == math.Trunc(number) && math.Abs(number) <= math.MaxInt32
