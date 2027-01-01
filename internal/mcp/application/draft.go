@@ -115,7 +115,7 @@ func (p Proposer) patch(shown json.RawMessage, in Proposal, from startingPoint) 
 		return nil, err
 	}
 	if in.Type == "product" {
-		if err := domain.CompleteProduct(patch, shown); err != nil {
+		if err := domain.CompleteProduct(patch, shown, from.current); err != nil {
 			return nil, err
 		}
 	}

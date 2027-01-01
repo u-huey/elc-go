@@ -91,6 +91,20 @@ func (p seededProduct) sentFields(proposed map[string]any) string {
 	return p.value("SELECT string_agg(key, ',' ORDER BY key) FROM content_changes, jsonb_object_keys(payload) key WHERE id = $1", proposed["change_id"])
 }
 
+func TestSavingSpecsKeepsTheValueOfADeletedAttribute(t *testing.T) {
+	d := startDesk(t)
+	approver, user := d.hire("admin"), d.hire("user")
+	p := d.seedProduct()
+	d.exec(t, "UPDATE attribute_definitions SET deleted_at = now() WHERE id = $1", p.attributes["wifi"])
+	d.fullRound(user, approver, p.set(map[string]any{"attribute_values": []any{p.spec("hp", map[string]any{"value_number": 2.5})}}))
+	if got := p.specs(); got != "gas=R32 hp=2.5 wifi=f" {
+		t.Errorf("specs = %s", got)
+	}
+	if got := p.value("SELECT facet_tokens::text FROM products WHERE id = $1", p.id); got != "{}" {
+		t.Errorf("facet_tokens = %s", got)
+	}
+}
+
 func TestProposeProductKeepsEveryOtherField(t *testing.T) {
 	d := startDesk(t)
 	writer, approver, user := d.hire("admin"), d.hire("admin"), d.hire("user")

@@ -26,7 +26,7 @@ func RecomputeFacetTokens(ctx context.Context, tx pgx.Tx, productID string) erro
 		WITH tokens AS (
 			SELECT ad.code || ':' || opt AS token
 			FROM product_attribute_values pav
-			JOIN attribute_definitions ad ON ad.id = pav.attribute_definition_id
+			JOIN attribute_definitions ad ON ad.id = pav.attribute_definition_id AND ad.deleted_at IS NULL
 			CROSS JOIN LATERAL unnest(
 				CASE ad.data_type
 					WHEN 'select' THEN ARRAY[pav.value_text]
@@ -378,7 +378,7 @@ func (r *PostgresProductRepository) computeAttributeRangeFacetsBatch(ctx context
 		}, conditions...), " AND ")
 		branches = append(branches, fmt.Sprintf(`SELECT ad2.code AS def_code, pav.value_number AS val
 			FROM product_attribute_values pav
-			JOIN attribute_definitions ad2 ON ad2.id = pav.attribute_definition_id
+			JOIN attribute_definitions ad2 ON ad2.id = pav.attribute_definition_id AND ad2.deleted_at IS NULL
 			JOIN products p ON p.id = pav.product_id
 			WHERE %s`, where))
 	}

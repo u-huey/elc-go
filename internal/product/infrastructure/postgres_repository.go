@@ -200,7 +200,7 @@ func buildFilterConditionsFrom(filter domain.ProductFilter, exclude facetExclude
 				args = append(args, *bounds[1])
 			}
 			conditions = append(conditions, fmt.Sprintf(
-				"EXISTS (SELECT 1 FROM product_attribute_values pav JOIN attribute_definitions ad2 ON ad2.id = pav.attribute_definition_id WHERE pav.product_id = p.id AND pav.deleted_at IS NULL AND %s)",
+				"EXISTS (SELECT 1 FROM product_attribute_values pav JOIN attribute_definitions ad2 ON ad2.id = pav.attribute_definition_id AND ad2.deleted_at IS NULL WHERE pav.product_id = p.id AND pav.deleted_at IS NULL AND %s)",
 				strings.Join(rangeConds, " AND "),
 			))
 		}
@@ -590,7 +590,8 @@ func (r *PostgresProductRepository) Update(ctx context.Context, product *domain.
 	// attributeValues: nil means "leave untouched" — same convention as
 	// options/variants.
 	if attributeValues != nil {
-		if _, err := tx.Exec(ctx, "DELETE FROM product_attribute_values WHERE product_id = $1", updated.ID()); err != nil {
+		if _, err := tx.Exec(ctx, `DELETE FROM product_attribute_values pav USING attribute_definitions ad
+			WHERE pav.product_id = $1 AND ad.id = pav.attribute_definition_id AND ad.deleted_at IS NULL`, updated.ID()); err != nil {
 			return nil, fmt.Errorf("product repository update (clear attribute values): %w", err)
 		}
 		if err := insertProductAttributeValues(ctx, tx, updated.ID(), *attributeValues); err != nil {
