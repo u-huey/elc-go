@@ -41,7 +41,7 @@ func startChangesGateway(t *testing.T) gateway {
 	service := changesapplication.NewService(changesinfra.NewStore(g.pool),
 		flaggedApprovers{authinfra.NewPostgresUserRepository(g.pool)})
 	router := chi.NewRouter()
-	router.Method(http.MethodPost, "/mcp", presentation.NewHandler(oauthapplication.NewService(g.repo), publicURL,
+	router.Method(http.MethodPost, "/mcp", presentation.NewHandler(oauthapplication.NewService(g.repo), readOnlyConfig,
 		[]presentation.Tool{presentation.ChangesTool(service, g.pool)}, zap.NewNop()))
 	g.server = httptest.NewServer(router)
 	t.Cleanup(g.server.Close)

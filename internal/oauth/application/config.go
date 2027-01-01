@@ -6,8 +6,9 @@ import (
 )
 
 type Config struct {
-	PublicURL string
-	AppURL    string
+	PublicURL     string
+	AppURL        string
+	WritesEnabled bool
 }
 
 func (c Config) Resource() string {
@@ -27,7 +28,10 @@ func ConfigFromEnv(getenv func(string) string) (config Config, enabled bool, err
 	if getenv("MCP_ENABLED") != "true" {
 		return Config{}, false, nil
 	}
-	config = Config{PublicURL: getenv("MCP_PUBLIC_URL"), AppURL: getenv("APP_BASE_URL")}
+	config = Config{
+		PublicURL: getenv("MCP_PUBLIC_URL"), AppURL: getenv("APP_BASE_URL"),
+		WritesEnabled: getenv("MCP_WRITES_ENABLED") == "true",
+	}
 	for name, value := range map[string]string{"MCP_PUBLIC_URL": config.PublicURL, "APP_BASE_URL": config.AppURL} {
 		if !isOrigin(value) {
 			return Config{}, false, fmt.Errorf("%s must be an https origin without a trailing slash, got %q", name, value)

@@ -36,7 +36,11 @@ const (
 	listTools = `{"jsonrpc":"2.0","id":1,"method":"tools/list"}`
 )
 
-var webTokens = authinfra.NewJWTTokenIssuer("test-secret", time.Hour)
+var (
+	webTokens      = authinfra.NewJWTTokenIssuer("test-secret", time.Hour)
+	readOnlyConfig = oauthapplication.Config{PublicURL: publicURL}
+	writesConfig   = oauthapplication.Config{PublicURL: publicURL, WritesEnabled: true}
+)
 
 type noInput struct{}
 
@@ -83,6 +87,11 @@ type staff struct {
 
 func startGateway(t *testing.T) gateway {
 	t.Helper()
+	return startGatewayWith(t, readOnlyConfig, fakeTools())
+}
+
+func startGatewayWith(t *testing.T, config oauthapplication.Config, tools []presentation.Tool) gateway {
+	t.Helper()
 	pool, err := db.New(context.Background(), os.Getenv("DATABASE_URL"))
 	if err != nil {
 		t.Fatalf("connect: %v", err)
@@ -91,7 +100,7 @@ func startGateway(t *testing.T) gateway {
 	repo := oauthinfra.NewRepository(pool)
 	router := chi.NewRouter()
 	router.Method(http.MethodPost, "/mcp",
-		presentation.NewHandler(oauthapplication.NewService(repo), publicURL, fakeTools(), zap.NewNop()))
+		presentation.NewHandler(oauthapplication.NewService(repo), config, tools, zap.NewNop()))
 	changespresentation.RegisterRoutes(router, changespresentation.NewHandler(nil), webTokens)
 	server := httptest.NewServer(router)
 	t.Cleanup(server.Close)

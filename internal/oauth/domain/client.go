@@ -7,7 +7,8 @@ import (
 )
 
 const (
-	ReadScope = "elc.read"
+	ReadScope  = "elc.read"
+	WriteScope = "elc.write"
 
 	maxRedirectURIs  = 10
 	maxClientNameLen = 200
