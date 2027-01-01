@@ -20,6 +20,10 @@ func InvalidClientMetadata(description string) *OAuthError {
 	return &OAuthError{http.StatusBadRequest, "invalid_client_metadata", description}
 }
 
+func InvalidClient(description string) *OAuthError {
+	return &OAuthError{http.StatusBadRequest, "invalid_client", description}
+}
+
 func TemporarilyUnavailable(status int) *OAuthError {
 	return &OAuthError{status, "temporarily_unavailable", "please try again later"}
 }

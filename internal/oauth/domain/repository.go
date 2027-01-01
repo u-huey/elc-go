@@ -12,4 +12,14 @@ type Repository interface {
 
 type ClientRepository interface {
 	AddRegisteredClient(ctx context.Context, client Client, maxUnused int) (added bool, err error)
+	SaveDocumentClient(ctx context.Context, client Client) error
+	FindClient(ctx context.Context, id string) (*Client, error)
+}
+
+type DocumentFetcher interface {
+	Fetch(ctx context.Context, clientID string) (ClientMetadata, error)
+}
+
+type Purger interface {
+	Purge(ctx context.Context) error
 }

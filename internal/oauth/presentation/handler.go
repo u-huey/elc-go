@@ -58,6 +58,7 @@ func (h *Handler) AuthorizationServer(w http.ResponseWriter, _ *http.Request) {
 		CodeChallengeMethods:  []string{"S256"},
 		AuthMethods:           []string{publicAuthMethod},
 		IssuerInResponse:      true,
+		ClientDocuments:       true,
 	})
 }
 

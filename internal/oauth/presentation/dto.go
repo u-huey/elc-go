@@ -26,6 +26,7 @@ type authorizationServer struct {
 	CodeChallengeMethods  []string `json:"code_challenge_methods_supported"`
 	AuthMethods           []string `json:"token_endpoint_auth_methods_supported"`
 	IssuerInResponse      bool     `json:"authorization_response_iss_parameter_supported"`
+	ClientDocuments       bool     `json:"client_id_metadata_document_supported"`
 }
 
 type registeredClient struct {

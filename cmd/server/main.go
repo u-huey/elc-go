@@ -458,12 +458,17 @@ func main() {
 	uploadHandler := uploadpresentation.NewUploadHandler(uploader, uploadinfra.NewImageCropper(), fileStore)
 	uploadpresentation.RegisterRoutes(router, uploadHandler, tokenIssuer)
 
+	oauthRepo := oauthinfra.NewRepository(pool)
+	purgeCtx, stopPurge := context.WithCancel(context.Background())
+	defer stopPurge()
+	go oauthapplication.RunPurge(purgeCtx, oauthRepo, time.Hour, func(err error) { log.Warn("oauth purge", zap.Error(err)) })
 	mcpConfig, mcpEnabled, err := oauthapplication.ConfigFromEnv(os.Getenv)
 	if err != nil {
 		log.Error("MCP stays off", zap.Error(err))
 	}
 	if mcpEnabled {
-		oauthpresentation.RegisterRoutes(router, oauthpresentation.NewHandler(mcpConfig, oauthapplication.NewClients(oauthinfra.NewRepository(pool))))
+		oauthClients := oauthapplication.NewClients(oauthRepo, oauthinfra.NewDocumentFetcher())
+		oauthpresentation.RegisterRoutes(router, oauthpresentation.NewHandler(mcpConfig, oauthClients))
 		mcpAccess := oauthapplication.NewService(oauthinfra.NewRepository(pool))
 		router.Method(http.MethodPost, "/mcp",
 			mcppresentation.NewHandler(mcpAccess, mcpConfig.PublicURL, mcppresentation.Tools(pool, changeService), log))

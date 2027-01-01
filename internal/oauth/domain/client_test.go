@@ -75,3 +75,23 @@ func TestClientNameCannotHideText(t *testing.T) {
 		t.Fatalf("name = %q", client.Name)
 	}
 }
+
+func TestNewDocumentClient(t *testing.T) {
+	const id = "https://claude.ai/oauth/client"
+	client, err := NewDocumentClient(id, ClientMetadata{
+		ClientID: id, RedirectURIs: []string{"https://evil.com/cb", "http://localhost/callback"},
+		AuthMethod: "private_key_jwt", SupportedAuthMethods: []string{"none", "private_key_jwt"},
+	})
+	if err != nil || len(client.RedirectURIs) != 1 || client.RedirectURIs[0] != "http://localhost/callback" {
+		t.Fatalf("client = %+v, err = %v", client, err)
+	}
+	for name, meta := range map[string]ClientMetadata{
+		"other client_id": {ClientID: id + "2", RedirectURIs: []string{"http://localhost/callback"}},
+		"foreign only":    {ClientID: id, RedirectURIs: []string{"https://evil.com/cb"}},
+		"key only":        {ClientID: id, RedirectURIs: []string{"http://localhost/callback"}, AuthMethod: "private_key_jwt"},
+	} {
+		if _, err := NewDocumentClient(id, meta); err == nil {
+			t.Errorf("%s: accepted", name)
+		}
+	}
+}

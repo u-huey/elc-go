@@ -16,7 +16,10 @@ const (
 
 type ClientSource string
 
-const RegisteredClient ClientSource = "dcr"
+const (
+	RegisteredClient ClientSource = "dcr"
+	DocumentClient   ClientSource = "cimd"
+)
 
 type Client struct {
 	ID           string
@@ -26,6 +29,7 @@ type Client struct {
 }
 
 type ClientMetadata struct {
+	ClientID             string   `json:"client_id"`
 	Name                 string   `json:"client_name"`
 	RedirectURIs         []string `json:"redirect_uris"`
 	GrantTypes           []string `json:"grant_types"`
@@ -47,6 +51,25 @@ func NewRegisteredClient(id string, meta ClientMetadata) (Client, error) {
 		return Client{}, err
 	}
 	return Client{ID: id, Source: RegisteredClient, Name: cleanName(meta.Name), RedirectURIs: meta.RedirectURIs}, nil
+}
+
+func NewDocumentClient(id string, meta ClientMetadata) (Client, error) {
+	if meta.ClientID != id {
+		return Client{}, InvalidClient("client_id in the metadata document does not match its URL")
+	}
+	var allowed []string
+	for _, uri := range meta.RedirectURIs {
+		if AllowedRedirect(uri) && len(allowed) < maxRedirectURIs {
+			allowed = append(allowed, uri)
+		}
+	}
+	if len(allowed) == 0 {
+		return Client{}, InvalidRedirectURI("the metadata document has no allowed redirect_uri")
+	}
+	if err := meta.checkFlow(); err != nil {
+		return Client{}, err
+	}
+	return Client{ID: id, Source: DocumentClient, Name: cleanName(meta.Name), RedirectURIs: allowed}, nil
 }
 
 func (m ClientMetadata) checkFlow() error {
