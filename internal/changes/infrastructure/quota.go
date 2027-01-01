@@ -10,6 +10,8 @@ import (
 	"github.com/u-huey/elc-go/internal/changes/domain"
 )
 
+const trimmedSpace = " \t\r\n\u00a0"
+
 func (r *repository) LockAuthor(ctx context.Context, userID string) error {
 	_, err := r.q.Exec(ctx, "SELECT pg_advisory_xact_lock(hashtextextended('content_changes:' || $1::text, 0))", userID)
 	if err != nil {
@@ -34,8 +36,8 @@ func (r *repository) OpenCreateLike(ctx context.Context, userID, entityType stri
 	err = r.q.QueryRow(ctx, `SELECT c.id FROM content_changes c
 		WHERE c.entity_type = $2 AND c.action = 'create' AND c.status IN ('pending', 'rejected')
 			AND $1::uuid = ANY (c.authors) AND c.id::text <> $4
-			AND NOT EXISTS (SELECT 1 FROM jsonb_each_text($3::jsonb) k WHERE btrim(c.payload->>k.key) IS DISTINCT FROM btrim(k.value))
-		ORDER BY c.created_at LIMIT 1`, userID, entityType, key, exceptID).Scan(&id)
+			AND NOT EXISTS (SELECT 1 FROM jsonb_each_text($3::jsonb) k WHERE btrim(c.payload->>k.key, $5) IS DISTINCT FROM btrim(k.value, $5))
+		ORDER BY c.created_at LIMIT 1`, userID, entityType, key, exceptID, trimmedSpace).Scan(&id)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", nil
 	}
