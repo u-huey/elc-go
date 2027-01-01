@@ -35,7 +35,7 @@ func personal(term string) bool {
 		return true
 	}
 	digits := 0
-	for _, r := range capacity.ReplaceAllString(term, " ") {
+	for _, r := range StripCapacities(term) {
 		if unicode.IsDigit(r) {
 			digits++
 		}
@@ -79,4 +79,8 @@ type SearchTerm struct {
 	ZeroResults int // searches that found nothing
 	LastResults int
 	LastAt      time.Time
+}
+
+func StripCapacities(term string) string {
+	return capacity.ReplaceAllString(term, " ")
 }

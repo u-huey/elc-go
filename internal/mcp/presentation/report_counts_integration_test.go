@@ -22,6 +22,20 @@ func TestReportLeads(t *testing.T) {
 	g.seedLead(t, "secretpii", "%", "/0912345678", "0912345678", "form", "general", "closed", "1999-02-01 02:00:00+07")
 	g.seedLead(t, "secretpii", "", "", "", "hotline", "product", "converted", "1999-03-02 02:00:00+07")
 
+	static := []string{"/", "/san-pham", "/dich-vu", "/du-an", "/tin-tuc", "/thong-tin", "/thu-vien", "/form"}
+	for _, page := range static {
+		g.seedLead(t, "secretpii", "", page, "", "zalo", "general", "new", "1998-05-01 12:00:00+07")
+	}
+	var pages struct {
+		Pages map[string]int `json:"untrusted_by_page"`
+	}
+	callReport(t, session, map[string]any{"name": "leads", "from": "1998-05-01", "to": "1998-05-01", "detail": true}, &pages)
+	for _, page := range static {
+		if pages.Pages[page] != 1 {
+			t.Errorf("static page %s: %v", page, pages.Pages)
+		}
+	}
+
 	type leads struct {
 		Total     int            `json:"total"`
 		CountedOn string         `json:"counted_on"`

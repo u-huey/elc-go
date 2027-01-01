@@ -14,6 +14,12 @@ func TestCleanUntrusted(t *testing.T) {
 		"số (091) 234-5678":        "số ([số]",
 		"０９１２３４５６７８":               "[số]",
 		"mail an.nguyen@gmail.com": "mail [email]",
+		"máy lạnh 12000 18000":     "máy lạnh 12000 18000",
+		"12.000 18.000 24.000 btu": "12.000 18.000 24.000 btu",
+		"9000btu 12000btu":         "9000btu 12000btu",
+		"48000 0909 100 000":       "[số]",
+		"9000 912345678":           "[số]",
+		"028 3812 3400":            "[số]",
 		"an @ gmail.com":           "[email]",
 	} {
 		if got := CleanUntrusted(in); got != want {

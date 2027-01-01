@@ -14,6 +14,10 @@ var knownSources = []string{
 	"bing", "coccoc", "chatgpt.com", "gemini", "perplexity", "email", "gbp",
 }
 
+var staticPages = []string{
+	"/", "/san-pham", "/dich-vu", "/du-an", "/tin-tuc", "/thong-tin", "/thu-vien", "/form",
+}
+
 type LeadCount struct {
 	Dimension string
 	Key       string
@@ -27,7 +31,7 @@ func LeadCounts(ctx context.Context, pool *pgxpool.Pool, period domain.Period) (
 			SELECT ((created_at AT TIME ZONE 'Asia/Ho_Chi_Minh')::date)::text AS day,
 			       lead_type, channel, status,
 			       CASE WHEN coalesce(qualify_data->>'pagePath', '') = '' THEN 'không rõ'
-			            WHEN qualify_data->>'pagePath' = '/'
+			            WHEN qualify_data->>'pagePath' = ANY($4)
 			              OR qualify_data->>'pagePath' IN (SELECT path FROM urls) THEN qualify_data->>'pagePath'
 			            ELSE 'khác' END AS page,
 			       CASE WHEN coalesce(utm_source, '') = '' THEN 'không rõ'
@@ -45,7 +49,7 @@ func LeadCounts(ctx context.Context, pool *pgxpool.Pool, period domain.Period) (
 			('day', day), ('lead_type', lead_type), ('channel', channel), ('status', status),
 			('page', page), ('source', source), ('sub_type', sub_type)) AS d(dimension, key)
 		GROUP BY d.dimension, d.key
-		ORDER BY d.dimension, count(*) DESC, d.key`, period.From, period.To, knownSources)
+		ORDER BY d.dimension, count(*) DESC, d.key`, period.From, period.To, knownSources, staticPages)
 	if err != nil {
 		return nil, err
 	}
