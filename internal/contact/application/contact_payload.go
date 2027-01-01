@@ -1,12 +1,8 @@
-package presentation
+package application
 
 import "github.com/u-huey/elc-go/internal/contact/domain"
 
-// contactResponse is what the client sees over HTTP. It is intentionally
-// separate from domain.Contact — the entity's private fields are exposed
-// here only through its accessor methods, and this shape can evolve
-// independently of the entity's internal representation.
-type contactResponse struct {
+type ContactView struct {
 	ID         string  `json:"id"`
 	Type       string  `json:"type"`
 	Label      *string `json:"label"`
@@ -17,8 +13,8 @@ type contactResponse struct {
 	IsExternal bool    `json:"is_external"`
 }
 
-func toContactResponse(c *domain.Contact) contactResponse {
-	return contactResponse{
+func NewContactView(c *domain.Contact) ContactView {
+	return ContactView{
 		ID:         c.ID(),
 		Type:       c.Type(),
 		Label:      c.Label(),
@@ -30,15 +26,15 @@ func toContactResponse(c *domain.Contact) contactResponse {
 	}
 }
 
-func toContactResponseList(contacts []*domain.Contact) []contactResponse {
-	result := make([]contactResponse, len(contacts))
+func NewContactViews(contacts []*domain.Contact) []ContactView {
+	result := make([]ContactView, len(contacts))
 	for i, c := range contacts {
-		result[i] = toContactResponse(c)
+		result[i] = NewContactView(c)
 	}
 	return result
 }
 
-type createContactRequest struct {
+type CreateContactRequest struct {
 	Type       string  `json:"type"`
 	Label      *string `json:"label"`
 	Value      string  `json:"value"`
@@ -46,7 +42,7 @@ type createContactRequest struct {
 	OrderIndex int     `json:"order_index"`
 }
 
-type updateContactRequest struct {
+type UpdateContactRequest struct {
 	Type       *string `json:"type"`
 	Label      *string `json:"label"`
 	Value      *string `json:"value"`
@@ -54,7 +50,7 @@ type updateContactRequest struct {
 	OrderIndex *int    `json:"order_index"`
 }
 
-func toCreateContactInput(req createContactRequest) domain.CreateContactInput {
+func toCreateContactInput(req CreateContactRequest) domain.CreateContactInput {
 	return domain.CreateContactInput{
 		Type:       req.Type,
 		Label:      req.Label,
@@ -64,7 +60,7 @@ func toCreateContactInput(req createContactRequest) domain.CreateContactInput {
 	}
 }
 
-func toUpdateContactInput(id string, req updateContactRequest) domain.UpdateContactInput {
+func toUpdateContactInput(id string, req UpdateContactRequest) domain.UpdateContactInput {
 	return domain.UpdateContactInput{
 		ID:         id,
 		Type:       req.Type,
