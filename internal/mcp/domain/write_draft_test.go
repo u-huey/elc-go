@@ -40,7 +40,14 @@ func TestCheckNoMasksAtEveryLevel(t *testing.T) {
 			}
 		}
 	}
-	if err := domain.CheckNoMasks("excerpt", "email: a@b.vn, [số lượng] 3"); err != nil {
-		t.Error(err)
+	for _, text := range []string{"email: a@b.vn, [số lượng] 3", "[email](mailto:a@b.vn)", "gọi [số](tel:0281) hoặc [email](mailto:a@b.vn)"} {
+		if err := domain.CheckNoMasks("body", text); err != nil {
+			t.Errorf("%s: %v", text, err)
+		}
+	}
+	for _, text := range []string{"[số](tel:0281) và [số]", "[email] (công ty)", `\[email\](a)`, "[email ẩn](mailto:a@b.vn)"} {
+		if err := domain.CheckNoMasks("body", text); codeOf(err) != "VALIDATION_ERROR" {
+			t.Errorf("%s: %v", text, err)
+		}
 	}
 }

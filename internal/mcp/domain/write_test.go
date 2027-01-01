@@ -109,6 +109,7 @@ func TestCheckFieldsIsStrictAtEveryLevel(t *testing.T) {
 		{"news", "update", "order_index", 1e12},
 		{"news", "update", "is_published", "true"},
 		{"news", "update", "category_id", "urn:uuid:" + id},
+		{"news", "create", "category_id", ""},
 		{"news", "update", "images", "x"},
 		{"news", "update", "images", list("x")},
 		{"news", "update", "images", list(map[string]any{"url": "x", "cost_price": 1.0})},
