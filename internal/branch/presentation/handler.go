@@ -3,9 +3,10 @@ package presentation
 import (
 	"context"
 	"encoding/json"
-	authdomain "github.com/u-huey/elc-go/internal/auth/domain"
 	"net/http"
 	"strconv"
+
+	authdomain "github.com/u-huey/elc-go/internal/auth/domain"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
@@ -63,7 +64,7 @@ func (h *BranchHandler) List(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	httpserver.WriteJSON(w, http.StatusOK, toBranchResponseList(branches))
+	httpserver.WriteJSON(w, http.StatusOK, application.NewBranchViews(branches))
 }
 
 func (h *BranchHandler) Count(w http.ResponseWriter, r *http.Request) {
@@ -100,7 +101,7 @@ func (h *BranchHandler) GetByID(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	httpserver.WriteJSON(w, http.StatusOK, toBranchResponse(b))
+	httpserver.WriteJSON(w, http.StatusOK, application.NewBranchView(b))
 }
 
 func (h *BranchHandler) GetBySlug(w http.ResponseWriter, r *http.Request) {
@@ -116,7 +117,7 @@ func (h *BranchHandler) GetBySlug(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	httpserver.WriteJSON(w, http.StatusOK, toBranchResponse(b))
+	httpserver.WriteJSON(w, http.StatusOK, application.NewBranchView(b))
 }
 
 func (h *BranchHandler) Create(w http.ResponseWriter, r *http.Request) {

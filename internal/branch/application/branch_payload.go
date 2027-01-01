@@ -1,4 +1,4 @@
-package presentation
+package application
 
 import (
 	"encoding/json"
@@ -7,21 +7,21 @@ import (
 	"github.com/u-huey/elc-go/internal/branch/domain"
 )
 
-type imageAssetDTO struct {
+type ImageAssetDTO struct {
 	URL     string `json:"url"`
 	Alt     string `json:"alt,omitempty"`
 	Caption string `json:"caption,omitempty"`
 }
 
-func toImageAssetDTOList(images []domain.ImageAsset) []imageAssetDTO {
-	result := make([]imageAssetDTO, len(images))
+func toImageAssetDTOList(images []domain.ImageAsset) []ImageAssetDTO {
+	result := make([]ImageAssetDTO, len(images))
 	for i, img := range images {
-		result[i] = imageAssetDTO{URL: img.URL, Alt: img.Alt, Caption: img.Caption}
+		result[i] = ImageAssetDTO{URL: img.URL, Alt: img.Alt, Caption: img.Caption}
 	}
 	return result
 }
 
-func toImageAssetDomainList(dtos []imageAssetDTO) []domain.ImageAsset {
+func toImageAssetDomainList(dtos []ImageAssetDTO) []domain.ImageAsset {
 	if dtos == nil {
 		return nil
 	}
@@ -32,7 +32,7 @@ func toImageAssetDomainList(dtos []imageAssetDTO) []domain.ImageAsset {
 	return result
 }
 
-type branchResponse struct {
+type BranchView struct {
 	ID              string          `json:"id"`
 	Name            string          `json:"name"`
 	NameAlign       string          `json:"name_align"`
@@ -46,7 +46,7 @@ type branchResponse struct {
 	WardName        *string         `json:"ward_name"`
 	PostalCode      *string         `json:"postal_code"`
 	Description     json.RawMessage `json:"description"`
-	Images          []imageAssetDTO `json:"images"`
+	Images          []ImageAssetDTO `json:"images"`
 	IsPublished     bool            `json:"is_published"`
 	OrderIndex      int             `json:"order_index"`
 	MetaTitle       *string         `json:"meta_title"`
@@ -56,8 +56,8 @@ type branchResponse struct {
 	DeletedAt       *time.Time      `json:"deleted_at"`
 }
 
-func toBranchResponse(b *domain.Branch) branchResponse {
-	return branchResponse{
+func NewBranchView(b *domain.Branch) BranchView {
+	return BranchView{
 		ID:              b.ID(),
 		Name:            b.Name(),
 		NameAlign:       b.NameAlign(),
@@ -82,15 +82,15 @@ func toBranchResponse(b *domain.Branch) branchResponse {
 	}
 }
 
-func toBranchResponseList(branches []*domain.Branch) []branchResponse {
-	result := make([]branchResponse, len(branches))
+func NewBranchViews(branches []*domain.Branch) []BranchView {
+	result := make([]BranchView, len(branches))
 	for i, b := range branches {
-		result[i] = toBranchResponse(b)
+		result[i] = NewBranchView(b)
 	}
 	return result
 }
 
-type createBranchRequest struct {
+type CreateBranchRequest struct {
 	Name            string          `json:"name"`
 	NameAlign       string          `json:"name_align"`
 	Slug            string          `json:"slug"`
@@ -103,14 +103,14 @@ type createBranchRequest struct {
 	WardName        *string         `json:"ward_name"`
 	PostalCode      *string         `json:"postal_code"`
 	Description     json.RawMessage `json:"description"`
-	Images          []imageAssetDTO `json:"images"`
+	Images          []ImageAssetDTO `json:"images"`
 	IsPublished     bool            `json:"is_published"`
 	OrderIndex      int             `json:"order_index"`
 	MetaTitle       *string         `json:"meta_title"`
 	MetaDescription *string         `json:"meta_description"`
 }
 
-type updateBranchRequest struct {
+type UpdateBranchRequest struct {
 	Name            *string         `json:"name"`
 	NameAlign       *string         `json:"name_align"`
 	Slug            *string         `json:"slug"`
@@ -123,14 +123,14 @@ type updateBranchRequest struct {
 	WardName        *string         `json:"ward_name"`
 	PostalCode      *string         `json:"postal_code"`
 	Description     json.RawMessage `json:"description"`
-	Images          []imageAssetDTO `json:"images"`
+	Images          []ImageAssetDTO `json:"images"`
 	IsPublished     *bool           `json:"is_published"`
 	OrderIndex      *int            `json:"order_index"`
 	MetaTitle       *string         `json:"meta_title"`
 	MetaDescription *string         `json:"meta_description"`
 }
 
-func toCreateBranchInput(req createBranchRequest) domain.CreateBranchInput {
+func toCreateBranchInput(req CreateBranchRequest) domain.CreateBranchInput {
 	return domain.CreateBranchInput{
 		Name:            req.Name,
 		NameAlign:       req.NameAlign,
@@ -152,7 +152,7 @@ func toCreateBranchInput(req createBranchRequest) domain.CreateBranchInput {
 	}
 }
 
-func toUpdateBranchInput(id string, req updateBranchRequest) domain.UpdateBranchInput {
+func toUpdateBranchInput(id string, req UpdateBranchRequest) domain.UpdateBranchInput {
 	return domain.UpdateBranchInput{
 		ID:              id,
 		Name:            req.Name,

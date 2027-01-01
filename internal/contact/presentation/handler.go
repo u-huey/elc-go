@@ -38,7 +38,7 @@ func (h *ContactHandler) List(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	httpserver.WriteJSON(w, http.StatusOK, toContactResponseList(contacts))
+	httpserver.WriteJSON(w, http.StatusOK, application.NewContactViews(contacts))
 }
 
 func (h *ContactHandler) GetByID(w http.ResponseWriter, r *http.Request) {
@@ -54,7 +54,7 @@ func (h *ContactHandler) GetByID(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	httpserver.WriteJSON(w, http.StatusOK, toContactResponse(contact))
+	httpserver.WriteJSON(w, http.StatusOK, application.NewContactView(contact))
 }
 
 func (h *ContactHandler) Create(w http.ResponseWriter, r *http.Request) {
