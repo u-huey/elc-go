@@ -25,7 +25,7 @@ func TestMergeServiceSendsTheWholeCurrentVersion(t *testing.T) {
 	category := p.scalar("SELECT id FROM categories WHERE slug = 'seed-danh-muc'")
 	id := p.apply("service", changes.ActionCreate, "", fmt.Sprintf(
 		`{"title":"Lắp đặt","short_title":"Lắp","title_align":"left","slug":"%s","labels":["a"],"line":"thi-cong",
-		"brief_prompts":["diện tích"],"brief_fields":[{"key":"so-phong","label":"Số phòng","kind":"number","unit":"phòng"}],
+		"brief_prompts":["diện tích"],"brief_fields":[{"key":"so_phong","label":"Số phòng","kind":"number","unit":"phòng"}],
 		"category_ids":["%s"],"description":"tả","content":{"type":"doc"},"images":[{"url":"a.webp","alt":"ảnh"}],
 		"meta_title":"seo","meta_description":"mô tả","is_published":true,"order_index":5,"topic_labels":["chu-de:chon-mua"]}`, p.slug, category)).EntityID
 	row := func() string {
