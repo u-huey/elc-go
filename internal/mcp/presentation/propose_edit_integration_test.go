@@ -185,3 +185,25 @@ func TestEditingAReorderNeedsANewOrder(t *testing.T) {
 		t.Errorf("edited = %v", edited)
 	}
 }
+
+func TestEditingAnOpenCreateCanDropTheCategory(t *testing.T) {
+	d := startDesk(t)
+	writer, approver := d.hire("admin"), d.hire("admin")
+	category := d.value("SELECT id::text FROM categories WHERE deleted_at IS NULL ORDER BY id LIMIT 1")
+	create := map[string]any{"type": "news", "action": "create"}
+	noCategory := map[string]any{"fields": map[string]any{"category_id": ""}}
+	open := d.propose(writer, with(create, map[string]any{"fields": map[string]any{"title": "Tin", "slug": d.slug, "category_id": category}}))
+	edited := d.propose(writer, with(create, editing(open, noCategory)))
+	if got := d.value("SELECT payload::text FROM content_changes WHERE id = $1", edited["change_id"]); !strings.Contains(got, `"category_id": null`) {
+		t.Errorf("payload = %s", got)
+	}
+	d.mustApprove(approver, edited)
+	if got := d.value("SELECT concat_ws('|', title, slug, COALESCE(category_id::text, 'trống')) FROM news WHERE id = $1", edited["entity_id"]); got != "Tin|"+d.slug+"|trống" {
+		t.Errorf("created = %s", got)
+	}
+
+	owner, _ := d.news("-faq")
+	ask := map[string]any{"type": "faq", "action": "create"}
+	question := d.propose(writer, with(ask, map[string]any{"fields": map[string]any{"owner_type": "news", "owner_id": owner, "question": "Một?", "answer": "Đáp"}}))
+	d.refuse(writer, "propose", "VALIDATION_ERROR", with(ask, editing(question, noCategory)))
+}
