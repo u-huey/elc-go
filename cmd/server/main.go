@@ -51,6 +51,7 @@ import (
 	newspresentation "github.com/u-huey/elc-go/internal/news/presentation"
 	oauthapplication "github.com/u-huey/elc-go/internal/oauth/application"
 	oauthinfra "github.com/u-huey/elc-go/internal/oauth/infrastructure"
+	oauthpresentation "github.com/u-huey/elc-go/internal/oauth/presentation"
 	pageinfra "github.com/u-huey/elc-go/internal/page/infrastructure"
 	pagepresentation "github.com/u-huey/elc-go/internal/page/presentation"
 	"github.com/u-huey/elc-go/internal/platform/alert"
@@ -462,6 +463,7 @@ func main() {
 		log.Error("MCP stays off", zap.Error(err))
 	}
 	if mcpEnabled {
+		oauthpresentation.RegisterRoutes(router, oauthpresentation.NewHandler(mcpConfig, oauthapplication.NewClients(oauthinfra.NewRepository(pool))))
 		mcpAccess := oauthapplication.NewService(oauthinfra.NewRepository(pool))
 		router.Method(http.MethodPost, "/mcp",
 			mcppresentation.NewHandler(mcpAccess, mcpConfig.PublicURL, mcppresentation.Tools(pool, changeService), log))

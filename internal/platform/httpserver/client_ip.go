@@ -3,6 +3,7 @@ package httpserver
 import (
 	"net"
 	"net/http"
+	"net/netip"
 	"strings"
 )
 
@@ -44,6 +45,19 @@ func ClientIP(r *http.Request) string {
 		}
 	}
 	return peer
+}
+
+func ClientNetwork(r *http.Request) string {
+	ip := ClientIP(r)
+	addr, err := netip.ParseAddr(ip)
+	if err != nil || addr.Unmap().Is4() {
+		return ip
+	}
+	network, err := addr.Prefix(64)
+	if err != nil {
+		return ip
+	}
+	return network.String()
 }
 
 // isInternalPeer reports whether the connecting address is one we can trust to
