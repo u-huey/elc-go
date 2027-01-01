@@ -61,6 +61,12 @@ func (m *memory) MCPUsage(context.Context, string) (domain.MCPUsage, error) {
 	return domain.MCPUsage{}, nil
 }
 
+func (m *memory) CountDraftWrite(context.Context, string) error { return nil }
+
+func (m *memory) OpenRequest(context.Context, string, string) (id, requestedBy string, err error) {
+	return "", "", nil
+}
+
 func (m *memory) OpenCreateLike(context.Context, string, string, map[string]string, string) (string, error) {
 	return "", nil
 }

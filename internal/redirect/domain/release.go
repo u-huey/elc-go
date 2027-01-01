@@ -33,6 +33,7 @@ type Draft struct {
 	RestoredFrom *int64 // set when a restore wrote this row
 	DraftedBy    string
 	DraftedAt    time.Time
+	Authors      []string
 	Via          string
 }
 

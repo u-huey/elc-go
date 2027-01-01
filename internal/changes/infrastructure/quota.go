@@ -47,3 +47,19 @@ func (r *repository) OpenCreateLike(ctx context.Context, userID, entityType stri
 	}
 	return id, nil
 }
+
+func (r *repository) CountDraftWrite(ctx context.Context, userID string) error {
+	if _, err := r.q.Exec(ctx, "INSERT INTO mcp_draft_writes (actor) VALUES ($1)", userID); err != nil {
+		return fmt.Errorf("changes count draft write: %w", err)
+	}
+	return nil
+}
+
+func (r *repository) OpenRequest(ctx context.Context, entityType, entityID string) (id, requestedBy string, err error) {
+	err = r.q.QueryRow(ctx, `SELECT id, requested_by FROM content_changes
+		WHERE entity_type = $1 AND entity_id = $2 AND status IN ('pending', 'rejected')`, entityType, entityID).Scan(&id, &requestedBy)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return "", "", fmt.Errorf("changes open request: %w", err)
+	}
+	return id, requestedBy, nil
+}

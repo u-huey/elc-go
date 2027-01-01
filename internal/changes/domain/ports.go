@@ -68,6 +68,8 @@ type Repository interface {
 	List(ctx context.Context, f Filter) ([]*Change, int, error)
 	LockAuthor(ctx context.Context, userID string) error
 	MCPUsage(ctx context.Context, userID string) (MCPUsage, error)
+	CountDraftWrite(ctx context.Context, userID string) error
+	OpenRequest(ctx context.Context, entityType, entityID string) (id, requestedBy string, err error)
 	OpenCreateLike(ctx context.Context, userID, entityType string, key map[string]string, exceptID string) (id string, err error)
 }
 

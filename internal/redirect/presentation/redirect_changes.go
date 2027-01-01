@@ -26,6 +26,7 @@ type ReleaseStore interface {
 	domain.ReleaseRepository
 	LockRelease(ctx context.Context) error
 	DraftAuthors(ctx context.Context) ([]string, error)
+	MarkDraftMCP(ctx context.Context, fromPath string) error
 }
 
 func NewReleaseStore(q db.Querier) ReleaseStore { return infrastructure.NewPostgresRepository(q) }

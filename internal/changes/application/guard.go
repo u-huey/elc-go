@@ -16,6 +16,7 @@ type Guard struct {
 	Version           int
 	ExpectedUpdatedAt time.Time
 	ExpectedIDs       []string
+	ExpectedDraft     string
 	CreateKey         map[string]string
 }
 
@@ -37,6 +38,9 @@ func (s *Service) editable(ctx context.Context, repo domain.Repository, q db.Que
 		return nil, err
 	}
 	if err := s.addContributors(ctx, q, c); err != nil {
+		return nil, err
+	}
+	if err := c.CheckRequester(in.Actor, in.Via); err != nil {
 		return nil, err
 	}
 	sameEntity := in.Action == domain.ActionCreate || c.EntityID == in.EntityID
@@ -98,6 +102,7 @@ func (g Guard) checkExpected(current json.RawMessage) error {
 		Items     []struct {
 			ID string `json:"id"`
 		} `json:"items"`
+		Drafts json.RawMessage `json:"drafts"`
 	}
 	if err := json.Unmarshal(current, &base); err != nil {
 		return err
@@ -116,6 +121,14 @@ func (g Guard) checkExpected(current json.RawMessage) error {
 			ids[i] = item.ID
 		}
 		same = slices.Equal(ids, g.ExpectedIDs)
+	case base.Drafts != nil && g.ExpectedDraft == "":
+		return apperr.NewValidationError("cần expected_draft", nil)
+	case base.Drafts != nil:
+		digest, err := domain.Digest(current)
+		if err != nil {
+			return err
+		}
+		same = digest == g.ExpectedDraft
 	default:
 		return apperr.NewValidationError("loại nội dung này chưa kiểm được bản gốc", nil)
 	}

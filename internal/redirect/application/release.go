@@ -39,14 +39,6 @@ func DraftCreate(ctx context.Context, repo domain.ReleaseRepository, actor strin
 
 // DraftUpdate drafts a change to a published redirect, on top of any change already drafted for it.
 func DraftUpdate(ctx context.Context, repo domain.ReleaseRepository, actor string, input domain.UpdateRedirectInput) (*domain.Draft, error) {
-	var to string
-	if input.ToPath != nil {
-		t, err := domain.NormalizeTarget(*input.ToPath)
-		if err != nil {
-			return nil, apperr.NewValidationError("validation failed", map[string][]string{"to_path": {"đích không hợp lệ"}})
-		}
-		to = t
-	}
 	var d *domain.Draft
 	err := repo.WithDraftLock(ctx, func(tx domain.ReleaseRepository) error {
 		r, err := tx.GetByID(ctx, input.ID)
@@ -64,22 +56,56 @@ func DraftUpdate(ctx context.Context, repo domain.ReleaseRepository, actor strin
 		if pending != nil && pending.Action == domain.DraftUpsert {
 			d.ToPath, d.IsActive, d.Note, d.RestoredFrom = pending.ToPath, pending.IsActive, pending.Note, pending.RestoredFrom
 		}
-		if input.ToPath != nil {
-			if to == r.FromPath() {
-				return apperr.NewValidationError("validation failed", map[string][]string{"to_path": {"đích trùng với đường dẫn nguồn"}})
-			}
-			d.ToPath = to
+		if err := editDraft(d, actor, input); err != nil {
+			return err
 		}
-		if input.Note != nil {
-			d.Note = strings.TrimSpace(*input.Note)
-		}
-		if input.IsActive != nil {
-			d.IsActive = *input.IsActive
-		}
-		d.DraftedBy = actor
 		return tx.PutDraft(ctx, d)
 	})
 	return d, err
+}
+
+func DraftAmend(ctx context.Context, repo domain.ReleaseRepository, actor, fromPath string, input domain.UpdateRedirectInput) (d *domain.Draft, err error) {
+	err = repo.WithDraftLock(ctx, func(tx domain.ReleaseRepository) error {
+		pending, err := draftFor(ctx, tx, fromPath)
+		if err != nil {
+			return err
+		}
+		if pending == nil {
+			return apperr.NewNotFoundError("dòng nháp")
+		}
+		amended := *pending
+		amended.Action = domain.DraftUpsert
+		if err := editDraft(&amended, actor, input); err != nil {
+			return err
+		}
+		if amended.ToPath == "" {
+			return apperr.NewValidationError("validation failed", map[string][]string{"to_path": {"cần đích mới"}})
+		}
+		d = &amended
+		return tx.PutDraft(ctx, d)
+	})
+	return d, err
+}
+
+func editDraft(d *domain.Draft, actor string, input domain.UpdateRedirectInput) error {
+	if input.ToPath != nil {
+		to, err := domain.NormalizeTarget(*input.ToPath)
+		if err != nil {
+			return apperr.NewValidationError("validation failed", map[string][]string{"to_path": {"đích không hợp lệ"}})
+		}
+		if to == d.FromPath {
+			return apperr.NewValidationError("validation failed", map[string][]string{"to_path": {"đích trùng với đường dẫn nguồn"}})
+		}
+		d.ToPath = to
+	}
+	if input.Note != nil {
+		d.Note = strings.TrimSpace(*input.Note)
+	}
+	if input.IsActive != nil {
+		d.IsActive = *input.IsActive
+	}
+	d.DraftedBy = actor
+	return nil
 }
 
 // DraftDelete drafts the removal of a published redirect.

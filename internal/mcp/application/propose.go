@@ -51,7 +51,7 @@ func (p Proposer) Propose(ctx context.Context, actor, role string, in Proposal) 
 		return nil, err
 	}
 	change, err := p.Changes.Submit(ctx, submit)
-	return change, p.explain(ctx, err)
+	return change, Explain(ctx, p.DB, err)
 }
 
 type startingPoint struct {
@@ -110,7 +110,7 @@ func checkReadAt(current json.RawMessage, readAt time.Time) error {
 	return nil
 }
 
-func (p Proposer) explain(ctx context.Context, err error) error {
+func Explain(ctx context.Context, q db.Querier, err error) error {
 	var pgErr *pgconn.PgError
 	if errors.As(err, &pgErr) && strings.HasPrefix(pgErr.Code, "22") {
 		return invalid("có giá trị database không nhận được, kiểm lại độ dài và ký tự lạ")
@@ -119,10 +119,13 @@ func (p Proposer) explain(ctx context.Context, err error) error {
 	if !errors.As(err, &holder) {
 		return err
 	}
-	staff, staffErr := infrastructure.StaffByID(ctx, p.DB, []string{string(holder)})
-	if staffErr != nil {
-		return staffErr
+	return heldBy(ctx, q, string(holder), "nội dung này đang có yêu cầu chờ xử lý của ")
+}
+
+func heldBy(ctx context.Context, q db.Querier, holder, what string) error {
+	staff, err := infrastructure.StaffByID(ctx, q, []string{holder})
+	if err != nil {
+		return err
 	}
-	name := domain.MaskEmails(staff[string(holder)].Name)
-	return &apperr.AppError{Status: http.StatusConflict, Code: "OPEN_BY_OTHER", Message: "nội dung này đang có yêu cầu của " + name + " chờ xử lý"}
+	return &apperr.AppError{Status: http.StatusConflict, Code: "OPEN_BY_OTHER", Message: what + domain.MaskEmails(staff[holder].Name)}
 }
