@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 )
 
@@ -114,13 +115,27 @@ func TestOnlyOwnerOrSuperAdminDisconnects(t *testing.T) {
 		})
 	}
 	f := newFlow(t)
-	if status, _ := f.connections("DELETE", "/c1", f.userID); status != 404 {
-		t.Errorf("malformed id: %d", status)
+	for _, id := range []string{"c1", strings.Repeat("a", 36)} {
+		if status, _ := f.connections("DELETE", "/"+id, f.userID); status != 404 {
+			t.Errorf("malformed id %s: %d", id, status)
+		}
 	}
 	if status, _ := f.connections("GET", "", "invalid"); status != 401 {
 		t.Errorf("no login: %d", status)
 	}
 	if status, _ := f.connections("GET", "", f.addUser("guest", "member")); status != 403 {
 		t.Errorf("member list: %d", status)
+	}
+}
+
+func TestDisconnectedConnectionCannotRefresh(t *testing.T) {
+	f := newFlow(t)
+	issued := f.exchange(f.approvedCode(), nil)
+	_, items := f.connections("GET", "", f.userID)
+	if status, _ := f.connections("DELETE", "/"+items[0]["id"].(string), f.userID); status != 204 {
+		t.Fatalf("disconnect: %d", status)
+	}
+	if got := f.refresh(issued.Refresh, nil); got.status != 400 || got.Error != "invalid_grant" {
+		t.Fatalf("refresh after disconnect: %+v", got)
 	}
 }
