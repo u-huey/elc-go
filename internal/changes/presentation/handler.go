@@ -157,7 +157,7 @@ func (h *Handler) Withdraw(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	actor, _ := httpserver.UserIDFromContext(r.Context())
-	c, err := h.svc.Withdraw(r.Context(), id, actor)
+	c, err := h.svc.Withdraw(r.Context(), id, actor, 0)
 	h.write(w, r, c, err)
 }
 

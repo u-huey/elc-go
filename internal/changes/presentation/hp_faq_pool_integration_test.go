@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"testing"
 
+	"github.com/u-huey/elc-go/internal/changes/application"
 	changes "github.com/u-huey/elc-go/internal/changes/domain"
 	faqpresentation "github.com/u-huey/elc-go/internal/faq/presentation"
 	hppagepresentation "github.com/u-huey/elc-go/internal/hp-page/presentation"
@@ -109,6 +110,20 @@ func TestFAQOrderThroughPool(t *testing.T) {
 		if _, err := p.submit("faq_order", changes.ActionUpdate, owner, bad); code(err) != "VALIDATION_ERROR" {
 			t.Errorf("%s: %v", name, err)
 		}
+	}
+	guarded := func(expected ...string) (*changes.Change, error) {
+		return p.svc.Submit(context.Background(), application.SubmitInput{EntityType: "faq_order", EntityID: owner, Action: changes.ActionUpdate,
+			Payload: json.RawMessage(body(b, a, c)), Actor: p.writer, Guard: &application.Guard{ExpectedIDs: expected}})
+	}
+	if _, err := guarded(a, c, b); code(err) != "BASE_CHANGED" {
+		t.Errorf("stale expected_ids: %v", err)
+	}
+	seen, err := guarded(a, b, c)
+	if err != nil {
+		t.Fatalf("expected_ids: %v", err)
+	}
+	if _, err := p.svc.Withdraw(context.Background(), seen.ID, p.writer, seen.Version); err != nil {
+		t.Fatal(err)
 	}
 	request := p.send("faq_order", changes.ActionUpdate, owner, body(b, a, c))
 	if order() != "A?0 B?1 C?2" {

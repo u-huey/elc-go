@@ -18,25 +18,17 @@ type SubmitInput struct {
 	Action     domain.Action
 	Payload    json.RawMessage
 	Actor      string
+	Guard      *Guard
 }
 
 func (s *Service) Submit(ctx context.Context, in SubmitInput) (*domain.Change, error) {
-	if in.Action == domain.ActionCreate {
-		in.EntityID = uuid.NewString()
-	}
 	payload, err := s.normalize(in.EntityType, in.Action, in.Payload)
 	if err != nil {
 		return nil, err
 	}
 	in.Payload = payload
-	if in.Action == domain.ActionCreate {
-		revived, err := s.revived(ctx, in.EntityType, in.Payload)
-		if err != nil {
-			return nil, err
-		}
-		if revived != "" {
-			in.EntityID = revived
-		}
+	if in.EntityID, err = s.targetID(ctx, in); err != nil {
+		return nil, err
 	}
 	before, title, err := s.dryRun(ctx, in.EntityType, in.Action, in.EntityID, in.Payload)
 	if err != nil {
@@ -44,20 +36,21 @@ func (s *Service) Submit(ctx context.Context, in SubmitInput) (*domain.Change, e
 	}
 	var c *domain.Change
 	err = s.store.InTx(ctx, func(repo domain.Repository, q db.Querier) error {
-		c, err = repo.LockOpen(ctx, in.EntityType, in.EntityID)
+		c, err = s.lockOpen(ctx, repo, q, in)
 		if err != nil {
 			return err
 		}
 		event := "edited"
 		if c == nil {
 			event = "submitted"
-			c = &domain.Change{EntityType: in.EntityType, EntityID: in.EntityID, RequestedBy: in.Actor}
+			c = &domain.Change{EntityType: in.EntityType, RequestedBy: in.Actor}
 		}
+		c.EntityID = in.EntityID
 		if err := s.addContributors(ctx, q, c); err != nil {
 			return err
 		}
-		if event == "edited" {
-			if err := c.CheckAuthor(in.Actor); err != nil {
+		if in.Guard != nil {
+			if err := s.checkBase(ctx, q, in, before); err != nil {
 				return err
 			}
 		}
@@ -67,6 +60,48 @@ func (s *Service) Submit(ctx context.Context, in SubmitInput) (*domain.Change, e
 	})
 	if err != nil {
 		return nil, err
+	}
+	return c, nil
+}
+
+func (s *Service) targetID(ctx context.Context, in SubmitInput) (string, error) {
+	if in.editsChange() {
+		var current *domain.Change
+		err := s.store.InTx(ctx, func(repo domain.Repository, q db.Querier) (err error) {
+			current, err = s.editable(ctx, repo, q, in, false)
+			return err
+		})
+		if err != nil {
+			return "", err
+		}
+		return s.editedID(ctx, current, in.Payload)
+	}
+	if in.Action != domain.ActionCreate {
+		return in.EntityID, nil
+	}
+	revived, err := s.revived(ctx, in.EntityType, in.Payload)
+	if err != nil || revived != "" {
+		return revived, err
+	}
+	return uuid.NewString(), nil
+}
+
+func (s *Service) lockOpen(ctx context.Context, repo domain.Repository, q db.Querier, in SubmitInput) (*domain.Change, error) {
+	if in.editsChange() {
+		return s.editable(ctx, repo, q, in, true)
+	}
+	c, err := repo.LockOpen(ctx, in.EntityType, in.EntityID)
+	if err != nil || c == nil {
+		return nil, err
+	}
+	if err := s.addContributors(ctx, q, c); err != nil {
+		return nil, err
+	}
+	if err := c.CheckAuthor(in.Actor); err != nil {
+		return nil, err
+	}
+	if in.Guard != nil {
+		return nil, domain.OpenExists(c.ID)
 	}
 	return c, nil
 }
@@ -86,18 +121,9 @@ func (s *Service) Edit(ctx context.Context, id, actor string, version int, paylo
 	if err != nil {
 		return nil, err
 	}
-	entityID := current.EntityID
-	if current.Action == domain.ActionCreate {
-		revived, err := s.revived(ctx, current.EntityType, payload)
-		if err != nil {
-			return nil, err
-		}
-		switch {
-		case revived != "":
-			entityID = revived
-		case len(current.Before) > 0:
-			entityID = uuid.NewString()
-		}
+	entityID, err := s.editedID(ctx, current, payload)
+	if err != nil {
+		return nil, err
 	}
 	before, title, err := s.dryRun(ctx, current.EntityType, current.Action, entityID, payload)
 	if err != nil {
@@ -120,6 +146,20 @@ func (s *Service) Edit(ctx context.Context, id, actor string, version int, paylo
 		c.Submit(actor)
 		return domain.Event{Name: "edited", Actor: actor}, nil
 	})
+}
+
+func (s *Service) editedID(ctx context.Context, current *domain.Change, payload json.RawMessage) (string, error) {
+	if current.Action != domain.ActionCreate {
+		return current.EntityID, nil
+	}
+	revived, err := s.revived(ctx, current.EntityType, payload)
+	switch {
+	case err != nil || revived != "":
+		return revived, err
+	case len(current.Before) > 0:
+		return uuid.NewString(), nil
+	}
+	return current.EntityID, nil
 }
 
 func (s *Service) addContributors(ctx context.Context, q db.Querier, c *domain.Change) error {

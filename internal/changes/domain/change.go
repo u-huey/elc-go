@@ -58,7 +58,12 @@ var (
 	ErrNotPending      = fail(http.StatusConflict, "NOT_PENDING", "yêu cầu không còn ở trạng thái này")
 	ErrVersionMismatch = fail(http.StatusConflict, "VERSION_MISMATCH", "yêu cầu vừa được sửa, tải lại rồi xem lại")
 	ErrBaseChanged     = fail(http.StatusConflict, "BASE_CHANGED", "nội dung gốc đã đổi từ lúc gửi, người soạn cần cập nhật yêu cầu")
+	ErrStaleBase       = fail(http.StatusConflict, "BASE_CHANGED", "nội dung gốc đã đổi từ lúc đọc, mở lại bản mới rồi gửi lại")
 )
+
+func OpenExists(changeID string) error {
+	return fail(http.StatusConflict, "OPEN_EXISTS", "nội dung này đang có yêu cầu mở của bạn (change_id "+changeID+"), xem yêu cầu đó rồi gửi kèm đúng change_id và version để sửa")
+}
 
 func (c *Change) Open() bool {
 	return c.Status == StatusPending || c.Status == StatusRejected
@@ -102,12 +107,15 @@ func (c *Change) Decide(actor string, version int, status Status) error {
 	return nil
 }
 
-func (c *Change) Withdraw(actor string) error {
+func (c *Change) Withdraw(actor string, version int) error {
 	if !c.Open() {
 		return ErrNotPending
 	}
 	if !c.HasAuthor(actor) {
 		return apperr.NewForbiddenError("chỉ người soạn được rút yêu cầu")
+	}
+	if version != 0 && c.Version != version {
+		return ErrVersionMismatch
 	}
 	c.Status, c.DecidedBy = StatusWithdrawn, nil
 	return nil

@@ -71,9 +71,9 @@ func (s *Service) Reject(ctx context.Context, id, actor string, version int, rea
 	})
 }
 
-func (s *Service) Withdraw(ctx context.Context, id, actor string) (*domain.Change, error) {
+func (s *Service) Withdraw(ctx context.Context, id, actor string, version int) (*domain.Change, error) {
 	return s.change(ctx, id, func(_ db.Querier, c *domain.Change) (domain.Event, error) {
-		return domain.Event{Name: "withdrawn", Actor: actor}, c.Withdraw(actor)
+		return domain.Event{Name: "withdrawn", Actor: actor}, c.Withdraw(actor, version)
 	})
 }
 
