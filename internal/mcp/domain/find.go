@@ -1,0 +1,57 @@
+package domain
+
+import (
+	"slices"
+	"strings"
+
+	"github.com/u-huey/elc-go/internal/platform/apperr"
+)
+
+const maxFound = 20
+
+var (
+	ContentTypes = []string{
+		"news", "page", "service", "project", "project_type", "product", "product_line", "brand", "category", "group",
+		"attribute", "hp_page", "branch", "contact", "faq", "review", "redirect", "url", "lead",
+	}
+	typesWithoutStatus = []string{"redirect", "url", "lead"}
+	findStatuses       = []string{"", "all", "draft", "published", "deleted"}
+)
+
+type FindFilter struct {
+	Type   string
+	Query  string
+	Status string
+	Limit  int
+}
+
+type Found struct {
+	Total int              `json:"total"`
+	Items []map[string]any `json:"items"`
+}
+
+func (f FindFilter) Checked() (FindFilter, error) {
+	f.Query = strings.TrimSpace(f.Query)
+	if f.Limit == 0 {
+		f.Limit = maxFound
+	}
+	switch {
+	case !slices.Contains(ContentTypes, f.Type):
+		return f, invalid("type phải là một trong: " + strings.Join(ContentTypes, ", "))
+	case f.Type == "lead" && f.Query != "":
+		return f, invalid("khách liên hệ không tìm theo từ khoá, bỏ query")
+	case !slices.Contains(findStatuses, f.Status):
+		return f, invalid("status phải là draft, published, deleted hoặc all")
+	case slices.Contains(typesWithoutStatus, f.Type) && f.Status != "" && f.Status != "all":
+		return f, invalid(f.Type + " không lọc theo status, bỏ status")
+	case f.Limit < 1 || f.Limit > maxFound:
+		return f, invalid("limit từ 1 đến 20")
+	case len(f.Query) > 200:
+		return f, invalid("query quá dài")
+	}
+	return f, nil
+}
+
+func invalid(message string) error {
+	return apperr.NewValidationError(message, nil)
+}
