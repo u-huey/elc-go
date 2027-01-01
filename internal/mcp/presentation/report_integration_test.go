@@ -23,7 +23,7 @@ func startReportGateway(t *testing.T) (gateway, *sdk.ClientSession) {
 	g := startGateway(t)
 	router := chi.NewRouter()
 	router.Method(http.MethodPost, "/mcp",
-		presentation.NewHandler(oauthapplication.NewService(g.repo), publicURL, presentation.Tools(g.pool, nil), zap.NewNop()))
+		presentation.NewHandler(oauthapplication.NewService(g.repo), readOnlyConfig, presentation.Tools(g.pool, nil), zap.NewNop()))
 	server := httptest.NewServer(router)
 	t.Cleanup(server.Close)
 	g.server = server

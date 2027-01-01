@@ -104,7 +104,7 @@ func startReader(t *testing.T, role string) reader {
 	g := startGateway(t)
 	router := chi.NewRouter()
 	router.Method(http.MethodPost, "/mcp", presentation.NewHandler(
-		oauthapplication.NewService(g.repo), publicURL, presentation.Tools(g.pool, nil), zap.NewNop()))
+		oauthapplication.NewService(g.repo), readOnlyConfig, presentation.Tools(g.pool, nil), zap.NewNop()))
 	g.server = httptest.NewServer(router)
 	t.Cleanup(g.server.Close)
 	clear := func() {

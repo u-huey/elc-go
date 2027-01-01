@@ -26,3 +26,22 @@ func TestConfigFromEnv(t *testing.T) {
 		})
 	}
 }
+
+func TestWritesNeedBothFlags(t *testing.T) {
+	for _, c := range []struct {
+		mcp, writes string
+		want        bool
+	}{
+		{"true", "true", true}, {"true", "", false}, {"true", "false", false},
+		{"true", "TRUE", false}, {"true", "1", false}, {"false", "true", false}, {"", "true", false},
+	} {
+		env := map[string]string{
+			"MCP_ENABLED": c.mcp, "MCP_WRITES_ENABLED": c.writes,
+			"MCP_PUBLIC_URL": "https://mcp.example.com", "APP_BASE_URL": "https://example.com",
+		}
+		config, _, err := ConfigFromEnv(func(key string) string { return env[key] })
+		if err != nil || config.WritesEnabled != c.want {
+			t.Errorf("MCP_ENABLED=%q MCP_WRITES_ENABLED=%q: writes = %v, err = %v", c.mcp, c.writes, config.WritesEnabled, err)
+		}
+	}
+}

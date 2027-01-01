@@ -476,7 +476,7 @@ func main() {
 		oauthpresentation.RegisterConsentRoutes(router, oauthpresentation.NewConsentHandler(consent), tokenIssuer)
 		mcpAccess := oauthapplication.NewService(oauthinfra.NewRepository(pool))
 		router.Method(http.MethodPost, "/mcp",
-			mcppresentation.NewHandler(mcpAccess, mcpConfig.PublicURL, mcppresentation.Tools(pool, changeService), log))
+			mcppresentation.NewHandler(mcpAccess, mcpConfig, mcppresentation.Tools(pool, changeService), log))
 	}
 
 	port := os.Getenv("PORT")
