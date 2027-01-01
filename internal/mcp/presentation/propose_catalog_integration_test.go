@@ -28,7 +28,8 @@ func TestProposeCatalogKeepsEveryOtherField(t *testing.T) {
 	d := startDesk(t)
 	writer, approver, user := d.hire("admin"), d.hire("admin"), d.hire("user")
 	ids := d.seedCatalog()
-	for contentType, table := range catalogTables {
+	for _, contentType := range []string{"brand", "category", "group"} {
+		table := catalogTables[contentType]
 		t.Run(contentType, func(t *testing.T) {
 			d := d
 			d.t = t
