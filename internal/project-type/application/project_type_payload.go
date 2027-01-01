@@ -1,4 +1,4 @@
-package presentation
+package application
 
 import (
 	"encoding/json"
@@ -7,7 +7,7 @@ import (
 	"github.com/u-huey/elc-go/internal/project-type/domain"
 )
 
-type categoryGroupRefResponse struct {
+type CategoryGroupRefView struct {
 	ID              string  `json:"id"`
 	Name            string  `json:"name"`
 	Slug            string  `json:"slug"`
@@ -18,42 +18,42 @@ type categoryGroupRefResponse struct {
 	OrderIndex      int     `json:"order_index"`
 }
 
-type categoryRefResponse struct {
-	ID              string                    `json:"id"`
-	Name            string                    `json:"name"`
-	GroupID         *string                   `json:"group_id"`
-	Slug            string                    `json:"slug"`
-	ImageURL        *string                   `json:"image_url"`
-	MetaTitle       *string                   `json:"meta_title"`
-	MetaDescription *string                   `json:"meta_description"`
-	IsFeatured      bool                      `json:"is_featured"`
-	OrderIndex      int                       `json:"order_index"`
-	CreatedAt       time.Time                 `json:"created_at"`
-	UpdatedAt       time.Time                 `json:"updated_at"`
-	DeletedAt       *time.Time                `json:"deleted_at"`
-	Group           *categoryGroupRefResponse `json:"group"`
-}
-
-type projectTypeResponse struct {
+type CategoryRefView struct {
 	ID              string                `json:"id"`
 	Name            string                `json:"name"`
+	GroupID         *string               `json:"group_id"`
 	Slug            string                `json:"slug"`
-	Image           *string               `json:"image"`
+	ImageURL        *string               `json:"image_url"`
 	MetaTitle       *string               `json:"meta_title"`
 	MetaDescription *string               `json:"meta_description"`
 	IsFeatured      bool                  `json:"is_featured"`
 	OrderIndex      int                   `json:"order_index"`
-	Content         json.RawMessage       `json:"content"`
-	Categories      []categoryRefResponse `json:"categories"`
 	CreatedAt       time.Time             `json:"created_at"`
 	UpdatedAt       time.Time             `json:"updated_at"`
 	DeletedAt       *time.Time            `json:"deleted_at"`
+	Group           *CategoryGroupRefView `json:"group"`
 }
 
-func toCategoryRefResponse(c domain.CategoryRef, staff bool) categoryRefResponse {
-	var group *categoryGroupRefResponse
+type ProjectTypeView struct {
+	ID              string            `json:"id"`
+	Name            string            `json:"name"`
+	Slug            string            `json:"slug"`
+	Image           *string           `json:"image"`
+	MetaTitle       *string           `json:"meta_title"`
+	MetaDescription *string           `json:"meta_description"`
+	IsFeatured      bool              `json:"is_featured"`
+	OrderIndex      int               `json:"order_index"`
+	Content         json.RawMessage   `json:"content"`
+	Categories      []CategoryRefView `json:"categories"`
+	CreatedAt       time.Time         `json:"created_at"`
+	UpdatedAt       time.Time         `json:"updated_at"`
+	DeletedAt       *time.Time        `json:"deleted_at"`
+}
+
+func newCategoryRefView(c domain.CategoryRef, staff bool) CategoryRefView {
+	var group *CategoryGroupRefView
 	if c.Group != nil && (staff || !c.Group.Deleted) {
-		group = &categoryGroupRefResponse{
+		group = &CategoryGroupRefView{
 			ID:              c.Group.ID,
 			Name:            c.Group.Name,
 			Slug:            c.Group.Slug,
@@ -65,7 +65,7 @@ func toCategoryRefResponse(c domain.CategoryRef, staff bool) categoryRefResponse
 		}
 	}
 
-	return categoryRefResponse{
+	return CategoryRefView{
 		ID: c.ID, Name: c.Name, GroupID: c.GroupID, Slug: c.Slug,
 		ImageURL: c.ImageURL, MetaTitle: c.MetaTitle, MetaDescription: c.MetaDescription,
 		IsFeatured: c.IsFeatured, OrderIndex: c.OrderIndex,
@@ -74,13 +74,13 @@ func toCategoryRefResponse(c domain.CategoryRef, staff bool) categoryRefResponse
 	}
 }
 
-func toProjectTypeResponse(pt *domain.ProjectTypeWithCategories, staff bool) projectTypeResponse {
-	categories := make([]categoryRefResponse, len(pt.Categories))
+func NewProjectTypeView(pt *domain.ProjectTypeWithCategories, staff bool) ProjectTypeView {
+	categories := make([]CategoryRefView, len(pt.Categories))
 	for i, c := range pt.Categories {
-		categories[i] = toCategoryRefResponse(c, staff)
+		categories[i] = newCategoryRefView(c, staff)
 	}
 
-	return projectTypeResponse{
+	return ProjectTypeView{
 		ID:              pt.ID(),
 		Name:            pt.Name(),
 		Slug:            pt.Slug(),
@@ -97,22 +97,19 @@ func toProjectTypeResponse(pt *domain.ProjectTypeWithCategories, staff bool) pro
 	}
 }
 
-func toProjectTypeResponseList(projectTypes []*domain.ProjectTypeWithCategories, staff bool) []projectTypeResponse {
-	result := make([]projectTypeResponse, len(projectTypes))
+func NewProjectTypeViews(projectTypes []*domain.ProjectTypeWithCategories, staff bool) []ProjectTypeView {
+	result := make([]ProjectTypeView, len(projectTypes))
 	for i, pt := range projectTypes {
-		result[i] = toProjectTypeResponse(pt, staff)
+		result[i] = NewProjectTypeView(pt, staff)
 	}
 	return result
 }
 
-// toBareProjectTypeResponse renders a plain *domain.ProjectType (no
-// categories join) — used by Create/Update, which don't re-fetch the joined
-// shape.
-func toBareProjectTypeResponse(pt *domain.ProjectType) projectTypeResponse {
-	return toProjectTypeResponse(&domain.ProjectTypeWithCategories{ProjectType: pt}, true)
+func newBareProjectTypeView(pt *domain.ProjectType) ProjectTypeView {
+	return NewProjectTypeView(&domain.ProjectTypeWithCategories{ProjectType: pt}, true)
 }
 
-type createProjectTypeRequest struct {
+type CreateProjectTypeRequest struct {
 	Name            string          `json:"name"`
 	Slug            string          `json:"slug"`
 	Image           *string         `json:"image"`
@@ -124,7 +121,7 @@ type createProjectTypeRequest struct {
 	CategoryIDs     []string        `json:"category_ids"`
 }
 
-type updateProjectTypeRequest struct {
+type UpdateProjectTypeRequest struct {
 	Name            *string         `json:"name"`
 	Slug            *string         `json:"slug"`
 	Image           *string         `json:"image"`
@@ -134,4 +131,33 @@ type updateProjectTypeRequest struct {
 	OrderIndex      *int            `json:"order_index"`
 	Content         json.RawMessage `json:"content"`
 	CategoryIDs     *[]string       `json:"category_ids"`
+}
+
+func toCreateProjectTypeInput(req CreateProjectTypeRequest) domain.CreateProjectTypeInput {
+	return domain.CreateProjectTypeInput{
+		Name:            req.Name,
+		Slug:            req.Slug,
+		Image:           req.Image,
+		MetaTitle:       req.MetaTitle,
+		MetaDescription: req.MetaDescription,
+		IsFeatured:      req.IsFeatured,
+		OrderIndex:      req.OrderIndex,
+		Content:         req.Content,
+		CategoryIDs:     req.CategoryIDs,
+	}
+}
+
+func toUpdateProjectTypeInput(id string, req UpdateProjectTypeRequest) domain.UpdateProjectTypeInput {
+	return domain.UpdateProjectTypeInput{
+		ID:              id,
+		Name:            req.Name,
+		Slug:            req.Slug,
+		Image:           req.Image,
+		MetaTitle:       req.MetaTitle,
+		MetaDescription: req.MetaDescription,
+		IsFeatured:      req.IsFeatured,
+		OrderIndex:      req.OrderIndex,
+		Content:         req.Content,
+		CategoryIDs:     req.CategoryIDs,
+	}
 }

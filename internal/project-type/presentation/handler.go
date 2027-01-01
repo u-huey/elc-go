@@ -1,11 +1,12 @@
 package presentation
 
 import (
+	"net/http"
+	"strconv"
+
 	changesapplication "github.com/u-huey/elc-go/internal/changes/application"
 	changes "github.com/u-huey/elc-go/internal/changes/domain"
 	changespresentation "github.com/u-huey/elc-go/internal/changes/presentation"
-	"net/http"
-	"strconv"
 
 	"github.com/go-chi/chi/v5"
 
@@ -60,7 +61,7 @@ func (h *ProjectTypeHandler) List(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	httpserver.WriteJSON(w, http.StatusOK, toProjectTypeResponseList(projectTypes, httpserver.HasRole(r, authdomain.CanWriteContent)))
+	httpserver.WriteJSON(w, http.StatusOK, application.NewProjectTypeViews(projectTypes, httpserver.HasRole(r, authdomain.CanWriteContent)))
 }
 
 func (h *ProjectTypeHandler) Count(w http.ResponseWriter, r *http.Request) {
@@ -92,7 +93,7 @@ func (h *ProjectTypeHandler) GetByID(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	httpserver.WriteJSON(w, http.StatusOK, toProjectTypeResponse(pt, httpserver.HasRole(r, authdomain.CanWriteContent)))
+	httpserver.WriteJSON(w, http.StatusOK, application.NewProjectTypeView(pt, httpserver.HasRole(r, authdomain.CanWriteContent)))
 }
 
 func (h *ProjectTypeHandler) Create(w http.ResponseWriter, r *http.Request) {
@@ -105,33 +106,4 @@ func (h *ProjectTypeHandler) Update(w http.ResponseWriter, r *http.Request) {
 
 func (h *ProjectTypeHandler) Delete(w http.ResponseWriter, r *http.Request) {
 	changespresentation.Submit(w, r, h.changes, ProjectTypeEntity, changes.ActionDelete, chi.URLParam(r, "id"), nil)
-}
-
-func toCreateProjectTypeInput(req createProjectTypeRequest) domain.CreateProjectTypeInput {
-	return domain.CreateProjectTypeInput{
-		Name:            req.Name,
-		Slug:            req.Slug,
-		Image:           req.Image,
-		MetaTitle:       req.MetaTitle,
-		MetaDescription: req.MetaDescription,
-		IsFeatured:      req.IsFeatured,
-		OrderIndex:      req.OrderIndex,
-		Content:         req.Content,
-		CategoryIDs:     req.CategoryIDs,
-	}
-}
-
-func toUpdateProjectTypeInput(id string, req updateProjectTypeRequest) domain.UpdateProjectTypeInput {
-	return domain.UpdateProjectTypeInput{
-		ID:              id,
-		Name:            req.Name,
-		Slug:            req.Slug,
-		Image:           req.Image,
-		MetaTitle:       req.MetaTitle,
-		MetaDescription: req.MetaDescription,
-		IsFeatured:      req.IsFeatured,
-		OrderIndex:      req.OrderIndex,
-		Content:         req.Content,
-		CategoryIDs:     req.CategoryIDs,
-	}
 }
