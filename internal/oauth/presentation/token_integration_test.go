@@ -171,3 +171,20 @@ func TestRefreshRejects(t *testing.T) {
 		t.Fatalf("access token used as refresh token: %+v", got)
 	}
 }
+
+func TestLosingAccessKillsUnusedCodeForGood(t *testing.T) {
+	for name, change := range map[string][2]string{
+		"disabled": {"UPDATE users SET status = 'disabled' WHERE id = $1", "UPDATE users SET status = 'active' WHERE id = $1"},
+		"demoted":  {"UPDATE users SET role = 'member' WHERE id = $1", "UPDATE users SET role = 'user' WHERE id = $1"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := newFlow(t)
+			code := f.approvedCode()
+			f.exec(change[0], f.userID)
+			f.exec(change[1], f.userID)
+			if got := f.exchange(code, nil); got.Error != "invalid_grant" {
+				t.Fatalf("code survived: %+v", got)
+			}
+		})
+	}
+}

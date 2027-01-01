@@ -28,6 +28,10 @@ func (r *Repository) InTx(ctx context.Context, fn func(domain.TokenRepository) e
 }
 
 func (r *Repository) LockCode(ctx context.Context, codeHash string) (*domain.IssuedCode, error) {
+	if _, err := r.q.Exec(ctx, `SELECT 1 FROM users
+		WHERE id = (SELECT user_id FROM mcp_auth_requests WHERE code_hash = $1) FOR SHARE`, codeHash); err != nil {
+		return nil, fmt.Errorf("oauth lock account of code: %w", err)
+	}
 	var c domain.IssuedCode
 	err := r.q.QueryRow(ctx, `
 		SELECT client_id, redirect_uri, scopes, code_challenge, user_id, COALESCE(grant_id::text, ''),
