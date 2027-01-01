@@ -9,3 +9,7 @@ type Repository interface {
 	IdentityByAccessToken(ctx context.Context, tokenHash string) (*Identity, error)
 	AddAudit(ctx context.Context, entry AuditEntry) error
 }
+
+type ClientRepository interface {
+	AddRegisteredClient(ctx context.Context, client Client, maxUnused int) (added bool, err error)
+}
