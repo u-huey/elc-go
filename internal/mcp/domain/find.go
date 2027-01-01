@@ -7,7 +7,10 @@ import (
 	"github.com/u-huey/elc-go/internal/platform/apperr"
 )
 
-const maxFound = 20
+const (
+	maxFound     = 20
+	defaultFound = 10
+)
 
 var (
 	ContentTypes = []string{
@@ -33,7 +36,7 @@ type Found struct {
 func (f FindFilter) Checked() (FindFilter, error) {
 	f.Query = strings.TrimSpace(f.Query)
 	if f.Limit == 0 {
-		f.Limit = maxFound
+		f.Limit = defaultFound
 	}
 	switch {
 	case !slices.Contains(ContentTypes, f.Type):
