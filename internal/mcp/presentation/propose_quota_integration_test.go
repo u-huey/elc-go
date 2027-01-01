@@ -68,7 +68,7 @@ func (d desk) limits(who author) string {
 
 const startOfToday = "date_trunc('day', now(), 'Asia/Ho_Chi_Minh')"
 
-func TestFiftyProposalsPerDayEvenInParallel(t *testing.T) {
+func TestFiftyProposalsPerDay(t *testing.T) {
 	d := startDesk(t)
 	writer, other := d.hire("admin"), d.hire("admin")
 	d.seedRequests(writer, 48, "mcp", "withdrawn", startOfToday)
