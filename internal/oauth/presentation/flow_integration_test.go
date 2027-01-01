@@ -46,6 +46,11 @@ func (userIDAsToken) Verify(token string) (httpserver.Claims, error) {
 
 func newFlow(t *testing.T) *flow {
 	t.Helper()
+	return newFlowWith(t, false)
+}
+
+func newFlowWith(t *testing.T, writes bool) *flow {
+	t.Helper()
 	ctx := context.Background()
 	pool, err := db.New(ctx, os.Getenv("DATABASE_URL"))
 	if err != nil {
@@ -67,8 +72,13 @@ func newFlow(t *testing.T) *flow {
 		('client-1', 'dcr', 'Claude Code', ARRAY['http://localhost/callback']),
 		('client-2', 'dcr', 'App khác', ARRAY['http://localhost/callback'])`)
 
-	config := application.Config{PublicURL: issuer, AppURL: "https://example.com"}
-	repo := infrastructure.NewRepository(tx)
+	f.serve(writes)
+	return f
+}
+
+func (f *flow) serve(writes bool) {
+	config := application.Config{PublicURL: issuer, AppURL: "https://example.com", WritesEnabled: writes}
+	repo := infrastructure.NewRepository(f.tx)
 	clients := application.NewClients(repo, infrastructure.NewDocumentFetcher())
 	authorize := application.NewAuthorize(config, clients, repo)
 	consent := application.NewConsent(config, repo)
@@ -77,7 +87,6 @@ func newFlow(t *testing.T) *flow {
 	RegisterConsentRoutes(router, NewConsentHandler(consent), userIDAsToken{})
 	RegisterConnectionRoutes(router, NewConnectionHandler(application.NewConnections(repo)), userIDAsToken{})
 	f.server = router
-	return f
 }
 
 func (f *flow) exec(query string, args ...any) {
@@ -105,7 +114,12 @@ func (f *flow) authorize(change map[string]string) *httptest.ResponseRecorder {
 
 func (f *flow) requestID() string {
 	f.t.Helper()
-	w := f.authorize(nil)
+	return f.requestIDFor("elc.read")
+}
+
+func (f *flow) requestIDFor(scope string) string {
+	f.t.Helper()
+	w := f.authorize(map[string]string{"scope": scope})
 	id, ok := strings.CutPrefix(w.Header().Get("Location"), "https://example.com/admin/ket-noi?request=")
 	if w.Code != http.StatusFound || !ok {
 		f.t.Fatalf("authorize: status %d, location %q, body %s", w.Code, w.Header().Get("Location"), w.Body)
@@ -115,7 +129,12 @@ func (f *flow) requestID() string {
 
 func (f *flow) admin(method, path, token string) (status int, body map[string]any) {
 	f.t.Helper()
-	r := httptest.NewRequest(method, "/admin/mcp/requests/"+path, nil)
+	return f.adminWith(method, path, token, "")
+}
+
+func (f *flow) adminWith(method, path, token, sent string) (status int, body map[string]any) {
+	f.t.Helper()
+	r := httptest.NewRequest(method, "/admin/mcp/requests/"+path, strings.NewReader(sent))
 	r.Header.Set("Authorization", "Bearer "+token)
 	w := httptest.NewRecorder()
 	f.server.ServeHTTP(w, r)

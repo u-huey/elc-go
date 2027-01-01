@@ -2,6 +2,7 @@ package application
 
 import (
 	"context"
+	"slices"
 
 	authdomain "github.com/u-huey/elc-go/internal/auth/domain"
 	"github.com/u-huey/elc-go/internal/oauth/domain"
@@ -31,15 +32,23 @@ func (c *Consent) Pending(ctx context.Context, id, userID string) (domain.Pendin
 	return *request, nil
 }
 
-func (c *Consent) Approve(ctx context.Context, id, userID string) (redirectURL string, err error) {
-	if err := requireStaff(ctx, c.repo, userID); err != nil {
+func (c *Consent) Approve(ctx context.Context, id, userID string, allowWrite bool) (redirectURL string, err error) {
+	pending, err := c.Pending(ctx, id, userID)
+	if err != nil {
 		return "", err
+	}
+	granted := []string{domain.ReadScope}
+	if allowWrite {
+		if !c.config.WritesEnabled || !slices.Contains(pending.Scopes, domain.WriteScope) {
+			return "", apperr.NewValidationError("write access is not available for this request", nil)
+		}
+		granted = append(granted, domain.WriteScope)
 	}
 	code, codeHash, err := authdomain.GenerateSecureToken()
 	if err != nil {
 		return "", err
 	}
-	request, err := c.repo.ApproveRequest(ctx, id, userID, codeHash, domain.CodeTTL)
+	request, err := c.repo.ApproveRequest(ctx, id, userID, granted, codeHash, domain.CodeTTL)
 	return c.answer(request, err, map[string]string{"code": code})
 }
 
