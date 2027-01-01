@@ -31,6 +31,9 @@ func (s *Service) Submit(ctx context.Context, in SubmitInput) (*domain.Change, e
 	if in.EntityID, err = s.targetID(ctx, in); err != nil {
 		return nil, err
 	}
+	if err := s.refuseOverwrite(ctx, in); err != nil {
+		return nil, err
+	}
 	before, title, err := s.dryRun(ctx, in.EntityType, in.Action, in.EntityID, in.Payload)
 	if err != nil {
 		return nil, err
@@ -91,6 +94,17 @@ func (s *Service) targetID(ctx context.Context, in SubmitInput) (string, error) 
 		return revived, err
 	}
 	return uuid.NewString(), nil
+}
+
+func (s *Service) refuseOverwrite(ctx context.Context, in SubmitInput) error {
+	if in.Via != domain.ViaMCP || in.Action != domain.ActionCreate {
+		return nil
+	}
+	deleted, err := s.revived(ctx, in.EntityType, in.Payload)
+	if err != nil || deleted == "" {
+		return err
+	}
+	return domain.OverwritesDeleted(deleted)
 }
 
 func (s *Service) lockOpen(ctx context.Context, repo domain.Repository, q db.Querier, in SubmitInput) (*domain.Change, error) {

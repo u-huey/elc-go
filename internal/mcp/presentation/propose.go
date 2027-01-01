@@ -35,7 +35,6 @@ type proposeOutput struct {
 	EntityID  string   `json:"entity_id"`
 	Changed   []string `json:"changed,omitempty"`
 	ReviewURL string   `json:"review_url"`
-	Revives   bool     `json:"revives,omitempty"`
 }
 
 func proposeTool(proposer application.Proposer, appURL string) Tool {
@@ -54,7 +53,7 @@ func proposeTool(proposer application.Proposer, appURL string) Tool {
 func proposedOutput(c *changes.Change, appURL string) (proposeOutput, error) {
 	out := proposeOutput{
 		ChangeID: c.ID, Version: c.Version, Status: string(c.Status), EntityID: c.EntityID,
-		ReviewURL: appURL + "/admin/changes/" + c.ID, Revives: c.Action == changes.ActionCreate && len(c.Before) > 0,
+		ReviewURL: appURL + "/admin/changes/" + c.ID,
 	}
 	if len(c.Payload) == 0 {
 		return out, nil
