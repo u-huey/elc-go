@@ -97,9 +97,12 @@ func (s *Service) checkBase(ctx context.Context, q db.Querier, in SubmitInput, b
 }
 
 func (g Guard) checkExpected(current json.RawMessage) error {
+	changedAt, err := domain.LastChangedAt(current)
+	if err != nil {
+		return err
+	}
 	var base struct {
-		UpdatedAt *time.Time `json:"updated_at"`
-		Items     []struct {
+		Items []struct {
 			ID string `json:"id"`
 		} `json:"items"`
 		Drafts json.RawMessage `json:"drafts"`
@@ -109,10 +112,10 @@ func (g Guard) checkExpected(current json.RawMessage) error {
 	}
 	var same bool
 	switch {
-	case base.UpdatedAt != nil && g.ExpectedUpdatedAt.IsZero():
+	case changedAt != nil && g.ExpectedUpdatedAt.IsZero():
 		return apperr.NewValidationError("cần expected_updated_at", nil)
-	case base.UpdatedAt != nil:
-		same = base.UpdatedAt.Equal(g.ExpectedUpdatedAt)
+	case changedAt != nil:
+		same = changedAt.Equal(g.ExpectedUpdatedAt)
 	case base.Items != nil && len(g.ExpectedIDs) == 0:
 		return apperr.NewValidationError("cần expected_ids", nil)
 	case base.Items != nil:

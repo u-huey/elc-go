@@ -135,7 +135,8 @@ var getSources = map[string]string{
 	"redirect": redirectDetails,
 	"url": `
 		SELECT x.path AS id, ` + nothingElse + `,
-			jsonb_build_object('note', x.note, 'keep_gone', x.keep_gone) AS details
+			jsonb_build_object('updated_at', to_char(x.changed_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'),
+				'note', x.note, 'keep_gone', x.keep_gone) AS details
 		FROM urls x`,
 	"lead": `SELECT x.id::text AS id, ` + nothingElse + `, '{}'::jsonb AS details FROM inquiries x`,
 }

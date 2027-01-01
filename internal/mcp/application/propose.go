@@ -38,9 +38,9 @@ func (p Proposer) Propose(ctx context.Context, actor, role string, in Proposal) 
 	if err != nil {
 		return nil, err
 	}
-	in.ID, in.ChangeID, in.Fields = strings.ToLower(in.ID), strings.ToLower(in.ChangeID), domain.NormalizeIDs(in.Type, in.Fields)
+	in.ChangeID, in.Fields = strings.ToLower(in.ChangeID), domain.NormalizeIDs(in.Type, in.Fields)
 	submit := changesapplication.SubmitInput{
-		EntityType: rule.Entity, EntityID: in.ID, Action: rule.Action, Actor: actor, Via: changes.ViaMCP,
+		EntityType: rule.Entity, EntityID: domain.EntityID(in.Type, in.ID), Action: rule.Action, Actor: actor, Via: changes.ViaMCP,
 		Guard: &changesapplication.Guard{ChangeID: in.ChangeID, Version: in.Version, ExpectedUpdatedAt: readAt},
 	}
 	from, err := p.start(ctx, rule, submit)
@@ -79,6 +79,9 @@ func (p Proposer) start(ctx context.Context, rule domain.WriteRule, submit chang
 }
 
 func (p Proposer) payload(ctx context.Context, rule domain.WriteRule, in Proposal, from startingPoint, guard *changesapplication.Guard) (payload json.RawMessage, err error) {
+	if in.Type == domain.URLType {
+		return urlDecision(in, from)
+	}
 	if in.Type == domain.TypeRelease {
 		return newRelease(in, from, guard)
 	}
@@ -101,13 +104,11 @@ func (p Proposer) payload(ctx context.Context, rule domain.WriteRule, in Proposa
 }
 
 func checkReadAt(current json.RawMessage, readAt time.Time) error {
-	var item struct {
-		UpdatedAt time.Time `json:"updated_at"`
-	}
-	if err := json.Unmarshal(current, &item); err != nil {
+	changedAt, err := changes.LastChangedAt(current)
+	if err != nil {
 		return err
 	}
-	if !item.UpdatedAt.Equal(readAt) {
+	if changedAt == nil || !changedAt.Equal(readAt) {
 		return changes.ErrStaleBase
 	}
 	return nil

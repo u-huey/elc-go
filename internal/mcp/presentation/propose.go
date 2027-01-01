@@ -20,7 +20,7 @@ const proposeDescription = "Gửi một đề xuất đổi một mục. Web ch�
 type proposeInput struct {
 	Type              string            `json:"type" jsonschema:"loại nội dung, xem describe"`
 	Action            string            `json:"action" jsonschema:"xem describe"`
-	ID                string            `json:"id,omitempty" jsonschema:"id của mục; không gửi khi create; reorder thì là id của mục chứa câu hỏi"`
+	ID                string            `json:"id,omitempty" jsonschema:"id của mục; không gửi khi create; reorder thì là id của mục chứa câu hỏi; url thì là đường dẫn, chép nguyên id từ find"`
 	Fields            map[string]any    `json:"fields,omitempty" jsonschema:"các trường cần đổi, theo describe"`
 	Body              string            `json:"body,omitempty" jsonschema:"chỉ khi create: cả bài bằng Markdown, tối đa 60.000 ký tự"`
 	BodyEdits         []domain.BodyEdit `json:"body_edits,omitempty" jsonschema:"khi update, hoặc sửa yêu cầu create đang mở (index lấy từ changes include body). op: replace, insert_after (index -1 là đầu bài), delete; index là số get trả, tính trên bài gốc; không sửa khối locked"`
@@ -91,8 +91,8 @@ func proposedOutput(c *changes.Change, appURL string) (proposeOutput, error) {
 
 func askedRef(in proposeInput) ChangeRef {
 	ref := ChangeRef{EntityType: domain.WriteEntity(in.Type, in.Action)}
-	if domain.IsID(in.ID) {
-		ref.EntityID = in.ID
+	if domain.IsItemID(in.Type, in.ID) {
+		ref.EntityID = domain.EntityID(in.Type, in.ID)
 	}
 	if domain.IsID(in.ChangeID) {
 		ref.ChangeID = in.ChangeID

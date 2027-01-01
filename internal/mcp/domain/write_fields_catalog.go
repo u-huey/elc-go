@@ -60,6 +60,7 @@ var typeNotes = map[string]string{
 	"project_type": "Không có bản nháp: duyệt tạo là hiện ngay. delete làm mọi dự án thuộc loại này mất loại công trình; tạo lại loại không gắn lại, và không có restore.",
 	"branch":       "delete là mất hẳn: confirm_name phải gõ lại đúng name; muốn ẩn tạm thì tắt is_published.",
 	"contact":      "delete là mất hẳn: confirm_name phải gõ lại đúng value; muốn ẩn tạm thì tắt is_active.",
+	URLType:        urlNote,
 	TypeRedirect:   "Lưu ngay vào nháp chung: chưa có hiệu lực, chưa ai duyệt, phải đưa lên bằng redirect_release. Xoá hoặc tắt chuyển hướng thì đường dẫn cũ thành 410 nếu không còn nội dung nào ở đó. Bỏ dòng nháp, khôi phục phiên bản chỉ làm trên trang quản trị.",
 	TypeRelease:    "Đưa lên toàn bộ nháp, gồm cả dòng của người khác: đọc hết drafts và nói với người dùng trước khi gửi. Id cố định, lấy từ find type redirect_release. Sửa yêu cầu đang mở chỉ đổi được note.",
 }

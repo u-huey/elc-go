@@ -108,7 +108,7 @@ func findRedirectRow(ctx context.Context, store redirect.ReleaseStore, in Redire
 		return row, err
 	}
 	for i, d := range drafts {
-		if d.FromPath == row.path || row.path == "" && redirect.URLDecisionID(d.FromPath) == in.ID {
+		if d.FromPath == row.path || row.path == "" && redirectdomain.URLDecisionID(d.FromPath) == in.ID {
 			row.draft = &drafts[i]
 		}
 	}
@@ -124,7 +124,7 @@ func (r redirectRow) id() string {
 	if r.live != nil {
 		return r.live.ID()
 	}
-	return redirect.URLDecisionID(r.path)
+	return redirectdomain.URLDecisionID(r.path)
 }
 
 func (r redirectRow) check(ctx context.Context, q db.Querier, actor string, in RedirectEdit) error {

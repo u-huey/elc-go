@@ -87,6 +87,7 @@ func startDesk(t *testing.T) desk {
 	service.Register(projecttypepresentation.ProjectTypeEntity, projecttypepresentation.ProjectTypeChanges{Repo: projecttypepresentation.NewProjectTypeStore})
 	service.Register(branchpresentation.BranchEntity, branchpresentation.BranchChanges{Repo: branchpresentation.NewBranchStore})
 	service.Register(contactpresentation.ContactEntity, contactpresentation.ContactChanges{Repo: contactpresentation.NewContactStore})
+	service.Register(redirectpresentation.URLDecisionEntity, redirectpresentation.URLDecisionChanges{Repo: redirectpresentation.NewURLStore})
 	service.Register(redirectpresentation.ReleaseEntity, redirectpresentation.ReleaseChanges{Repo: redirectpresentation.NewReleaseStore})
 	registerProduct(service)
 	tools := append(presentation.Tools(g.pool, service),

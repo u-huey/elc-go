@@ -155,6 +155,7 @@ func TestRedirectReleaseNeedsTheDraftThatWasRead(t *testing.T) {
 	sent := d.propose(writer, fresh)
 	d.refuse(writer, "propose", "OPEN_EXISTS", fresh)
 	d.refuse(writer, "propose", "NO_CHANGE", with(fresh, editing(sent, nil)))
+	d.refuse(writer, "propose", "VALIDATION_ERROR", with(fresh, editing(sent, map[string]any{"fields": map[string]any{"note": "hai"}})))
 	edited := d.propose(writer, with(d.releaseNow(writer, map[string]any{"note": "hai"}), editing(sent, nil)))
 	d.exec(t, "UPDATE redirect_drafts SET note = 'sửa trên admin' WHERE drafted_by = $1", other.userID)
 	for _, args := range []map[string]any{d.releaseNow(writer, map[string]any{"note": "ba"}), with(fresh, map[string]any{"fields": with(fresh["fields"].(map[string]any), map[string]any{"note": "ba"})})} {
