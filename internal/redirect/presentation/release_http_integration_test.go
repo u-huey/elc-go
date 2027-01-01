@@ -107,7 +107,7 @@ func TestRedirectAPIDraftPreviewPublish(t *testing.T) {
 	if s := urlState(); s != "none" {
 		t.Fatalf("POST changed urls: %s", s)
 	}
-	if got := call("GET", "/admin/redirects/draft", "", http.StatusOK)["items"].([]any); len(got) != 1 {
+	if got := call("GET", "/admin/redirects/draft", "", http.StatusOK)["items"].([]any); len(got) != 1 || got[0].(map[string]any)["via"] != "admin" {
 		t.Fatalf("draft = %v", got)
 	}
 	if p := call("POST", "/admin/redirects/draft/preview", "", http.StatusOK); p["committed"] != false || len(p["changes"].([]any)) != 1 {

@@ -25,7 +25,7 @@ const releaseLock = `SELECT pg_advisory_xact_lock(hashtext('elc_redirect_release
 const draftColumns = `from_path, action, to_path, is_active, note, restored_from, drafted_by, drafted_at`
 
 func (r *PostgresRepository) ListDrafts(ctx context.Context) ([]domain.Draft, error) {
-	rows, err := r.db.Query(ctx, `SELECT `+draftColumns+` FROM redirect_drafts ORDER BY drafted_at, from_path`)
+	rows, err := r.db.Query(ctx, `SELECT `+draftColumns+`, via FROM redirect_drafts ORDER BY drafted_at, from_path`)
 	if err != nil {
 		return nil, fmt.Errorf("redirect drafts list: %w", err)
 	}
@@ -34,7 +34,7 @@ func (r *PostgresRepository) ListDrafts(ctx context.Context) ([]domain.Draft, er
 	for rows.Next() {
 		var d domain.Draft
 		var action string
-		if err := rows.Scan(&d.FromPath, &action, &d.ToPath, &d.IsActive, &d.Note, &d.RestoredFrom, &d.DraftedBy, &d.DraftedAt); err != nil {
+		if err := rows.Scan(&d.FromPath, &action, &d.ToPath, &d.IsActive, &d.Note, &d.RestoredFrom, &d.DraftedBy, &d.DraftedAt, &d.Via); err != nil {
 			return nil, fmt.Errorf("redirect drafts scan: %w", err)
 		}
 		d.Action = domain.DraftAction(action)
@@ -48,8 +48,8 @@ func (r *PostgresRepository) PutDraft(ctx context.Context, d *domain.Draft) erro
 		ON CONFLICT (from_path) DO UPDATE SET authors = array_append(array_remove(d.authors, $7::text), $7::text), action = EXCLUDED.action, to_path = EXCLUDED.to_path,
 			is_active = EXCLUDED.is_active, note = EXCLUDED.note, restored_from = EXCLUDED.restored_from,
 			drafted_by = EXCLUDED.drafted_by, drafted_at = now()
-		RETURNING drafted_at`,
-		d.FromPath, string(d.Action), d.ToPath, d.IsActive, d.Note, d.RestoredFrom, d.DraftedBy).Scan(&d.DraftedAt)
+		RETURNING drafted_at, via`,
+		d.FromPath, string(d.Action), d.ToPath, d.IsActive, d.Note, d.RestoredFrom, d.DraftedBy).Scan(&d.DraftedAt, &d.Via)
 	if err != nil {
 		return fmt.Errorf("redirect drafts put: %w", err)
 	}
