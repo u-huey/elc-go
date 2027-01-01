@@ -3,6 +3,7 @@ package domain
 import (
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/u-huey/elc-go/internal/platform/apperr"
 )
@@ -73,7 +74,7 @@ func TestContact_Href(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			// RehydrateContact bypasses validation, so it can build edge cases
 			// (like an empty value) that NewContact would reject outright.
-			contact := RehydrateContact("id-1", tt.contactType, nil, tt.value, true, 0)
+			contact := RehydrateContact("id-1", tt.contactType, nil, tt.value, true, 0, time.Time{})
 
 			if got := contact.Href(); got != tt.want {
 				t.Errorf("Href() = %q, want %q", got, tt.want)
@@ -96,7 +97,7 @@ func TestContact_IsExternal(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			contact := RehydrateContact("id-1", tt.contactType, nil, tt.value, true, 0)
+			contact := RehydrateContact("id-1", tt.contactType, nil, tt.value, true, 0, time.Time{})
 
 			if got := contact.IsExternal(); got != tt.want {
 				t.Errorf("IsExternal() = %v, want %v", got, tt.want)
@@ -106,7 +107,7 @@ func TestContact_IsExternal(t *testing.T) {
 }
 
 func TestContact_UpdateValue(t *testing.T) {
-	contact := RehydrateContact("id-1", "phone", nil, "0901234567", true, 0)
+	contact := RehydrateContact("id-1", "phone", nil, "0901234567", true, 0, time.Time{})
 
 	if err := contact.UpdateValue("0909999999"); err != nil {
 		t.Fatalf("expected no error, got %v", err)
