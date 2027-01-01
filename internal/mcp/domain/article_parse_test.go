@@ -3,6 +3,7 @@ package domain
 import (
 	"encoding/json"
 	"reflect"
+	"strings"
 	"testing"
 )
 
@@ -55,6 +56,7 @@ func TestParseMarkdownRefuses(t *testing.T) {
 		"image in link":       "[![a](/a.webp)](/b)",
 		"list starts heading": "- ## a",
 		"extra table cell":    "| a | b |\n| --- | --- |\n| 1 | 2 | 3 |",
+		"huge table":          strings.Repeat("|a", 200) + "\n" + strings.Repeat("|-", 200) + strings.Repeat("\n|a", 200),
 		"centred table":       "| a |\n| :-: |\n| 1 |",
 	} {
 		if got, err := parseMarkdown(markdown); err == nil {

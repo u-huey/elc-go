@@ -83,6 +83,7 @@ func (w *markdownWriter) block(n articleNode) string {
 	case "bulletList":
 		return w.list(n, func(int) string { return "- " })
 	case "orderedList":
+		w.allowAttrs(n.Attrs, map[string]any{"start": float64(listStart(n))})
 		return w.list(n, func(i int) string { return fmt.Sprintf("%d. ", listStart(n)+i) })
 	case "blockquote":
 		return prefixLines(w.blocks(n.Content, "\n\n"), "> ", "> ")
@@ -250,6 +251,7 @@ func (w *markdownWriter) text(n articleNode) string {
 	if link, ok := marks["link"]; ok {
 		href, _ := link.Attrs["href"].(string)
 		core = "[" + core + "](" + linkTarget(href) + ")"
+		w.lossy = w.lossy || !isPlainLink(link.Attrs)
 	}
 	for name, mark := range marks {
 		switch name {
@@ -276,6 +278,25 @@ func listStart(n articleNode) int {
 		return int(start)
 	}
 	return 1
+}
+
+var editorLinkAttrs = map[string]any{
+	"target": "_blank",
+	"rel":    "noopener noreferrer nofollow",
+	"class":  "font-medium cursor-pointer",
+	"title":  "",
+}
+
+func isPlainLink(attrs map[string]any) bool {
+	for name, value := range attrs {
+		if name == "href" || value == nil {
+			continue
+		}
+		if plain, known := editorLinkAttrs[name]; !known || value != plain {
+			return false
+		}
+	}
+	return true
 }
 
 func headingLevel(value any) int {
