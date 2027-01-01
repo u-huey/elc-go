@@ -15,6 +15,7 @@ import (
 )
 
 type savedClients struct {
+	domain.ClientRepository
 	full  bool
 	saved []domain.Client
 }
@@ -29,7 +30,7 @@ func (s *savedClients) AddRegisteredClient(_ context.Context, client domain.Clie
 
 func newServer(repo *savedClients) http.Handler {
 	r := chi.NewRouter()
-	RegisterRoutes(r, NewHandler(application.Config{PublicURL: "https://mcp.example.com"}, application.NewClients(repo)))
+	RegisterRoutes(r, NewHandler(application.Config{PublicURL: "https://mcp.example.com"}, application.NewClients(repo, nil)))
 	return r
 }
 
