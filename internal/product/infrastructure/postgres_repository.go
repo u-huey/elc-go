@@ -200,7 +200,7 @@ func buildFilterConditionsFrom(filter domain.ProductFilter, exclude facetExclude
 				args = append(args, *bounds[1])
 			}
 			conditions = append(conditions, fmt.Sprintf(
-				"EXISTS (SELECT 1 FROM product_attribute_values pav JOIN attribute_definitions ad2 ON ad2.id = pav.attribute_definition_id WHERE pav.product_id = p.id AND pav.deleted_at IS NULL AND %s)",
+				"EXISTS (SELECT 1 FROM product_attribute_values pav JOIN attribute_definitions ad2 ON ad2.id = pav.attribute_definition_id AND ad2.deleted_at IS NULL WHERE pav.product_id = p.id AND pav.deleted_at IS NULL AND %s)",
 				strings.Join(rangeConds, " AND "),
 			))
 		}
