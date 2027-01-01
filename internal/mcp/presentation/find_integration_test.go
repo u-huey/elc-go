@@ -14,7 +14,7 @@ var seededNames = map[string]string{
 	"news": "Mcpdoc tin đã đăng", "page": "Mcpdoc trang", "service": "Mcpdoc dịch vụ", "project": "Mcpdoc dự án",
 	"project_type": "Mcpdoc loại công trình", "product": "Mcpdoc Máy lạnh Đại Kim", "product_line": "Mcpdoc dòng",
 	"brand": "Mcpdoc hãng", "category": "Mcpdoc danh mục", "group": "Mcpdoc nhóm", "attribute": "Mcpdoc công suất",
-	"hp_page": "Mcpdoc trang 2HP", "branch": "Mcpdoc chi nhánh", "contact": "Mcpdoc hotline", "faq": "Mcpdoc hỏi gì?",
+	"hp_page": "Mcpdoc trang 2HP", "catalog_page": "Trang Tất cả sản phẩm", "branch": "Mcpdoc chi nhánh", "contact": "Mcpdoc hotline", "faq": "Mcpdoc hỏi gì?",
 	"redirect": "/mcp-doc-cu",
 }
 

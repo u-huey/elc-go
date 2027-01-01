@@ -17,7 +17,7 @@ var heavySections = map[string][]string{
 	"project": {"body", "seo", "images", "faqs"}, "project_type": {"body", "seo", "images"},
 	"product": {"body", "seo", "images", "variants", "faqs"}, "brand": {"body", "seo", "images", "faqs"},
 	"category": {"body", "seo", "images", "faqs"}, "group": {"body", "seo", "images", "faqs"},
-	"hp_page": {"body", "seo", "images", "faqs"}, "branch": {"body", "seo", "images", "faqs"},
+	"hp_page": {"body", "seo", "images", "faqs"}, "catalog_page": {"body", "seo"}, "branch": {"body", "seo", "images", "faqs"},
 }
 
 func asJSON(value any) string {

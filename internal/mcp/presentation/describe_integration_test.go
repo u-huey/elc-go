@@ -22,24 +22,26 @@ func TestDescribeFollowsTheRole(t *testing.T) {
 	for role, want := range map[string]string{
 		"user": `{"limits":{"open_left":20,"writes_left_today":50},"types":[{"actions":["create","update","restore"],"type":"news"},{"actions":["create","update","restore"],"type":"page"},` +
 			`{"actions":["create","update","restore"],"type":"service"},{"actions":["create","update","reorder"],"type":"faq"},` +
-			`{"actions":["create","update","restore"],"type":"brand"},{"actions":["create","update","restore"],"type":"category"},{"actions":["create","update","restore"],"type":"group"},{"actions":["create","update","restore"],"type":"attribute"},{"actions":["create","update","restore","archive","unarchive"],"type":"product"}]}`,
+			`{"actions":["create","update","restore"],"type":"brand"},{"actions":["create","update","restore"],"type":"category"},{"actions":["create","update","restore"],"type":"group"},{"actions":["create","update","restore"],"type":"attribute"},` +
+			`{"actions":["create","update","restore"],"type":"product_line"},{"actions":["create","update","restore"],"type":"hp_page"},{"actions":["update"],"type":"catalog_page"},{"actions":["create","update","restore","archive","unarchive"],"type":"product"}]}`,
 		"admin": `{"limits":{"open_left":20,"writes_left_today":50},"types":[{"actions":["create","update","restore","delete"],"type":"news"},{"actions":["create","update","restore","delete"],"type":"page"},` +
 			`{"actions":["create","update","restore","delete"],"type":"service"},{"actions":["create","update","reorder","delete"],"type":"faq"},` +
-			`{"actions":["create","update","restore","delete"],"type":"brand"},{"actions":["create","update","restore","delete"],"type":"category"},{"actions":["create","update","restore","delete"],"type":"group"},{"actions":["create","update","restore","delete"],"type":"attribute"},{"actions":["create","update","restore","delete","archive","unarchive"],"type":"product"}]}`,
+			`{"actions":["create","update","restore","delete"],"type":"brand"},{"actions":["create","update","restore","delete"],"type":"category"},{"actions":["create","update","restore","delete"],"type":"group"},{"actions":["create","update","restore","delete"],"type":"attribute"},` +
+			`{"actions":["create","update","restore","delete"],"type":"product_line"},{"actions":["create","update","restore","delete"],"type":"hp_page"},{"actions":["update"],"type":"catalog_page"},{"actions":["create","update","restore","delete","archive","unarchive"],"type":"product"}]}`,
 	} {
 		session, _ := g.openWriter(t, role)
 		result, err := callWrite(session, "describe", nil)
 		if err != nil || asJSON(result.StructuredContent) != want {
 			t.Errorf("%s: %v\ngot  %s\nwant %s", role, err, asJSON(result.StructuredContent), want)
 		}
-		for _, contentType := range []string{"news", "page", "service", "faq", "brand", "category", "group", "attribute", "product"} {
+		for _, contentType := range []string{"news", "page", "service", "faq", "brand", "category", "group", "attribute", "product_line", "hp_page", "catalog_page", "product"} {
 			result, err := callWrite(session, "describe", map[string]any{"type": contentType})
 			if err != nil || result.IsError {
 				t.Fatalf("%s %s: %v %s", role, contentType, err, textOf(result))
 			}
 			out := asJSON(result.StructuredContent)
-			if strings.Contains(out, `"delete"`) != (role == "admin") || strings.Contains(out, "cost") ||
-				strings.Contains(out, `"body":true`) == (contentType == "faq" || contentType == "attribute") ||
+			if strings.Contains(out, `"delete"`) != (role == "admin" && contentType != "catalog_page") || strings.Contains(out, "cost") ||
+				strings.Contains(out, `"body":true`) == (contentType == "faq" || contentType == "attribute" || contentType == "product_line") ||
 				strings.Contains(out, "chu-de:chon-mua") != (contentType == "news" || contentType == "service" || contentType == "product") {
 				t.Errorf("%s %s: %s", role, contentType, out)
 			}

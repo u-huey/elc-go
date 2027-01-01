@@ -52,6 +52,10 @@ var typeNotes = map[string]string{
 	"product":   "Không có bản nháp: duyệt tạo là hiện ngay. archive là ngừng bán, trang vẫn còn; unarchive là mở bán lại. Danh mục có thông số is_required mà sản phẩm thiếu thì không lưu được.",
 	"category":  "delete gỡ danh mục khỏi loại công trình; restore không gắn lại. Muốn ẩn thì gửi is_hidden.",
 	"group":     "delete xoá luôn mọi danh mục trong nhóm; restore nhóm không đưa danh mục về. Muốn ẩn thì gửi is_hidden.",
+
+	"product_line": "Không có bản nháp: duyệt tạo là có hiệu lực ngay.",
+	"hp_page":      "Không có bản nháp: duyệt tạo là hiện ngay. Phải còn ít nhất một bộ lọc: attribute_code kèm attribute_values, category_ids hoặc brand_ids.",
+	"catalog_page": "Trang Tất cả sản phẩm, chỉ có một; id lấy từ find type catalog_page.",
 }
 
 func TypeNote(contentType string) string {

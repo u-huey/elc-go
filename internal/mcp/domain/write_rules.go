@@ -27,7 +27,7 @@ type WriteRule struct {
 }
 
 var (
-	WritableTypes = []string{"news", "page", "service", "faq", "brand", "category", "group", "attribute", "product"}
+	WritableTypes = []string{"news", "page", "service", "faq", "brand", "category", "group", "attribute", "product_line", "hp_page", "catalog_page", "product"}
 	writeRules    = map[string][]WriteRule{
 		"news":      contentRules("news"),
 		"page":      contentRules("page"),
@@ -36,9 +36,14 @@ var (
 		"category":  contentRules("category"),
 		"group":     contentRules("category_group"),
 		"attribute": contentRules("attribute_definition"),
+
+		"product_line": contentRules("product_line"),
+		"hp_page":      contentRules("hp_page"),
+		"catalog_page": catalogPageRules,
 		"product": append(contentRules("product"),
 			WriteRule{actionArchive, "product", changes.ActionArchive, authdomain.CanWriteContent},
 			WriteRule{actionUnarchive, "product", changes.ActionUnarchive, authdomain.CanWriteContent}),
+
 		"faq": {
 			{actionCreate, "faq", changes.ActionCreate, authdomain.CanWriteContent},
 			{actionUpdate, "faq", changes.ActionUpdate, authdomain.CanWriteContent},
