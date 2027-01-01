@@ -19,6 +19,7 @@ type SubmitInput struct {
 	Payload    json.RawMessage
 	Actor      string
 	Guard      *Guard
+	Via        domain.Via
 }
 
 func (s *Service) Submit(ctx context.Context, in SubmitInput) (*domain.Change, error) {
@@ -55,8 +56,8 @@ func (s *Service) Submit(ctx context.Context, in SubmitInput) (*domain.Change, e
 			}
 		}
 		c.Action, c.Payload, c.Before, c.Title = in.Action, in.Payload, before, title
-		c.Submit(in.Actor)
-		return save(ctx, repo, c, domain.Event{Name: event, Actor: in.Actor})
+		c.Submit(in.Actor, in.Via)
+		return save(ctx, repo, c, domain.Event{Name: event, Actor: in.Actor, Via: in.Via})
 	})
 	if err != nil {
 		return nil, err
@@ -143,7 +144,7 @@ func (s *Service) Edit(ctx context.Context, id, actor string, version int, paylo
 		if err := c.CheckAuthor(actor); err != nil {
 			return domain.Event{}, err
 		}
-		c.Submit(actor)
+		c.Submit(actor, domain.ViaAdmin)
 		return domain.Event{Name: "edited", Actor: actor}, nil
 	})
 }

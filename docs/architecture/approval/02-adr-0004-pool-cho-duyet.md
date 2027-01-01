@@ -16,6 +16,7 @@ Lưu trong admin là web đổi ngay, không ai xem lại.
 - Sản phẩm: duyệt tạo là đăng luôn (`published`), id chính là `entity_id`.
 - Bản gốc đổi: so `Snapshot` hiện tại với bản lưu lúc gửi (`before`).
 - Gửi có điều kiện (`SubmitInput.Guard`, cho MCP), kiểm trong transaction ghi yêu cầu: đã có yêu cầu mở của mình thì 409 `OPEN_EXISTS`, muốn sửa phải gửi đúng `change_id` và `version`. Trừ tạo mới, phải gửi `updated_at` đã đọc (`faq_order`: danh sách id đã đọc), lệch thì 409 `BASE_CHANGED`. Rút qua MCP kiểm `version`. REST không dùng các điều kiện này.
+- `via` (`admin` hoặc `mcp`) ở yêu cầu và từng sự kiện cho biết gửi từ đâu. Yêu cầu đã có lần gửi hay sửa qua MCP thì giữ `mcp`, kể cả khi sau đó sửa trên admin. Giá trị do code đặt, client không gửi được.
 
 ## Hệ quả
 - `Apply` chỉ được ghi vào database qua `db.Querier` được đưa: gọi ra ngoài (mail, R2) sẽ chạy cả lúc kiểm thử.

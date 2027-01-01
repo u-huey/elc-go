@@ -46,6 +46,7 @@ type Event struct {
 	Actor     string
 	ActorName string
 	Reason    string
+	Via       Via
 	At        time.Time
 }
 

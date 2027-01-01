@@ -122,7 +122,7 @@ func TestFAQOrderThroughPool(t *testing.T) {
 	if err != nil {
 		t.Fatalf("expected_ids: %v", err)
 	}
-	if _, err := p.svc.Withdraw(context.Background(), seen.ID, p.writer, seen.Version); err != nil {
+	if _, err := p.svc.Withdraw(context.Background(), seen.ID, p.writer, seen.Version, changes.ViaMCP); err != nil {
 		t.Fatal(err)
 	}
 	request := p.send("faq_order", changes.ActionUpdate, owner, body(b, a, c))

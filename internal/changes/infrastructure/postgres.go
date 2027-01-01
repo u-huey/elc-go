@@ -1,6 +1,7 @@
 package infrastructure
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -52,14 +53,14 @@ const selectChange = `SELECT c.id, c.entity_type, c.entity_id, c.action, c.title
 	c.status, c.version, c.authors::text[], c.requested_by, ` + userName + `, c.decided_by,
 	CASE WHEN c.status = 'rejected' THEN COALESCE((SELECT e.reason FROM content_change_events e
 		WHERE e.change_id = c.id AND e.event = 'rejected' ORDER BY e.id DESC LIMIT 1), '') ELSE '' END,
-	c.created_at, c.updated_at
+	c.via, c.created_at, c.updated_at
 	FROM content_changes c JOIN users u ON u.id = c.requested_by `
 
 func scanChange(row pgx.Row) (*domain.Change, error) {
 	var c domain.Change
 	err := row.Scan(&c.ID, &c.EntityType, &c.EntityID, &c.Action, &c.Title, &c.Payload, &c.Before,
 		&c.Status, &c.Version, &c.Authors, &c.RequestedBy, &c.RequestedByName, &c.DecidedBy,
-		&c.Reason, &c.CreatedAt, &c.UpdatedAt)
+		&c.Reason, &c.Via, &c.CreatedAt, &c.UpdatedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
@@ -87,17 +88,17 @@ func (r *repository) Save(ctx context.Context, c *domain.Change) error {
 	var row pgx.Row
 	if c.ID == "" {
 		row = r.q.QueryRow(ctx, `
-			INSERT INTO content_changes (entity_type, entity_id, action, title, payload, before, status, version, authors, requested_by)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::text[]::uuid[], $10)
+			INSERT INTO content_changes (entity_type, entity_id, action, title, payload, before, status, version, authors, requested_by, via)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::text[]::uuid[], $10, $11)
 			RETURNING id, created_at, updated_at, (SELECT `+userName+` FROM users u WHERE u.id = $10)`,
-			c.EntityType, c.EntityID, c.Action, c.Title, c.Payload, c.Before, c.Status, c.Version, c.Authors, c.RequestedBy)
+			c.EntityType, c.EntityID, c.Action, c.Title, c.Payload, c.Before, c.Status, c.Version, c.Authors, c.RequestedBy, c.Via)
 	} else {
 		row = r.q.QueryRow(ctx, `
 			UPDATE content_changes SET action = $2, title = $3, payload = $4, before = $5, status = $6,
-				version = $7, authors = $8::text[]::uuid[], decided_by = $9, entity_id = $10, updated_at = now()
+				version = $7, authors = $8::text[]::uuid[], decided_by = $9, entity_id = $10, via = $11, updated_at = now()
 			WHERE id = $1
 			RETURNING id, created_at, updated_at, (SELECT `+userName+` FROM users u WHERE u.id = requested_by)`,
-			c.ID, c.Action, c.Title, c.Payload, c.Before, c.Status, c.Version, c.Authors, c.DecidedBy, c.EntityID)
+			c.ID, c.Action, c.Title, c.Payload, c.Before, c.Status, c.Version, c.Authors, c.DecidedBy, c.EntityID, c.Via)
 	}
 	err := row.Scan(&c.ID, &c.CreatedAt, &c.UpdatedAt, &c.RequestedByName)
 	var pgErr *pgconn.PgError
@@ -111,8 +112,8 @@ func (r *repository) Save(ctx context.Context, c *domain.Change) error {
 }
 
 func (r *repository) AddEvent(ctx context.Context, changeID string, e domain.Event) error {
-	_, err := r.q.Exec(ctx, "INSERT INTO content_change_events (change_id, event, actor, reason) VALUES ($1, $2, $3, NULLIF($4, ''))",
-		changeID, e.Name, e.Actor, e.Reason)
+	_, err := r.q.Exec(ctx, "INSERT INTO content_change_events (change_id, event, actor, reason, via) VALUES ($1, $2, $3, NULLIF($4, ''), $5)",
+		changeID, e.Name, e.Actor, e.Reason, cmp.Or(e.Via, domain.ViaAdmin))
 	if err != nil {
 		return fmt.Errorf("changes event: %w", err)
 	}
@@ -120,14 +121,14 @@ func (r *repository) AddEvent(ctx context.Context, changeID string, e domain.Eve
 }
 
 func (r *repository) Events(ctx context.Context, changeID string) ([]domain.Event, error) {
-	rows, err := r.q.Query(ctx, `SELECT e.event, e.actor, `+userName+`, COALESCE(e.reason, ''), e.at
+	rows, err := r.q.Query(ctx, `SELECT e.event, e.actor, `+userName+`, COALESCE(e.reason, ''), e.via, e.at
 		FROM content_change_events e JOIN users u ON u.id = e.actor WHERE e.change_id = $1 ORDER BY e.id`, changeID)
 	if err != nil {
 		return nil, fmt.Errorf("changes events: %w", err)
 	}
 	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (domain.Event, error) {
 		var e domain.Event
-		return e, row.Scan(&e.Name, &e.Actor, &e.ActorName, &e.Reason, &e.At)
+		return e, row.Scan(&e.Name, &e.Actor, &e.ActorName, &e.Reason, &e.Via, &e.At)
 	})
 }
 

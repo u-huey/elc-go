@@ -18,6 +18,7 @@ type changeResponse struct {
 	Authors         []string  `json:"authors"`
 	RequestedBy     string    `json:"requested_by"`
 	RequestedByName string    `json:"requested_by_name"`
+	Via             string    `json:"via"`
 	DecidedBy       *string   `json:"decided_by"`
 	Reason          string    `json:"reason"`
 	CanDecide       bool      `json:"can_decide"`
@@ -37,6 +38,7 @@ type eventResponse struct {
 	Actor     string    `json:"actor"`
 	ActorName string    `json:"actor_name"`
 	Reason    string    `json:"reason"`
+	Via       string    `json:"via"`
 	At        time.Time `json:"at"`
 }
 
@@ -64,7 +66,7 @@ func toResponse(c *domain.Change, viewer string, approver bool) changeResponse {
 	return changeResponse{
 		ID: c.ID, EntityType: c.EntityType, EntityID: c.EntityID, Action: string(c.Action), Title: c.Title,
 		Status: string(c.Status), Version: c.Version, Authors: c.Authors, RequestedBy: c.RequestedBy,
-		RequestedByName: c.RequestedByName, DecidedBy: c.DecidedBy, Reason: c.Reason,
+		RequestedByName: c.RequestedByName, Via: string(c.Via), DecidedBy: c.DecidedBy, Reason: c.Reason,
 		CanDecide: approver && c.Status == domain.StatusPending && !c.HasAuthor(viewer),
 		CreatedAt: c.CreatedAt, UpdatedAt: c.UpdatedAt,
 	}

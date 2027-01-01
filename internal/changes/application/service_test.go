@@ -241,7 +241,7 @@ func TestSubmit_GuardEditsCreateInPlace(t *testing.T) {
 	if err != nil || got.ID != first.ID || got.EntityID != first.EntityID || got.Version != 2 || len(m.changes) != 1 {
 		t.Fatalf("edit create: %v %+v", err, got)
 	}
-	if _, err := s.Withdraw(ctx, first.ID, "author", 2); err != nil {
+	if _, err := s.Withdraw(ctx, first.ID, "author", 2, domain.ViaMCP); err != nil {
 		t.Fatal(err)
 	}
 	in.Guard.Version = 2
@@ -327,13 +327,13 @@ func TestRejectResubmitWithdraw(t *testing.T) {
 	if got.ID != c.ID || got.Status != domain.StatusPending || got.Version != 2 || got.DecidedBy != nil {
 		t.Fatalf("resubmit: %+v", got)
 	}
-	if _, err := s.Withdraw(ctx, c.ID, "boss", 0); code(err) != "FORBIDDEN" {
+	if _, err := s.Withdraw(ctx, c.ID, "boss", 0, domain.ViaMCP); code(err) != "FORBIDDEN" {
 		t.Errorf("non author withdraw: %v", err)
 	}
-	if _, err := s.Withdraw(ctx, c.ID, "author", 1); code(err) != "VERSION_MISMATCH" {
+	if _, err := s.Withdraw(ctx, c.ID, "author", 1, domain.ViaMCP); code(err) != "VERSION_MISMATCH" {
 		t.Errorf("stale withdraw: %v", err)
 	}
-	if got, err = s.Withdraw(ctx, c.ID, "author", 2); err != nil || got.Status != domain.StatusWithdrawn {
+	if got, err = s.Withdraw(ctx, c.ID, "author", 2, domain.ViaMCP); err != nil || got.Status != domain.StatusWithdrawn {
 		t.Fatalf("withdraw: %v", err)
 	}
 }
