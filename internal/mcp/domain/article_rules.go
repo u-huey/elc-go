@@ -1,11 +1,14 @@
 package domain
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"net/url"
 	"slices"
 	"strings"
+	"unicode"
 )
 
 var headingForbids = map[float64][]string{
@@ -25,12 +28,21 @@ func newArticleRules(doc articleNode, imageBase string) articleRules {
 	return rules
 }
 
+func (r articleRules) preferLinksOf(block json.RawMessage) articleRules {
+	var node articleNode
+	if json.Unmarshal(block, &node) == nil {
+		r.knownLinks = maps.Clone(r.knownLinks)
+		r.learn(node)
+	}
+	return r
+}
+
 func (r articleRules) learn(n articleNode) {
 	if src, ok := n.Attrs["src"].(string); ok && n.Type == "image" {
 		r.knownImages[src] = true
 	}
 	for _, mark := range n.Marks {
-		if href, ok := mark.Attrs["href"].(string); ok && mark.Type == "link" {
+		if href, ok := mark.Attrs["href"].(string); ok && mark.Type == "link" && isPlainLink(mark.Attrs) {
 			r.knownLinks[href] = mark.Attrs
 		}
 	}
@@ -102,7 +114,7 @@ func hasMark(n articleNode, kind string) bool {
 
 func isAllowedLink(href string) bool {
 	u, err := url.Parse(href)
-	if err != nil || strings.Contains(href, `\`) {
+	if err != nil || hasUnsafeURLChar(href) {
 		return false
 	}
 	switch u.Scheme {
@@ -114,9 +126,13 @@ func isAllowedLink(href string) bool {
 	return strings.HasPrefix(href, "#") || strings.HasPrefix(href, "/") && !strings.HasPrefix(href, "//")
 }
 
+func hasUnsafeURLChar(raw string) bool {
+	return strings.Contains(raw, `\`) || strings.ContainsFunc(raw, unicode.IsControl)
+}
+
 func isOwnImage(src, base string) bool {
 	image, err := url.Parse(src)
 	own, baseErr := url.Parse(base)
-	return err == nil && baseErr == nil && !strings.Contains(src, `\`) && own.Host != "" &&
+	return err == nil && baseErr == nil && !hasUnsafeURLChar(src) && own.Host != "" &&
 		image.Scheme == "https" && image.Host == own.Host && image.User == nil && len(image.Path) > 1
 }

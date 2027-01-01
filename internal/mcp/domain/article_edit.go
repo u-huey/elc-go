@@ -106,6 +106,8 @@ func (e bodyEditor) apply(edit BodyEdit) (err error) {
 		target[edit.Index] = nil
 	case edit.Op == ReplaceBlock && current.Markdown != "" && strings.Trim(edit.Markdown, "\n") == current.Markdown:
 		target[edit.Index] = e.content[edit.Index : edit.Index+1]
+	case edit.Op == ReplaceBlock:
+		target[edit.Index], err = newBlocks(edit.Markdown, e.rules.preferLinksOf(e.content[edit.Index]))
 	default:
 		target[edit.Index], err = newBlocks(edit.Markdown, e.rules)
 	}

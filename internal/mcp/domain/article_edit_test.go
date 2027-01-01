@@ -95,6 +95,10 @@ func TestBodyEditsRefusesMarkdown(t *testing.T) {
 		"protocol relative":   "[a](//evil.test)",
 		"backslash host":      `[a](</\\evil.test>)`,
 		"relative link":       "[a](b)",
+		"C1 in link":          "[a](/b\u0085c)",
+		"C0 in link":          "[a](</b\u0001c>)",
+		"C1 in image":         "![a](https://img.elc.test/a\u0085.webp)",
+		"C1 in mailto":        "[a](mailto:a\u009f@b.test)",
 		"empty link":          "[a]()",
 		"foreign image":       "![a](https://evil.test/a.webp)",
 		"lookalike host":      "![a](https://img.elc.test.evil.test/a.webp)",
@@ -131,4 +135,30 @@ func TestBodyEditsKeepKnownLinksAndImages(t *testing.T) {
 		t.Fatal(err)
 	}
 	sameJSON(t, "known", got, string(document(paragraph(words("máy lạnh", link))+`,{"type":"image","attrs":{"src":"https://cu.test/a.webp","alt":"mới"}}`)))
+}
+
+func TestBodyEditsPreferLinkOfSameBlock(t *testing.T) {
+	linked := func(text, attrs string) string {
+		return paragraph(words(text, `{"type":"link","attrs":{"href":"/may-lanh",`+attrs+`}}`))
+	}
+	const sameTab = `"target":null,"rel":null,"class":null`
+	const newTab = `"target":"_blank","rel":"noopener noreferrer nofollow","class":"font-medium cursor-pointer"`
+	edits := []BodyEdit{
+		{ReplaceBlock, 0, "[mới](/may-lanh)"},
+		{ReplaceBlock, 1, "[mới](/may-lanh)"},
+	}
+	got, err := ApplyBodyEdits(document(linked("a", sameTab)+","+linked("b", newTab)), edits, imageBase)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sameJSON(t, "same block", got, string(document(linked("mới", sameTab)+","+linked("mới", newTab))))
+}
+
+func TestBodyEditsDoNotCopyLockedLink(t *testing.T) {
+	old := paragraph(words("cũ", `{"type":"link","attrs":{"href":"/may-lanh","class":"x"}}`))
+	got, err := ApplyBodyEdits(document(old), []BodyEdit{{InsertAfter, 0, "[mới](/may-lanh)"}}, imageBase)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sameJSON(t, "locked link", got, string(document(old+","+paragraph(`{"type":"text","text":"mới","marks":[{"type":"link","attrs":{"href":"/may-lanh"}}]}`))))
 }
