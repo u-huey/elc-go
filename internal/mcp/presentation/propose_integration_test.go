@@ -82,6 +82,7 @@ func startDesk(t *testing.T) desk {
 	service.Register(productpresentation.CatalogPageEntity, productpresentation.CatalogPageChanges{Repo: productpresentation.NewCatalogPageStore})
 	service.Register(projectpresentation.ProjectEntity, projectpresentation.ProjectChanges{Repo: projectpresentation.NewProjectStore})
 	service.Register(projecttypepresentation.ProjectTypeEntity, projecttypepresentation.ProjectTypeChanges{Repo: projecttypepresentation.NewProjectTypeStore})
+	registerProduct(service)
 	tools := append(presentation.Tools(g.pool, service),
 		presentation.WriteTools(g.pool, service, "https://web.example.com", "https://anh.example.com")...)
 	router := chi.NewRouter()
@@ -92,6 +93,7 @@ func startDesk(t *testing.T) desk {
 	t.Cleanup(func() {
 		g.server.Close()
 		g.exec(t, "DELETE FROM faqs WHERE owner_id IN (SELECT id FROM news WHERE slug LIKE $1)", d.slug+"%")
+		d.dropProducts()
 		g.exec(t, "DELETE FROM product_lines WHERE code LIKE $1", d.slug+"%")
 		for _, table := range []string{"news", "pages", "projects", "project_type", "services", "hp_pages", "brands", "categories", "group_categories"} {
 			g.exec(t, "DELETE FROM "+table+" WHERE slug LIKE $1", d.slug+"%")
@@ -140,7 +142,7 @@ func (d desk) value(query string, args ...any) (out string) {
 
 func (d desk) web() string {
 	d.t.Helper()
-	return d.value(`SELECT concat_ws('|',
+	return d.value(`SELECT concat_ws('|', ` + productTables + `,
 		(SELECT md5(string_agg(x::text, '' ORDER BY id)) FROM news x), (SELECT md5(string_agg(x::text, '' ORDER BY id)) FROM pages x),
 		(SELECT md5(string_agg(x::text, '' ORDER BY id)) FROM services x), (SELECT md5(string_agg(x::text, '' ORDER BY id)) FROM faqs x),
 		(SELECT md5(string_agg(x::text, '' ORDER BY id)) FROM attribute_definitions x), (SELECT md5(string_agg(x::text, '' ORDER BY x::text)) FROM category_attribute_definitions x),

@@ -49,11 +49,12 @@ func TestWhoMayProposeWhat(t *testing.T) {
 		"project create":      everyone, "project update": everyone, "project restore": everyone, "project delete": admins,
 		"project_type create": everyone, "project_type update": everyone, "project_type delete": admins,
 		"faq create": everyone, "faq update": everyone, "faq reorder": everyone, "faq delete": admins,
+		"product create": everyone, "product update": everyone, "product archive": everyone, "product unarchive": everyone, "product restore": everyone, "product delete": admins,
 	}
 	types := append([]string{"", "user", "changes", "redirect_release", "upload"}, domain.ContentTypes...)
 	for _, role := range []string{"", "member", "user", "admin", "super_admin"} {
 		for _, contentType := range types {
-			for _, action := range []string{"create", "update", "delete", "restore", "reorder", "archive", "approve", "reject", ""} {
+			for _, action := range []string{"create", "update", "delete", "restore", "reorder", "archive", "unarchive", "approve", "reject", ""} {
 				roles, listed := want[contentType+" "+action]
 				_, err := domain.FindWriteRule(contentType, action, role)
 				switch {
@@ -88,6 +89,7 @@ func TestWriteFieldsMatchWhatTheModulesKeep(t *testing.T) {
 		"project create":      projectapplication.CreateProjectRequest{}, "project update": projectapplication.UpdateProjectRequest{},
 		"project_type create": projecttypeapplication.CreateProjectTypeRequest{}, "project_type update": projecttypeapplication.UpdateProjectTypeRequest{},
 		"faq create": faqapplication.CreateFAQRequest{}, "faq update": faqapplication.UpdateFAQRequest{},
+		"product create": productapplication.CreateProductRequest{}, "product update": productapplication.UpdateProductRequest{},
 	} {
 		contentType, action, _ := strings.Cut(key, " ")
 		kept := changes.JSONFields(reflect.TypeOf(request))
@@ -179,6 +181,16 @@ func TestCheckFieldsIsStrictAtEveryLevel(t *testing.T) {
 		{"project", "create", "floors", ""},
 		{"project", "update", "categories", list(map[string]any{"category_id": "x", "condition": "new"})},
 		{"project_type", "update", "project_ids", []any{}},
+		{"product", "update", "category_id", ""},
+		{"product", "update", "description", "chữ"},
+		{"product", "update", "attribute_values", list(map[string]any{"value_number": "1"})},
+		{"product", "update", "attribute_values", list(map[string]any{"cost_price": 1.0})},
+		{"product", "update", "variants", list(map[string]any{"mpn": "A", "cost_price": 1.0})},
+		{"product", "update", "variants", list(map[string]any{"mpn": "A", "order_index": 1.0})},
+		{"product", "update", "variants", list(map[string]any{"mpn": "A", "original_price": -1.0})},
+		{"product", "update", "variants", list(map[string]any{"mpn": "A", "original_price": ""})},
+		{"product", "update", "variants", list(map[string]any{"mpn": "A", "sale_price": 1.5})},
+		{"product", "update", "variants", list(map[string]any{"components": list(map[string]any{"component_index": 1.0})})},
 	}
 	for _, c := range bad {
 		err := domain.CheckFields(c.contentType, c.action, map[string]any{c.field: c.value})
