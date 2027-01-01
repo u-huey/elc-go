@@ -148,23 +148,11 @@ func TestEditingARequestSentFromAdmin(t *testing.T) {
 	}
 }
 
-func TestEditingACreateIntoAnItemThatAlreadyHasARequest(t *testing.T) {
+func TestEditingACreateAcceptsAnUpperCaseChangeID(t *testing.T) {
 	d := startDesk(t)
-	writer, other := d.hire("admin"), d.hire("admin")
+	writer := d.hire("admin")
 	create := map[string]any{"type": "news", "action": "create"}
 	open := d.propose(writer, with(create, map[string]any{"fields": map[string]any{"title": "Tin", "slug": d.slug + "-nhap"}}))
-	for suffix, c := range map[string]struct {
-		code   string
-		holder author
-	}{"-cua-toi": {"OPEN_EXISTS", writer}, "-nguoi-khac": {"OPEN_BY_OTHER", other}} {
-		id, _ := d.news(suffix)
-		d.exec(t, "UPDATE news SET deleted_at = now() WHERE id = $1", id)
-		restore := d.propose(c.holder, map[string]any{"type": "news", "action": "restore", "id": id, "expected_updated_at": d.readAt("news", id)})
-		text := d.refuse(writer, "propose", c.code, with(create, editing(open, map[string]any{"fields": map[string]any{"slug": d.slug + suffix}})))
-		if c.code == "OPEN_EXISTS" && !strings.Contains(text, restore["change_id"].(string)) {
-			t.Errorf("want %v in %s", restore["change_id"], text)
-		}
-	}
 	d.propose(writer, with(create, map[string]any{"change_id": strings.ToUpper(open["change_id"].(string)), "version": open["version"], "fields": map[string]any{"title": "Tin sửa"}}))
 }
 

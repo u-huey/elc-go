@@ -233,9 +233,34 @@ func TestProposeNewsChangesNothingUntilAnotherPersonApproves(t *testing.T) {
 	check(map[string]any{"type": "news", "action": "delete", "id": newID, "expected_updated_at": d.readAt("news", newID)})
 	check(map[string]any{"type": "news", "action": "restore", "id": newID, "expected_updated_at": d.readAt("news", newID)})
 	check(map[string]any{"type": "news", "action": "delete", "id": newID, "expected_updated_at": d.readAt("news", newID)})
-	revived := check(map[string]any{"type": "news", "action": "create", "fields": map[string]any{"title": "Tin tạo lại", "slug": slug}})
-	if revived["revives"] != true || revived["entity_id"] != newID {
-		t.Errorf("revived = %v", revived)
+}
+
+func TestProposeCreateNeverOverwritesADeletedItem(t *testing.T) {
+	d := startDesk(t)
+	writer, approver := d.hire("admin"), d.hire("admin")
+	id, _ := d.news("")
+	d.exec(t, "UPDATE news SET deleted_at = now() WHERE id = $1", id)
+	create := func(slug string) map[string]any {
+		return map[string]any{"type": "news", "action": "create", "fields": map[string]any{"title": "Tin tạo lại", "slug": slug}}
+	}
+	refused := func(args map[string]any) {
+		t.Helper()
+		if text := d.refuse(writer, "propose", "VALIDATION_ERROR", args); !strings.Contains(text, id) || !strings.Contains(text, "restore") {
+			t.Errorf("refusal = %s", text)
+		}
+	}
+
+	refused(create(d.slug))
+	open := d.propose(writer, create(d.slug+"-khac"))
+	edit := create(d.slug)
+	edit["change_id"], edit["version"] = open["change_id"], open["version"]
+	refused(edit)
+
+	d.fullRound(writer, approver, map[string]any{"type": "news", "action": "restore", "id": id, "expected_updated_at": d.readAt("news", id)})
+	d.fullRound(writer, approver, map[string]any{"type": "news", "action": "update", "id": id, "expected_updated_at": d.readAt("news", id),
+		"fields": map[string]any{"title": "Tin tạo lại"}})
+	if got := d.value("SELECT concat_ws('|', title, excerpt, deleted_at IS NULL) FROM news WHERE id = $1", id); got != "Tin tạo lại|Tóm tắt|t" {
+		t.Errorf("restored then updated = %s", got)
 	}
 }
 
