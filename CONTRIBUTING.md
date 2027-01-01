@@ -12,11 +12,26 @@ Mỗi việc là một issue, một nhánh, một PR. Đợt nhiều việc thì
 4. **PR** đủ bốn mục Problem, Change, Scope, Verification, có `Closes #N` và bằng chứng.
 5. **CI xanh**, gồm job `pr-check`.
 6. **Agent sạch review**, chỉ nhận diff và spec.
-7. **Squash merge** và xoá nhánh. PR không đưa gì lên server: AI tự gộp khi CI xanh và review không còn lỗi, rồi báo một dòng. PR có deploy: chủ dự án đọc và gộp.
+7. **Squash merge** và xoá nhánh bằng label `land`, xem [Land](#land). Review sạch thì AI tự gộp rồi báo một dòng.
 
 **Merge vào `main` là deploy lên server thật**, trừ PR chỉ đổi file `.md` hoặc thư mục `docs/`.
 
 Commit và tiêu đề PR theo [Conventional Commits](https://www.conventionalcommits.org/). Không có `Co-Authored-By` hay dòng nhắc tới AI.
+
+## Land
+
+Review sạch thì agent chạy, trong checkout của repo:
+
+```
+.github/scripts/land.sh <PR> <SHA đầy đủ đã review>
+```
+
+Script ghi comment SHA đã review, gắn label `land`, chờ mọi check xanh trên đúng SHA đó rồi squash merge. Nhánh tự xoá. PR draft, conflict, từ fork, check đỏ hoặc head đã đổi thì không gộp.
+
+- Gắn `land` là đồng ý gộp, **kể cả PR có deploy**: merge chạy bằng tài khoản trên máy nên deploy chạy như gộp tay. Chủ dự án muốn đọc trước thì dặn agent không chạy script.
+- Push commit mới thì workflow `land-reset` gỡ label: review lại rồi chạy lại lệnh.
+- Đang chờ mà muốn dừng: gỡ label `land`.
+- Gắn label bằng tay trên web không làm PR tự gộp; không có server nào gộp thay.
 
 ## Type và label của issue
 

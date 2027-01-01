@@ -21,6 +21,8 @@ jobs:
           go-version-file: go.mod
           cache: true
 
+      - run: bash .github/scripts/land-test.sh
+
       - run: go build ./...
       - run: go vet ./...
       # Infra tests are gated behind the `integration` build tag (see e.g.
