@@ -21,7 +21,13 @@ func cell(kind, text, attrs string) string {
 func TestArticleBlockMarkdown(t *testing.T) {
 	item := func(content string) string { return `{"type":"listItem","content":[` + content + `]}` }
 	a, b := paragraph(words("a", "")), paragraph(words("b", ""))
-	const link = `{"type":"link","attrs":{"href":"/san-pham","class":"x","target":"_blank"}}`
+	const link = `{"type":"link","attrs":{"href":"/san-pham","target":"_blank","rel":"noopener noreferrer nofollow","class":"font-medium cursor-pointer","title":null}}`
+	linked := func(attrs string) string {
+		return paragraph(words("xem", `{"type":"link","attrs":{"href":"/a",`+attrs+`}}`))
+	}
+	numbered := func(attrs string) string {
+		return `{"type":"orderedList","attrs":{` + attrs + `},"content":[` + item(a) + `]}`
+	}
 	for name, c := range map[string]struct {
 		node, want string
 		locked     bool
@@ -35,7 +41,7 @@ func TestArticleBlockMarkdown(t *testing.T) {
 		"line break":     {paragraph(words("a", "") + `,{"type":"hardBreak"},` + words("b", "")), "a\\\nb", false},
 		"plain style":    {paragraph(words("a", `{"type":"textStyle","attrs":{"color":null}}`)), "a", false},
 		"default align":  {`{"type":"paragraph","attrs":{"textAlign":null},"content":[` + words("a", "") + `]}`, "a", false},
-		"nested list":    {`{"type":"bulletList","content":[` + item(a+`,{"type":"orderedList","attrs":{"start":3},"content":[`+item(b)+`]}`) + `]}`, "- a\n  3. b", false},
+		"nested list":    {`{"type":"bulletList","content":[` + item(a+`,{"type":"orderedList","attrs":{"start":3},"content":[`+item(b)+`]}`) + `]}`, "- a\n\n  3. b", false},
 		"long item":      {`{"type":"orderedList","content":[` + item(a+","+b) + `]}`, "1. a\n\n   b", false},
 		"quote":          {`{"type":"blockquote","content":[` + a + "," + b + `]}`, "> a\n>\n> b", false},
 		"code":           {`{"type":"codeBlock","attrs":{"language":"go"},"content":[` + words("a*b", "") + `]}`, "```go\na*b\n```", false},
@@ -49,6 +55,18 @@ func TestArticleBlockMarkdown(t *testing.T) {
 		"centred":        {`{"type":"paragraph","attrs":{"textAlign":"center"},"content":[` + words("a", "") + `]}`, "a", true},
 		"resized image":  {`{"type":"image","attrs":{"src":"/a.webp","width":300}}`, "![](/a.webp)", true},
 		"live number":    {paragraph(`{"type":"contentVariable","attrs":{"metric":"count","fallbackText":"120"}}`), "120", true},
+		"bare link":      {linked(`"target":null,"rel":null,"class":null,"title":""`), "[xem](/a)", false},
+		"link class":     {linked(`"class":"x"`), "[xem](/a)", true},
+		"empty class":    {linked(`"class":""`), "[xem](/a)", true},
+		"link rel":       {linked(`"rel":"noopener"`), "[xem](/a)", true},
+		"link target":    {linked(`"target":"_self"`), "[xem](/a)", true},
+		"link title":     {linked(`"title":"Giá"`), "[xem](/a)", true},
+		"link extra":     {linked(`"id":"x"`), "[xem](/a)", true},
+		"plain numbers":  {numbered(`"start":2,"type":null`), "2. a", false},
+		"letter numbers": {numbered(`"start":1,"type":"a"`), "1. a", true},
+		"extra numbers":  {numbered(`"reversed":true`), "1. a", true},
+		"text start":     {numbered(`"start":"3"`), "1. a", true},
+		"touching bold":  {paragraph(words("a:", `{"type":"bold"}`) + "," + words("b", "")), `**a:**b`, true},
 		"unknown node":   {`{"type":"video","attrs":{"src":"x"}}`, "[video]", true},
 		"unknown holder": {`{"type":"callout","content":[` + a + `]}`, "a", true},
 	} {

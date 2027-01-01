@@ -14,6 +14,7 @@ require (
 	github.com/joho/godotenv v1.5.1
 	github.com/kovidgoyal/imaging v1.8.23
 	github.com/modelcontextprotocol/go-sdk v1.9.1
+	github.com/yuin/goldmark v1.8.8
 	go.uber.org/zap v1.28.0
 	golang.org/x/image v0.45.0
 	golang.org/x/oauth2 v0.36.0

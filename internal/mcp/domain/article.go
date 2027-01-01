@@ -3,6 +3,7 @@ package domain
 import (
 	"encoding/json"
 	"fmt"
+	"reflect"
 	"regexp"
 	"strings"
 )
@@ -17,15 +18,15 @@ type Block struct {
 
 type articleNode struct {
 	Type    string         `json:"type"`
-	Text    string         `json:"text"`
-	Attrs   map[string]any `json:"attrs"`
-	Marks   []articleMark  `json:"marks"`
-	Content []articleNode  `json:"content"`
+	Text    string         `json:"text,omitempty"`
+	Attrs   map[string]any `json:"attrs,omitempty"`
+	Marks   []articleMark  `json:"marks,omitempty"`
+	Content []articleNode  `json:"content,omitempty"`
 }
 
 type articleMark struct {
 	Type  string         `json:"type"`
-	Attrs map[string]any `json:"attrs"`
+	Attrs map[string]any `json:"attrs,omitempty"`
 }
 
 func ArticleBlocks(raw []byte) []Block {
@@ -40,14 +41,28 @@ func ArticleBlocks(raw []byte) []Block {
 	}
 	var blocks []Block
 	for i, node := range doc.Content {
-		w := markdownWriter{}
-		markdown := strings.Trim(w.block(node), "\n")
-		if strings.TrimSpace(markdown) == "" && !w.lossy {
+		markdown, lossy := writeMarkdown([]articleNode{node})
+		if strings.TrimSpace(markdown) == "" && !lossy {
 			continue
 		}
-		blocks = append(blocks, Block{Index: i, Markdown: markdown, Locked: w.lossy})
+		blocks = append(blocks, Block{Index: i, Markdown: markdown, Locked: lossy || !readsBack(markdown)})
 	}
 	return blocks
+}
+
+func writeMarkdown(nodes []articleNode) (markdown string, lossy bool) {
+	w := markdownWriter{}
+	markdown = strings.Trim(w.blocks(nodes, "\n\n"), "\n")
+	return markdown, w.lossy
+}
+
+func readsBack(markdown string) bool {
+	nodes, err := parseMarkdown(markdown)
+	if err != nil {
+		return false
+	}
+	again, lossy := writeMarkdown(nodes)
+	return !lossy && again == markdown
 }
 
 type markdownWriter struct {
@@ -68,11 +83,8 @@ func (w *markdownWriter) block(n articleNode) string {
 	case "bulletList":
 		return w.list(n, func(int) string { return "- " })
 	case "orderedList":
-		start, ok := n.Attrs["start"].(float64)
-		if !ok {
-			start = 1
-		}
-		return w.list(n, func(i int) string { return fmt.Sprintf("%d. ", int(start)+i) })
+		w.allowAttrs(n.Attrs, map[string]any{"start": float64(listStart(n))})
+		return w.list(n, func(i int) string { return fmt.Sprintf("%d. ", listStart(n)+i) })
 	case "blockquote":
 		return prefixLines(w.blocks(n.Content, "\n\n"), "> ", "> ")
 	case "codeBlock":
@@ -106,7 +118,7 @@ func (w *markdownWriter) list(n articleNode, marker func(i int) string) string {
 	for i, item := range n.Content {
 		separator := "\n"
 		for _, child := range item.Content[min(1, len(item.Content)):] {
-			if child.Type != "bulletList" && child.Type != "orderedList" {
+			if child.Type != "bulletList" && (child.Type != "orderedList" || listStart(child) != 1) {
 				separator = "\n\n"
 			}
 		}
@@ -239,6 +251,7 @@ func (w *markdownWriter) text(n articleNode) string {
 	if link, ok := marks["link"]; ok {
 		href, _ := link.Attrs["href"].(string)
 		core = "[" + core + "](" + linkTarget(href) + ")"
+		w.lossy = w.lossy || !isPlainLink(link.Attrs)
 	}
 	for name, mark := range marks {
 		switch name {
@@ -258,6 +271,32 @@ func (w *markdownWriter) allowAttrs(attrs, plain map[string]any) {
 			w.lossy = true
 		}
 	}
+}
+
+func listStart(n articleNode) int {
+	if start, ok := n.Attrs["start"].(float64); ok {
+		return int(start)
+	}
+	return 1
+}
+
+var editorLinkAttrs = map[string]any{
+	"target": "_blank",
+	"rel":    "noopener noreferrer nofollow",
+	"class":  "font-medium cursor-pointer",
+	"title":  "",
+}
+
+func isPlainLink(attrs map[string]any) bool {
+	for name, value := range attrs {
+		if name == "href" || value == nil {
+			continue
+		}
+		if plain, known := editorLinkAttrs[name]; !known || value != plain {
+			return false
+		}
+	}
+	return true
 }
 
 func headingLevel(value any) int {
@@ -301,3 +340,5 @@ func linkTarget(url string) string {
 	}
 	return url
 }
+
+func sameMarks(a, b []articleMark) bool { return reflect.DeepEqual(a, b) }
