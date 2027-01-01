@@ -45,7 +45,8 @@ var writeFields = map[string][]WriteField{
 	"product": productFields,
 	"project": slices.Concat(projectFields, projectFactFields), "project_type": projectTypeFields,
 	"branch": branchFields, "contact": contactFields,
-	URLType: urlFields,
+	URLType:      urlFields,
+	TypeRedirect: redirectFields, TypeRelease: releaseFields,
 	"news": {
 		{Name: "title", Kind: "text", Actions: onSave, RequiredFor: onCreate, Max: newsdomain.MaxTitleLength},
 		{Name: "slug", Kind: "text", Actions: onSave, RequiredFor: onCreate, Max: newsdomain.MaxSlugLength, Note: "chữ thường, số, gạch ngang"},

@@ -62,9 +62,11 @@ func describeTool(q db.Querier, changeService *changesapplication.Service) Tool 
 }
 
 func writableTypes(role string) []writableType {
-	types := make([]writableType, len(domain.WritableTypes))
-	for i, name := range domain.WritableTypes {
-		types[i] = writableType{Type: name, Actions: domain.AllowedActions(name, role)}
+	var types []writableType
+	for _, name := range domain.WritableTypes {
+		if actions := domain.AllowedActions(name, role); len(actions) > 0 {
+			types = append(types, writableType{Type: name, Actions: actions})
+		}
 	}
 	return types
 }

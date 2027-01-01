@@ -27,11 +27,13 @@ type Proposal struct {
 
 func (p Proposal) check(rule domain.WriteRule) (readAt time.Time, err error) {
 	creates, reorders := rule.Action == changes.ActionCreate, rule.Name == domain.ActionReorder
-	edits := p.ChangeID != ""
+	edits, releases := p.ChangeID != "", p.Type == domain.TypeRelease
 	writesBody, editsBody := p.Body != "", len(p.BodyEdits) > 0
 	switch {
 	case edits && !domain.IsID(p.ChangeID) || edits != (p.Version != 0) || p.Version < 0:
 		return readAt, invalid("change_id, version: gửi cùng nhau, lấy từ propose hoặc changes")
+	case edits && p.Type == domain.TypeRedirect:
+		return readAt, invalid("change_id, version: redirect lưu vào nháp, không nhận hai trường này")
 	case creates && p.ID != "":
 		return readAt, invalid("id: create không nhận id")
 	case !creates && !domain.IsItemID(p.Type, p.ID):
@@ -46,7 +48,7 @@ func (p Proposal) check(rule domain.WriteRule) (readAt time.Time, err error) {
 		return readAt, invalid("body_edits: chỉ dùng khi update hoặc khi sửa yêu cầu create đang mở")
 	case utf8.RuneCountInString(p.Body) > maxBodyRunes:
 		return readAt, invalid("body: tối đa 60.000 ký tự")
-	case (creates || reorders) && p.ExpectedUpdatedAt != "":
+	case (creates || reorders || releases) && p.ExpectedUpdatedAt != "":
 		return readAt, invalid("expected_updated_at: " + p.Action + " không nhận trường này")
 	case p.ConfirmName != "" && (confirmedBy[p.Type] == "" || rule.Action != changes.ActionDelete):
 		return readAt, invalid("confirm_name: chỉ dùng khi delete faq, contact, branch")
@@ -61,12 +63,12 @@ func (p Proposal) check(rule domain.WriteRule) (readAt time.Time, err error) {
 	if creates && edits {
 		return readAt, p.checkNoMasks()
 	}
-	if !edits || reorders {
+	if !edits || reorders || releases {
 		if err := domain.CheckRequired(p.Type, p.Action, p.Fields); err != nil {
 			return readAt, err
 		}
 	}
-	if err := p.checkNoMasks(); err != nil || creates || reorders {
+	if err := p.checkNoMasks(); err != nil || creates || reorders || releases {
 		return readAt, err
 	}
 	readAt, err = time.Parse(time.RFC3339Nano, strings.TrimSpace(p.ExpectedUpdatedAt))

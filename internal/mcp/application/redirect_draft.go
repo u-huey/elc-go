@@ -8,6 +8,7 @@ import (
 
 	changes "github.com/u-huey/elc-go/internal/changes/domain"
 	"github.com/u-huey/elc-go/internal/mcp/domain"
+	"github.com/u-huey/elc-go/internal/mcp/infrastructure"
 	"github.com/u-huey/elc-go/internal/platform/apperr"
 	"github.com/u-huey/elc-go/internal/platform/db"
 	redirectapplication "github.com/u-huey/elc-go/internal/redirect/application"
@@ -56,6 +57,9 @@ func (p Proposer) DraftRedirect(ctx context.Context, actor string, in RedirectEd
 			return err
 		}
 		if err := row.check(ctx, q, actor, in); err != nil {
+			return err
+		}
+		if err := row.checkUnicodeForms(ctx, q, in); err != nil {
 			return err
 		}
 		written, err := row.write(ctx, store, actor, in)
@@ -152,6 +156,30 @@ func (r redirectRow) check(ctx context.Context, q db.Querier, actor string, in R
 		return invalid("is_active: chỉ nhận khi đã có chuyển hướng đang chạy")
 	}
 	return nil
+}
+
+func (r redirectRow) checkUnicodeForms(ctx context.Context, q db.Querier, in RedirectEdit) error {
+	if in.Action == changes.ActionDelete {
+		return nil
+	}
+	if r.live == nil {
+		if err := domain.CheckComposed("from_path", r.path); err != nil {
+			return err
+		}
+	}
+	paths := []string{r.path}
+	if in.ToPath != nil {
+		to, err := redirectdomain.NormalizeTarget(*in.ToPath)
+		if err != nil {
+			return err
+		}
+		paths = append(paths, to)
+	}
+	other, err := infrastructure.OtherUnicodeForm(ctx, q, paths)
+	if err != nil || other == "" {
+		return err
+	}
+	return apperr.NewConflictError("đường dẫn " + other + " đã có ở một dạng Unicode khác (trông giống hệt, khác mã chữ có dấu), xử lý dòng đó trên trang quản trị trước")
 }
 
 func (r redirectRow) readAt() (at time.Time) {
