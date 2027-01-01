@@ -28,6 +28,18 @@ func InvalidRequest(description string) *OAuthError {
 	return &OAuthError{http.StatusBadRequest, "invalid_request", description}
 }
 
+func InvalidGrant() *OAuthError {
+	return &OAuthError{http.StatusBadRequest, "invalid_grant", "the code or refresh token is not valid"}
+}
+
+func InvalidTarget() *OAuthError {
+	return &OAuthError{http.StatusBadRequest, "invalid_target", "resource is not served here"}
+}
+
+func UnsupportedGrantType() *OAuthError {
+	return &OAuthError{http.StatusBadRequest, "unsupported_grant_type", "use authorization_code or refresh_token"}
+}
+
 func TemporarilyUnavailable(status int) *OAuthError {
 	return &OAuthError{status, "temporarily_unavailable", "please try again later"}
 }
