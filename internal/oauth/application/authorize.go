@@ -2,12 +2,18 @@ package application
 
 import (
 	"context"
+	"net/http"
 	"net/url"
 	"slices"
 	"strings"
 	"unicode/utf8"
 
 	"github.com/u-huey/elc-go/internal/oauth/domain"
+)
+
+const (
+	maxStateBytes      = 1024
+	maxPendingRequests = 1000
 )
 
 type Authorize struct {
@@ -35,6 +41,9 @@ func (a *Authorize) Start(ctx context.Context, p AuthorizeParams) (location stri
 	if !storable(p.ClientID) || !storable(p.State) {
 		return "", domain.InvalidRequest("parameters must be valid text")
 	}
+	if len(p.State) > maxStateBytes {
+		return "", domain.InvalidRequest("state must be at most 1024 bytes")
+	}
 	client, err := a.clients.Resolve(ctx, p.ClientID)
 	if err != nil {
 		return "", err
@@ -49,9 +58,12 @@ func (a *Authorize) Start(ctx context.Context, p AuthorizeParams) (location stri
 	if code := a.refusal(p); code != "" {
 		return request.Callback(a.config.PublicURL, map[string]string{"error": code}), nil
 	}
-	id, err := a.repo.AddRequest(ctx, request, domain.RequestTTL)
+	id, added, err := a.repo.AddRequest(ctx, request, domain.RequestTTL, maxPendingRequests)
 	if err != nil {
 		return "", err
+	}
+	if !added {
+		return "", domain.TemporarilyUnavailable(http.StatusServiceUnavailable)
 	}
 	return a.config.AppURL + "/admin/ket-noi?request=" + url.QueryEscape(id), nil
 }

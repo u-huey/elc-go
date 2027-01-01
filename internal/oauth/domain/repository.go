@@ -20,7 +20,7 @@ type ClientRepository interface {
 }
 
 type RequestRepository interface {
-	AddRequest(ctx context.Context, request AuthRequest, ttl time.Duration) (id string, err error)
+	AddRequest(ctx context.Context, request AuthRequest, ttl time.Duration, maxPending int) (id string, added bool, err error)
 }
 
 type DocumentFetcher interface {

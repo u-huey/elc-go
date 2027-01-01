@@ -104,6 +104,7 @@ func TestAuthorizeNeverRedirectsToUnknownAddress(t *testing.T) {
 		"unknown client":   {"client_id": "unknown"},
 		"foreign document": {"client_id": "https://evil.com/client"},
 		"text with a NUL":  {"client_id": "a\x00"},
+		"state too long":   {"state": strings.Repeat("ạ", 342)},
 	} {
 		if w := f.authorize(change); w.Code != 400 || w.Header().Get("Location") != "" {
 			t.Errorf("%s: status %d, location %q", name, w.Code, w.Header().Get("Location"))
@@ -149,4 +150,15 @@ func TestAuthorizeLimitedPerNetwork(t *testing.T) {
 	if w := f.authorize(nil); w.Code != http.StatusTooManyRequests {
 		t.Fatalf("status %d, want 429", w.Code)
 	}
+}
+
+func TestAuthorizeStopsWhenTooManyRequestsWait(t *testing.T) {
+	f := newFlow(t)
+	f.exec(`INSERT INTO mcp_auth_requests (client_id, redirect_uri, scopes, code_challenge, expires_at)
+		SELECT 'client-1', $1, ARRAY['elc.read'], $2, now() + interval '5 minutes' FROM generate_series(1, 1000)`, callback, challenge)
+	if w := f.authorize(nil); w.Code != http.StatusServiceUnavailable || w.Header().Get("Location") != "" {
+		t.Fatalf("status %d, want 503", w.Code)
+	}
+	f.exec("UPDATE mcp_auth_requests SET expires_at = now() WHERE id = (SELECT id FROM mcp_auth_requests WHERE expires_at > now() LIMIT 1)")
+	f.requestID()
 }
