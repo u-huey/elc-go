@@ -1,4 +1,4 @@
-package presentation
+package application
 
 import (
 	"encoding/json"
@@ -7,7 +7,7 @@ import (
 	"github.com/u-huey/elc-go/internal/page/domain"
 )
 
-type PageDTO struct {
+type PageView struct {
 	ID              string          `json:"id"`
 	Title           string          `json:"title"`
 	ShortTitle      *string         `json:"short_title,omitempty"`
@@ -23,8 +23,8 @@ type PageDTO struct {
 	DeletedAt       *time.Time      `json:"deleted_at"`
 }
 
-func toPageDTO(p *domain.Page) PageDTO {
-	return PageDTO{
+func NewPageView(p *domain.Page) PageView {
+	return PageView{
 		ID:              p.ID(),
 		Title:           p.Title(),
 		ShortTitle:      p.ShortTitle(),
@@ -41,10 +41,10 @@ func toPageDTO(p *domain.Page) PageDTO {
 	}
 }
 
-func toPageDTOList(pages []*domain.Page) []PageDTO {
-	result := make([]PageDTO, len(pages))
+func NewPageViews(pages []*domain.Page) []PageView {
+	result := make([]PageView, len(pages))
 	for i, p := range pages {
-		result[i] = toPageDTO(p)
+		result[i] = NewPageView(p)
 	}
 	return result
 }
