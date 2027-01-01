@@ -93,9 +93,11 @@ func (r *Repository) IdentityByAccessToken(ctx context.Context, tokenHash string
 
 func (r *Repository) AddAudit(ctx context.Context, entry domain.AuditEntry) error {
 	_, err := r.q.Exec(ctx, `
-		INSERT INTO mcp_audit (user_id, grant_id, action, outcome, duration_ms)
-		VALUES (NULLIF($1, '')::uuid, NULLIF($2, '')::uuid, $3, $4, $5)`,
-		entry.UserID, entry.GrantID, entry.Action, entry.Outcome, entry.Duration.Milliseconds())
+		INSERT INTO mcp_audit (user_id, grant_id, action, outcome, duration_ms, entity_type, entity_id, change_id)
+		VALUES (NULLIF($1, '')::uuid, NULLIF($2, '')::uuid, $3, $4, $5,
+			NULLIF($6, ''), NULLIF($7, '')::uuid, NULLIF($8, '')::uuid)`,
+		entry.UserID, entry.GrantID, entry.Action, entry.Outcome, entry.Duration.Milliseconds(),
+		entry.EntityType, entry.EntityID, entry.ChangeID)
 	if err != nil {
 		return fmt.Errorf("oauth add audit: %w", err)
 	}
