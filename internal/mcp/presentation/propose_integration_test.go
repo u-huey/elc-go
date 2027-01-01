@@ -42,6 +42,7 @@ import (
 	productpresentation "github.com/u-huey/elc-go/internal/product/presentation"
 	projecttypepresentation "github.com/u-huey/elc-go/internal/project-type/presentation"
 	projectpresentation "github.com/u-huey/elc-go/internal/project/presentation"
+	redirectpresentation "github.com/u-huey/elc-go/internal/redirect/presentation"
 	servicepresentation "github.com/u-huey/elc-go/internal/service/presentation"
 )
 
@@ -86,6 +87,7 @@ func startDesk(t *testing.T) desk {
 	service.Register(projecttypepresentation.ProjectTypeEntity, projecttypepresentation.ProjectTypeChanges{Repo: projecttypepresentation.NewProjectTypeStore})
 	service.Register(branchpresentation.BranchEntity, branchpresentation.BranchChanges{Repo: branchpresentation.NewBranchStore})
 	service.Register(contactpresentation.ContactEntity, contactpresentation.ContactChanges{Repo: contactpresentation.NewContactStore})
+	service.Register(redirectpresentation.ReleaseEntity, redirectpresentation.ReleaseChanges{Repo: redirectpresentation.NewReleaseStore})
 	registerProduct(service)
 	tools := append(presentation.Tools(g.pool, service),
 		presentation.WriteTools(g.pool, service, "https://web.example.com", "https://anh.example.com")...)
@@ -116,6 +118,7 @@ func (d desk) hire(role string) author {
 	d.exec(d.t, "UPDATE users SET can_approve = true WHERE id = $1", s.userID)
 	d.t.Cleanup(func() {
 		d.exec(d.t, "DELETE FROM content_changes WHERE requested_by = $1 OR decided_by = $1", s.userID)
+		d.exec(d.t, "DELETE FROM mcp_draft_writes WHERE actor = $1", s.userID)
 	})
 	return author{staff: s, session: session}
 }
@@ -162,7 +165,7 @@ func (d desk) web() string {
 func (d desk) queue() string {
 	d.t.Helper()
 	return d.value(`SELECT concat_ws('|', (SELECT md5(string_agg(x::text, '' ORDER BY id)) FROM content_changes x),
-		(SELECT count(*) FROM content_change_events))`)
+		(SELECT count(*) FROM content_change_events), (SELECT md5(string_agg(x::text, '' ORDER BY from_path)) FROM redirect_drafts x), (SELECT count(*) FROM mcp_draft_writes))`)
 }
 
 func (d desk) propose(who author, args map[string]any) map[string]any {

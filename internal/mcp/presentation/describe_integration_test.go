@@ -24,12 +24,12 @@ func TestDescribeFollowsTheRole(t *testing.T) {
 			`{"actions":["create","update","restore"],"type":"service"},{"actions":["create","update","reorder"],"type":"faq"},` +
 			`{"actions":["create","update","restore"],"type":"brand"},{"actions":["create","update","restore"],"type":"category"},{"actions":["create","update","restore"],"type":"group"},{"actions":["create","update","restore"],"type":"attribute"},` +
 			`{"actions":["create","update","restore"],"type":"product_line"},{"actions":["create","update","restore"],"type":"hp_page"},{"actions":["update"],"type":"catalog_page"},{"actions":["create","update","restore","archive","unarchive"],"type":"product"},` +
-			`{"actions":["create","update","restore"],"type":"project"},{"actions":["create","update"],"type":"project_type"},{"actions":["create","update"],"type":"branch"},{"actions":["create","update"],"type":"contact"}]}`,
+			`{"actions":["create","update","restore"],"type":"project"},{"actions":["create","update"],"type":"project_type"},{"actions":["create","update"],"type":"branch"},{"actions":["create","update"],"type":"contact"},{"actions":["create","update"],"type":"redirect"}]}`,
 		"admin": `{"limits":{"open_left":20,"writes_left_today":50},"types":[{"actions":["create","update","restore","delete"],"type":"news"},{"actions":["create","update","restore","delete"],"type":"page"},` +
 			`{"actions":["create","update","restore","delete"],"type":"service"},{"actions":["create","update","reorder","delete"],"type":"faq"},` +
 			`{"actions":["create","update","restore","delete"],"type":"brand"},{"actions":["create","update","restore","delete"],"type":"category"},{"actions":["create","update","restore","delete"],"type":"group"},{"actions":["create","update","restore","delete"],"type":"attribute"},` +
 			`{"actions":["create","update","restore","delete"],"type":"product_line"},{"actions":["create","update","restore","delete"],"type":"hp_page"},{"actions":["update"],"type":"catalog_page"},{"actions":["create","update","restore","delete","archive","unarchive"],"type":"product"},` +
-			`{"actions":["create","update","restore","delete"],"type":"project"},{"actions":["create","update","delete"],"type":"project_type"},{"actions":["create","update","delete"],"type":"branch"},{"actions":["create","update","delete"],"type":"contact"}]}`,
+			`{"actions":["create","update","restore","delete"],"type":"project"},{"actions":["create","update","delete"],"type":"project_type"},{"actions":["create","update","delete"],"type":"branch"},{"actions":["create","update","delete"],"type":"contact"},{"actions":["create","update","delete"],"type":"redirect"},{"actions":["update"],"type":"redirect_release"}]}`,
 	} {
 		session, _ := g.openWriter(t, role)
 		result, err := callWrite(session, "describe", nil)

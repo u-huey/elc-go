@@ -17,6 +17,8 @@ const (
 	actionArchive   = string(changes.ActionArchive)
 	actionUnarchive = string(changes.ActionUnarchive)
 	ActionReorder   = "reorder"
+	TypeRedirect    = "redirect"
+	TypeRelease     = "redirect_release"
 )
 
 type WriteRule struct {
@@ -27,7 +29,7 @@ type WriteRule struct {
 }
 
 var (
-	WritableTypes = []string{"news", "page", "service", "faq", "brand", "category", "group", "attribute", "product_line", "hp_page", "catalog_page", "product", "project", "project_type", "branch", "contact"}
+	WritableTypes = []string{"news", "page", "service", "faq", "brand", "category", "group", "attribute", "product_line", "hp_page", "catalog_page", "product", "project", "project_type", "branch", "contact", TypeRedirect, TypeRelease}
 	writeRules    = map[string][]WriteRule{
 		"news":      contentRules("news"),
 		"page":      contentRules("page"),
@@ -47,6 +49,13 @@ var (
 		"project_type": rulesWithoutRestore("project_type"),
 		"branch":       rulesWithoutRestore("branch"),
 		"contact":      rulesWithoutRestore("contact"),
+
+		TypeRedirect: {
+			{actionCreate, "redirect_draft", changes.ActionCreate, authdomain.CanWriteContent},
+			{actionUpdate, "redirect_draft", changes.ActionUpdate, authdomain.CanWriteContent},
+			{actionDelete, "redirect_draft", changes.ActionDelete, authdomain.CanDeleteContent},
+		},
+		TypeRelease: {{actionUpdate, TypeRelease, changes.ActionUpdate, authdomain.CanDeleteContent}},
 
 		"faq": {
 			{actionCreate, "faq", changes.ActionCreate, authdomain.CanWriteContent},

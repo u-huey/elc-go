@@ -52,10 +52,11 @@ func TestWhoMayProposeWhat(t *testing.T) {
 		"project_type create": everyone, "project_type update": everyone, "project_type delete": admins,
 		"branch create": everyone, "branch update": everyone, "branch delete": admins,
 		"contact create": everyone, "contact update": everyone, "contact delete": admins,
+		"redirect create": everyone, "redirect update": everyone, "redirect delete": admins, "redirect_release update": admins,
 		"faq create": everyone, "faq update": everyone, "faq reorder": everyone, "faq delete": admins,
 		"product create": everyone, "product update": everyone, "product archive": everyone, "product unarchive": everyone, "product restore": everyone, "product delete": admins,
 	}
-	types := append([]string{"", "user", "changes", "redirect_release", "upload"}, domain.ContentTypes...)
+	types := append([]string{"", "user", "changes", "upload"}, domain.ContentTypes...)
 	for _, role := range []string{"", "member", "user", "admin", "super_admin"} {
 		for _, contentType := range types {
 			for _, action := range []string{"create", "update", "delete", "restore", "reorder", "archive", "unarchive", "approve", "reject", ""} {

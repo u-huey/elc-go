@@ -72,13 +72,16 @@ func (p Proposer) start(ctx context.Context, rule domain.WriteRule, submit chang
 		}
 		from.current = current.Data
 	}
-	if rule.Action == changes.ActionCreate || rule.Name == domain.ActionReorder {
+	if rule.Action == changes.ActionCreate || rule.Name == domain.ActionReorder || rule.Entity == domain.TypeRelease {
 		return from, nil
 	}
 	return from, checkReadAt(from.current, submit.Guard.ExpectedUpdatedAt)
 }
 
 func (p Proposer) payload(ctx context.Context, rule domain.WriteRule, in Proposal, from startingPoint, guard *changesapplication.Guard) (payload json.RawMessage, err error) {
+	if in.Type == domain.TypeRelease {
+		return newRelease(in, from, guard)
+	}
 	switch rule.Name {
 	case string(changes.ActionCreate):
 		if payload, err = p.create(ctx, in, from); err == nil {
