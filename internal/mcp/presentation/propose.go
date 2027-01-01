@@ -16,7 +16,7 @@ const proposeDescription = "Gửi một đề xuất đổi một mục. Web ch�
 	"Sửa đề xuất đang mở: gửi change_id, version và phần cần đổi, phần không gửi giữ như trong yêu cầu."
 
 type proposeInput struct {
-	Type              string            `json:"type" jsonschema:"news, page, service hoặc faq"`
+	Type              string            `json:"type" jsonschema:"loại nội dung, xem describe"`
 	Action            string            `json:"action" jsonschema:"xem describe"`
 	ID                string            `json:"id,omitempty" jsonschema:"id của mục; không gửi khi create; reorder thì là id của mục chứa câu hỏi"`
 	Fields            map[string]any    `json:"fields,omitempty" jsonschema:"các trường cần đổi, theo describe"`

@@ -8,8 +8,9 @@ const (
 	exactUpdatedAt = `to_char(x.updated_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`
 	articleFields  = `'updated_at', ` + exactUpdatedAt + `, 'slug', x.slug, 'short_title', x.short_title,
 				'title_align', x.title_align, 'is_published', x.is_published, 'order_index', x.order_index`
-	faqOrder  = `x.order_index, x.created_at, x.id`
-	ownedFAQs = `(SELECT jsonb_agg(jsonb_build_object('id', x.id, 'question', x.question, 'order_index', x.order_index,
+	catalogFields = `'updated_at', ` + exactUpdatedAt + `, 'slug', x.slug, 'is_featured', x.is_featured, 'order_index', x.order_index`
+	faqOrder      = `x.order_index, x.created_at, x.id`
+	ownedFAQs     = `(SELECT jsonb_agg(jsonb_build_object('id', x.id, 'question', x.question, 'order_index', x.order_index,
 					'is_published', x.is_published, 'updated_at', ` + exactUpdatedAt + `) ORDER BY ` + faqOrder + `)
 				FROM faqs x WHERE x.owner_id::text = m.id)`
 	nothingElse = `NULL::jsonb AS body, NULL::jsonb AS seo, NULL::jsonb AS images, NULL::jsonb AS variants`
@@ -73,17 +74,19 @@ var getSources = map[string]string{
 	"brand": `
 		SELECT x.id::text AS id, x.content AS body, ` + seoFields + ` AS seo,
 			CASE WHEN x.logo_url <> '' THEN jsonb_build_array(jsonb_build_object('url', x.logo_url)) END AS images,
-			NULL::jsonb AS variants, jsonb_build_object('warranty_policy', x.warranty_policy) AS details
+			NULL::jsonb AS variants, jsonb_build_object(` + catalogFields + `, 'logo_url', x.logo_url, 'warranty_policy', x.warranty_policy) AS details
 		FROM brands x`,
 	"category": `
 		SELECT x.id::text AS id, x.content AS body, ` + seoFields + ` AS seo, ` + cover + ` AS images, NULL::jsonb AS variants,
-			jsonb_build_object('attributes', (SELECT jsonb_agg(a.code ORDER BY a.order_index, a.code)
+			jsonb_build_object(` + catalogFields + `, 'group_id', x.group_id, 'image_url', x.image_url, 'is_hidden', x.is_hidden,
+				'attributes', (SELECT jsonb_agg(a.code ORDER BY a.order_index, a.code)
 				FROM category_attribute_definitions l JOIN attribute_definitions a ON a.id = l.attribute_definition_id
 				WHERE l.category_id = x.id AND a.deleted_at IS NULL)) AS details
 		FROM categories x`,
 	"group": `
 		SELECT x.id::text AS id, x.content AS body, ` + seoFields + ` AS seo, ` + cover + ` AS images, NULL::jsonb AS variants,
-			jsonb_build_object('categories', (SELECT jsonb_agg(c.name ORDER BY c.order_index, c.name)
+			jsonb_build_object(` + catalogFields + `, 'image_url', x.image_url, 'is_hidden', x.is_hidden,
+				'categories', (SELECT jsonb_agg(c.name ORDER BY c.order_index, c.name)
 				FROM categories c WHERE c.group_id = x.id AND c.deleted_at IS NULL)) AS details
 		FROM group_categories x`,
 	"attribute": `

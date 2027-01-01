@@ -1,6 +1,8 @@
 package domain
 
 import (
+	"slices"
+
 	newsdomain "github.com/u-huey/elc-go/internal/news/domain"
 	"github.com/u-huey/elc-go/internal/platform/seo"
 	"github.com/u-huey/elc-go/internal/platform/shorttitle"
@@ -37,6 +39,7 @@ var (
 )
 
 var writeFields = map[string][]WriteField{
+	"brand": brandFields, "category": categoryFields, "group": groupFields,
 	"news": {
 		{Name: "title", Kind: "text", Actions: onSave, RequiredFor: onCreate, Max: newsdomain.MaxTitleLength},
 		{Name: "slug", Kind: "text", Actions: onSave, RequiredFor: onCreate, Max: newsdomain.MaxSlugLength, Note: "chữ thường, số, gạch ngang"},
@@ -76,10 +79,14 @@ var writeFields = map[string][]WriteField{
 
 var FAQOwnerTypes = []string{"news", "page", "service", "project", "product", "brand", "category", "group", "hp_page", "branch"}
 
+func (f WriteField) clearableID() bool {
+	return f.Kind == "id" && len(f.RequiredFor) == 0
+}
+
 func WriteFields(contentType string) []WriteField {
 	return writeFields[contentType]
 }
 
 func HasArticle(contentType string) bool {
-	return contentType == "news" || contentType == "page" || contentType == "service"
+	return slices.Contains([]string{"news", "page", "service", "brand", "category", "group"}, contentType)
 }

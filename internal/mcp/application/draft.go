@@ -87,9 +87,10 @@ func (p Proposer) patch(shown json.RawMessage, in Proposal, editsOpen bool) (jso
 			return nil, err
 		}
 	}
-	if patch["category_id"] == "" {
-		patch["category_id"] = nil
+	if err := domain.CheckImageURLs(in.Type, patch, shown, p.ImageBase); err != nil {
+		return nil, err
 	}
+	domain.NullClearedIDs(in.Type, patch)
 	body, err := p.article(shown, in, editsOpen)
 	if err != nil {
 		return nil, invalid("bài viết: " + err.Error())

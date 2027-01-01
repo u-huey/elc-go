@@ -15,10 +15,10 @@ import (
 )
 
 const describeDescription = "Cho biết bạn được đề xuất đổi gì. Không có type: các loại và hành động được phép, số lượt đề xuất còn lại hôm nay và số yêu cầu còn mở thêm được. " +
-	"Có type: thêm các trường nhận được, kiểu, giới hạn, trường bắt buộc; body là true thì loại đó có bài viết. Gọi trước khi dùng propose."
+	"Có type: thêm các trường nhận được, kiểu, giới hạn, trường bắt buộc; body là true thì loại đó có bài viết, note là hệ quả cần nói với người dùng trước khi gửi. Gọi trước khi dùng propose."
 
 type describeInput struct {
-	Type string `json:"type,omitempty" jsonschema:"news, page, service hoặc faq"`
+	Type string `json:"type,omitempty" jsonschema:"loại nội dung; bỏ trống để xem các loại được phép"`
 }
 
 type describeOutput struct {
@@ -26,6 +26,7 @@ type describeOutput struct {
 	Actions []string            `json:"actions,omitempty"`
 	Fields  []domain.WriteField `json:"fields,omitempty"`
 	Body    bool                `json:"body,omitempty"`
+	Note    string              `json:"note,omitempty"`
 	Limits  *writeLimits        `json:"limits,omitempty"`
 }
 
@@ -55,7 +56,7 @@ func describeTool(q db.Querier, changeService *changesapplication.Service) Tool 
 			}
 			fields, err := describeFields(ctx, q, in.Type)
 			return describeOutput{
-				Actions: domain.AllowedActions(in.Type, role), Fields: fields, Body: domain.HasArticle(in.Type),
+				Actions: domain.AllowedActions(in.Type, role), Fields: fields, Body: domain.HasArticle(in.Type), Note: domain.TypeNote(in.Type),
 			}, err
 		})
 }
