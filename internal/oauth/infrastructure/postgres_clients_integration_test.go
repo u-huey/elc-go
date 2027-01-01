@@ -56,6 +56,42 @@ func TestPurgeKeepsWhatIsStillNeeded(t *testing.T) {
 	}
 }
 
+func TestPurgeKeepsClientBeingAuthorized(t *testing.T) {
+	c := connect(t)
+	c.exec(t, `INSERT INTO mcp_clients (client_id, source, name, redirect_uris, created_at)
+		SELECT id, 'dcr', 'App', ARRAY['http://localhost/callback'], now() - interval '25 hours'
+		FROM unnest(ARRAY['waiting', 'abandoned']) id`)
+	c.exec(t, `INSERT INTO mcp_auth_requests (client_id, redirect_uri, scopes, code_challenge, expires_at) VALUES
+		('waiting', 'http://localhost/callback', ARRAY['elc.read'], repeat('a', 43), now() + interval '5 minutes'),
+		('abandoned', 'http://localhost/callback', ARRAY['elc.read'], repeat('a', 43), now() - interval '5 minutes')`)
+	if err := c.repo.Purge(context.Background()); err != nil {
+		t.Fatalf("purge: %v", err)
+	}
+	var left []string
+	if err := c.tx.QueryRow(context.Background(), `SELECT array_agg(client_id) FROM mcp_auth_requests
+		WHERE client_id IN ('waiting', 'abandoned')`).Scan(&left); err != nil ||
+		len(left) != 1 || left[0] != "waiting" {
+		t.Fatalf("requests left = %v, err = %v", left, err)
+	}
+}
+
+func TestResolvingDocumentClientRestartsUnusedPeriod(t *testing.T) {
+	const id = "https://claude.ai/oauth/client"
+	c := connect(t)
+	documents := fixedDocument{ClientID: id, RedirectURIs: []string{"http://localhost/callback"}}
+	clients := application.NewClients(c.repo, documents)
+	for range 2 {
+		if _, err := clients.Resolve(context.Background(), id); err != nil {
+			t.Fatalf("resolve: %v", err)
+		}
+		var fresh bool
+		if err := c.tx.QueryRow(context.Background(), "SELECT created_at = now() FROM mcp_clients WHERE client_id = $1", id).Scan(&fresh); err != nil || !fresh {
+			t.Fatalf("fresh = %v, err = %v", fresh, err)
+		}
+		c.exec(t, "UPDATE mcp_clients SET created_at = now() - interval '25 hours' WHERE client_id = $1", id)
+	}
+}
+
 func TestResolveDocumentClientRefreshesStoredCopy(t *testing.T) {
 	const id = "https://claude.ai/oauth/client"
 	c := connect(t)
