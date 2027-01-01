@@ -9,6 +9,7 @@ import (
 func Tools(pool *pgxpool.Pool, changes *changesapplication.Service) []Tool {
 	return []Tool{
 		findTool(pool),
+		getTool(pool),
 		reportTool(pool),
 		ChangesTool(changes, pool),
 	}

@@ -1,0 +1,119 @@
+package infrastructure
+
+const (
+	seoFields = `jsonb_build_object('meta_title', x.meta_title, 'meta_description', x.meta_description)`
+	gallery   = `(SELECT jsonb_agg(jsonb_build_object('url', i->'url', 'alt', i->'alt', 'caption', i->'caption', 'role', i->'role'))
+		FROM jsonb_path_query(x.images, '$[*]') AS i)`
+	cover       = `CASE WHEN COALESCE(x.image_url, '') <> '' THEN jsonb_build_array(jsonb_build_object('url', x.image_url)) END`
+	nothingElse = `NULL::jsonb AS body, NULL::jsonb AS seo, NULL::jsonb AS images, NULL::jsonb AS variants`
+)
+
+var getSources = map[string]string{
+	"news": `
+		SELECT x.id::text AS id, x.content AS body, ` + seoFields + ` AS seo, ` + gallery + ` AS images, NULL::jsonb AS variants,
+			jsonb_build_object('short_title', x.short_title, 'excerpt', x.excerpt, 'topic_labels', x.topic_labels,
+				'category', (SELECT name FROM categories WHERE id = x.category_id)) AS details
+		FROM news x`,
+	"page": `
+		SELECT x.id::text AS id, x.content AS body, ` + seoFields + ` AS seo, NULL::jsonb AS images, NULL::jsonb AS variants,
+			jsonb_build_object('short_title', x.short_title) AS details
+		FROM pages x`,
+	"service": `
+		SELECT x.id::text AS id, x.content AS body, ` + seoFields + ` AS seo, ` + gallery + ` AS images, NULL::jsonb AS variants,
+			jsonb_build_object('short_title', x.short_title, 'description', x.description, 'labels', x.labels,
+				'topic_labels', x.topic_labels, 'brief_prompts', x.brief_prompts,
+				'categories', (SELECT jsonb_agg(c.name ORDER BY c.name) FROM service_categories l
+					JOIN categories c ON c.id = l.category_id WHERE l.service_id = x.id)) AS details
+		FROM services x`,
+	"project": `
+		SELECT x.id::text AS id, x.description AS body, ` + seoFields + ` AS seo, ` + gallery + ` AS images, NULL::jsonb AS variants,
+			jsonb_build_object('short_title', x.short_title, 'topic_labels', x.topic_labels, 'location', x.location,
+				'ward', x.ward, 'completed_at', x.completed_at, 'completed_precision', x.completed_precision,
+				'client_kind', x.client_kind,
+				'client_name', CASE WHEN x.client_kind = 'business' OR x.client_consent_at IS NOT NULL THEN x.client_name END,
+				'indoor_units', x.indoor_units, 'capacity_hp', x.capacity_hp, 'airflow_m3h', x.airflow_m3h,
+				'area_m2', x.area_m2, 'floors', x.floors, 'duration_days', x.duration_days,
+				'warranty_months', x.warranty_months, 'brands', x.brands,
+				'untrusted_testimonial', x.testimonial_quote,
+				'services', (SELECT jsonb_agg(s.title ORDER BY s.title) FROM project_service l
+					JOIN services s ON s.id = l.service_id WHERE l.project_id = x.id),
+				'categories', (SELECT jsonb_agg(jsonb_build_object('name', c.name, 'condition', l.condition) ORDER BY c.name)
+					FROM project_category l JOIN categories c ON c.id = l.category_id WHERE l.project_id = x.id)) AS details
+		FROM projects x`,
+	"project_type": `
+		SELECT x.id::text AS id, x.content AS body, ` + seoFields + ` AS seo,
+			CASE WHEN COALESCE(x.image, '') <> '' THEN jsonb_build_array(jsonb_build_object('url', x.image)) END AS images,
+			NULL::jsonb AS variants,
+			jsonb_build_object('categories', (SELECT jsonb_agg(c.name ORDER BY c.name) FROM project_type_category l
+				JOIN categories c ON c.id = l.category_id WHERE l.project_type_id = x.id)) AS details
+		FROM project_type x`,
+	"product": `
+		SELECT x.id::text AS id, x.description AS body, ` + seoFields + ` AS seo, ` + gallery + ` AS images, ` + productVariants + ` AS variants,
+			jsonb_build_object('highlights', x.highlights, 'topic_labels', x.topic_labels,
+				'product_line', (SELECT name FROM product_lines WHERE id = x.product_line_id),
+				'attributes', (SELECT jsonb_agg(jsonb_build_object('name', a.name, 'unit', a.unit,
+						'value', COALESCE(to_jsonb(v.value_number), to_jsonb(v.value_boolean), to_jsonb(NULLIF(v.value_text, '')),
+							to_jsonb(NULLIF(v.value_options, '{}')))) ORDER BY a.order_index, a.name)
+					FROM product_attribute_values v JOIN attribute_definitions a ON a.id = v.attribute_definition_id
+					WHERE v.product_id = x.id AND v.deleted_at IS NULL AND a.deleted_at IS NULL)) AS details
+		FROM products x`,
+	"product_line": `
+		SELECT x.id::text AS id, ` + nothingElse + `,
+			jsonb_build_object('tier_rank', x.tier_rank, 'description', x.description, 'mpn_prefixes', x.mpn_prefixes,
+				'category', (SELECT name FROM categories WHERE id = x.category_id)) AS details
+		FROM product_lines x`,
+	"brand": `
+		SELECT x.id::text AS id, x.content AS body, ` + seoFields + ` AS seo,
+			CASE WHEN x.logo_url <> '' THEN jsonb_build_array(jsonb_build_object('url', x.logo_url)) END AS images,
+			NULL::jsonb AS variants, jsonb_build_object('warranty_policy', x.warranty_policy) AS details
+		FROM brands x`,
+	"category": `
+		SELECT x.id::text AS id, x.content AS body, ` + seoFields + ` AS seo, ` + cover + ` AS images, NULL::jsonb AS variants,
+			jsonb_build_object('attributes', (SELECT jsonb_agg(a.code ORDER BY a.order_index, a.code)
+				FROM category_attribute_definitions l JOIN attribute_definitions a ON a.id = l.attribute_definition_id
+				WHERE l.category_id = x.id AND a.deleted_at IS NULL)) AS details
+		FROM categories x`,
+	"group": `
+		SELECT x.id::text AS id, x.content AS body, ` + seoFields + ` AS seo, ` + cover + ` AS images, NULL::jsonb AS variants,
+			jsonb_build_object('categories', (SELECT jsonb_agg(c.name ORDER BY c.order_index, c.name)
+				FROM categories c WHERE c.group_id = x.id AND c.deleted_at IS NULL)) AS details
+		FROM group_categories x`,
+	"attribute": `
+		SELECT x.id::text AS id, ` + nothingElse + `,
+			jsonb_build_object('group_label', x.group_label, 'options', x.options, 'is_required', x.is_required,
+				'categories', (SELECT jsonb_agg(c.name ORDER BY c.name) FROM category_attribute_definitions l
+					JOIN categories c ON c.id = l.category_id WHERE l.attribute_definition_id = x.id)) AS details
+		FROM attribute_definitions x`,
+	"hp_page": `
+		SELECT x.id::text AS id, x.content AS body, ` + seoFields + ` AS seo, ` + cover + ` AS images, NULL::jsonb AS variants,
+			jsonb_build_object('attribute_code', x.attribute_code, 'attribute_values', x.attribute_values,
+				'categories', (SELECT jsonb_agg(name ORDER BY name) FROM categories WHERE id = ANY (x.category_ids)),
+				'brands', (SELECT jsonb_agg(name ORDER BY name) FROM brands WHERE id = ANY (x.brand_ids))) AS details
+		FROM hp_pages x`,
+	"branch": `
+		SELECT x.id::text AS id, x.description AS body, ` + seoFields + ` AS seo, ` + gallery + ` AS images, NULL::jsonb AS variants,
+			jsonb_build_object('phone', x.phone, 'email', x.email, 'maps_url', x.maps_url, 'province', x.province_name,
+				'ward', x.ward_name, 'postal_code', x.postal_code) AS details
+		FROM branches x`,
+	"contact":  `SELECT x.id::text AS id, ` + nothingElse + `, '{}'::jsonb AS details FROM contacts x`,
+	"faq":      `SELECT x.id::text AS id, ` + nothingElse + `, jsonb_build_object('answer', x.answer) AS details FROM faqs x`,
+	"review":   `SELECT x.id::text AS id, ` + nothingElse + `, '{}'::jsonb AS details FROM reviews x`,
+	"redirect": `SELECT x.id::text AS id, ` + nothingElse + `, jsonb_build_object('note', x.note) AS details FROM redirects x`,
+	"url": `
+		SELECT x.path AS id, ` + nothingElse + `,
+			jsonb_build_object('note', x.note, 'keep_gone', x.keep_gone) AS details
+		FROM urls x`,
+	"lead": `SELECT x.id::text AS id, ` + nothingElse + `, '{}'::jsonb AS details FROM inquiries x`,
+}
+
+const productVariants = `(SELECT jsonb_agg(jsonb_build_object(
+		'mpn', v.mpn, 'sku', v.sku, 'gtin', v.gtin, 'is_default', v.is_default, 'is_active', v.is_active,
+		'stock', v.stock_status, 'original_price', v.original_price, 'sale_price', v.sale_price,
+		'discount_percent', v.discount_percent, 'weight', v.weight,
+		'options', (SELECT jsonb_object_agg(o.name, ov.value) FROM product_variant_option_values l
+			JOIN product_option_values ov ON ov.id = l.option_value_id JOIN product_options o ON o.id = ov.option_id
+			WHERE l.variant_id = v.id),
+		'components', (SELECT jsonb_agg(jsonb_build_object('mpn', part.mpn, 'quantity', l.quantity, 'role', l.role) ORDER BY part.mpn)
+			FROM product_variant_components l JOIN product_variants part ON part.id = l.component_variant_id
+			WHERE l.parent_variant_id = v.id)) ORDER BY v.order_index, v.mpn)
+	FROM product_variants v WHERE v.product_id = x.id AND v.deleted_at IS NULL)`

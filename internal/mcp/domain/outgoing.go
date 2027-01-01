@@ -23,7 +23,7 @@ func MaskPersonal(text string) string {
 func Outgoing(fields map[string]any) map[string]any {
 	kept := map[string]any{}
 	for name, value := range fields {
-		if text, ok := value.(string); ok && strings.HasPrefix(name, untrustedPrefix) {
+		if text, ok := value.(string); ok && (name == "note" || strings.HasPrefix(name, untrustedPrefix)) {
 			value = truncate(MaskPersonal(text), untrustedLimit)
 		}
 		if value = withoutEmpty(value); value != nil {
