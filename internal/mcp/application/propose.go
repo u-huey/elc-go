@@ -94,10 +94,7 @@ func (p Proposer) payload(ctx context.Context, rule domain.WriteRule, in Proposa
 	if from.open != nil && from.open.Status == changes.StatusPending {
 		return nil, errNoChange
 	}
-	if in.Type == "faq" {
-		return nil, confirmQuestion(in, from.current)
-	}
-	return nil, nil
+	return nil, confirmName(in, from.current)
 }
 
 func checkReadAt(current json.RawMessage, readAt time.Time) error {

@@ -58,6 +58,8 @@ var typeNotes = map[string]string{
 	"catalog_page": "Trang Tất cả sản phẩm, chỉ có một; id lấy từ find type catalog_page.",
 	"project":      "Không đưa tên khách cá nhân vào tiêu đề, bài hay chú thích ảnh; tên khách, lời chứng thực chỉ sửa trên trang quản trị. Bật is_published cần đủ: loại công trình, dịch vụ, tỉnh, hãng, thiết bị kèm tình trạng, số thiết bị, ít nhất 3 ảnh đều có alt.",
 	"project_type": "Không có bản nháp: duyệt tạo là hiện ngay. delete làm mọi dự án thuộc loại này mất loại công trình; tạo lại loại không gắn lại, và không có restore.",
+	"branch":       "delete là mất hẳn: confirm_name phải gõ lại đúng name; muốn ẩn tạm thì tắt is_published.",
+	"contact":      "delete là mất hẳn: confirm_name phải gõ lại đúng value; muốn ẩn tạm thì tắt is_active.",
 }
 
 func TypeNote(contentType string) string {

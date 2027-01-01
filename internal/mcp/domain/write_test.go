@@ -9,9 +9,11 @@ import (
 	"testing"
 
 	attributeapplication "github.com/u-huey/elc-go/internal/attribute/application"
+	branchapplication "github.com/u-huey/elc-go/internal/branch/application"
 	brandapplication "github.com/u-huey/elc-go/internal/brand/application"
 	categoryapplication "github.com/u-huey/elc-go/internal/category/application"
 	changes "github.com/u-huey/elc-go/internal/changes/domain"
+	contactapplication "github.com/u-huey/elc-go/internal/contact/application"
 	faqapplication "github.com/u-huey/elc-go/internal/faq/application"
 	groupapplication "github.com/u-huey/elc-go/internal/group/application"
 	hppageapplication "github.com/u-huey/elc-go/internal/hp-page/application"
@@ -48,6 +50,8 @@ func TestWhoMayProposeWhat(t *testing.T) {
 		"catalog_page update": everyone,
 		"project create":      everyone, "project update": everyone, "project restore": everyone, "project delete": admins,
 		"project_type create": everyone, "project_type update": everyone, "project_type delete": admins,
+		"branch create": everyone, "branch update": everyone, "branch delete": admins,
+		"contact create": everyone, "contact update": everyone, "contact delete": admins,
 		"faq create": everyone, "faq update": everyone, "faq reorder": everyone, "faq delete": admins,
 		"product create": everyone, "product update": everyone, "product archive": everyone, "product unarchive": everyone, "product restore": everyone, "product delete": admins,
 	}
@@ -88,6 +92,8 @@ func TestWriteFieldsMatchWhatTheModulesKeep(t *testing.T) {
 		"catalog_page update": productapplication.UpdateCatalogPageRequest{},
 		"project create":      projectapplication.CreateProjectRequest{}, "project update": projectapplication.UpdateProjectRequest{},
 		"project_type create": projecttypeapplication.CreateProjectTypeRequest{}, "project_type update": projecttypeapplication.UpdateProjectTypeRequest{},
+		"branch create": branchapplication.CreateBranchRequest{}, "branch update": branchapplication.UpdateBranchRequest{},
+		"contact create": contactapplication.CreateContactRequest{}, "contact update": contactapplication.UpdateContactRequest{},
 		"faq create": faqapplication.CreateFAQRequest{}, "faq update": faqapplication.UpdateFAQRequest{},
 		"product create": productapplication.CreateProductRequest{}, "product update": productapplication.UpdateProductRequest{},
 	} {

@@ -118,10 +118,14 @@ var getSources = map[string]string{
 		FROM product_catalog_page x`,
 	"branch": `
 		SELECT x.id::text AS id, x.description AS body, ` + seoFields + ` AS seo, ` + gallery + ` AS images, NULL::jsonb AS variants,
-			jsonb_build_object('phone', x.phone, 'email', x.email, 'maps_url', x.maps_url, 'province', x.province_name,
-				'ward', x.ward_name, 'postal_code', x.postal_code) AS details
+			jsonb_build_object('updated_at', ` + exactUpdatedAt + `, 'slug', x.slug, 'name_align', x.name_align, 'phone', x.phone, 'email', x.email,
+				'maps_url', x.maps_url, 'maps_embed', x.maps_embed, 'province_name', x.province_name, 'ward_name', x.ward_name,
+				'postal_code', x.postal_code, 'is_published', x.is_published, 'order_index', x.order_index) AS details
 		FROM branches x`,
-	"contact": `SELECT x.id::text AS id, ` + nothingElse + `, '{}'::jsonb AS details FROM contacts x`,
+	"contact": `
+		SELECT x.id::text AS id, ` + nothingElse + `,
+			jsonb_build_object('updated_at', ` + exactUpdatedAt + `, 'type', x.type, 'label', x.label, 'is_active', x.is_active, 'order_index', x.order_index) AS details
+		FROM contacts x`,
 	"faq": `
 		SELECT x.id::text AS id, ` + nothingElse + `,
 			jsonb_build_object('updated_at', ` + exactUpdatedAt + `, 'answer', x.answer, 'is_published', x.is_published,

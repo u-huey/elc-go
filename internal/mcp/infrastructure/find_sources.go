@@ -81,7 +81,7 @@ var findSources = map[string]findSource{
 	"contact": {"updated_at", `
 		SELECT x.id::text AS id, 'contacts' AS tbl, COALESCE(x.label, x.type) AS name,
 			CASE WHEN x.is_active THEN 'published' ELSE 'draft' END AS state,
-			NULL::timestamptz AS dated, concat_ws(' ', x.type, x.label, x.value) AS search,
+			x.updated_at AS dated, concat_ws(' ', x.type, x.label, x.value) AS search,
 			jsonb_build_object('channel', x.type, 'value', x.value) AS extra
 		FROM contacts x`},
 	"faq": {"updated_at", `

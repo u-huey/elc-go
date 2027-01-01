@@ -23,7 +23,7 @@ type proposeInput struct {
 	Body              string            `json:"body,omitempty" jsonschema:"chỉ khi create: cả bài bằng Markdown, tối đa 60.000 ký tự"`
 	BodyEdits         []domain.BodyEdit `json:"body_edits,omitempty" jsonschema:"khi update, hoặc sửa yêu cầu create đang mở (index lấy từ changes include body). op: replace, insert_after (index -1 là đầu bài), delete; index là số get trả, tính trên bài gốc; không sửa khối locked"`
 	ExpectedUpdatedAt string            `json:"expected_updated_at,omitempty" jsonschema:"chép nguyên updated_at từ get; cần cho mọi action trừ create, reorder"`
-	ConfirmName       string            `json:"confirm_name,omitempty" jsonschema:"chỉ khi delete faq: gõ lại đúng câu hỏi"`
+	ConfirmName       string            `json:"confirm_name,omitempty" jsonschema:"chỉ khi delete faq, contact, branch: gõ lại đúng question, value, name của mục đó"`
 	ChangeID          string            `json:"change_id,omitempty" jsonschema:"chỉ khi sửa yêu cầu đang mở của mình; gửi kèm version, type, action, id như yêu cầu đó"`
 	Version           int               `json:"version,omitempty" jsonschema:"version hiện tại của yêu cầu, lấy từ changes"`
 }
