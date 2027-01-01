@@ -43,7 +43,7 @@ var writeFields = map[string][]WriteField{
 		shortTitleField, titleAlignField,
 		{Name: "excerpt", Kind: "text", Actions: onSave},
 		imagesField,
-		{Name: "category_id", Kind: "id", Actions: onSave, Note: `id lấy từ find type category; "" là bỏ danh mục`},
+		{Name: "category_id", Kind: "id", Actions: onSave, Note: `id lấy từ find type category; khi update, "" là bỏ danh mục; create thì không gửi`},
 		topicField, publishedField, metaTitleField, metaDescField, orderField,
 	},
 	"page": {
