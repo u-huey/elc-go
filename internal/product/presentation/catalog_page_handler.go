@@ -1,12 +1,11 @@
 package presentation
 
 import (
-	"encoding/json"
+	"net/http"
+
 	changesapplication "github.com/u-huey/elc-go/internal/changes/application"
 	changes "github.com/u-huey/elc-go/internal/changes/domain"
 	changespresentation "github.com/u-huey/elc-go/internal/changes/presentation"
-	"net/http"
-	"time"
 
 	"github.com/go-chi/chi/v5"
 
@@ -15,26 +14,6 @@ import (
 	"github.com/u-huey/elc-go/internal/product/application"
 	"github.com/u-huey/elc-go/internal/product/domain"
 )
-
-type catalogPageResponse struct {
-	Content         json.RawMessage `json:"content"`
-	MetaTitle       *string         `json:"meta_title"`
-	MetaDescription *string         `json:"meta_description"`
-	UpdatedAt       time.Time       `json:"updated_at"`
-}
-
-func toCatalogPageResponse(p *domain.CatalogPage) catalogPageResponse {
-	return catalogPageResponse{
-		Content: p.Content(), MetaTitle: p.MetaTitle(), MetaDescription: p.MetaDescription(),
-		UpdatedAt: p.UpdatedAt(),
-	}
-}
-
-type updateCatalogPageRequest struct {
-	Content         json.RawMessage `json:"content"`
-	MetaTitle       *string         `json:"meta_title"`
-	MetaDescription *string         `json:"meta_description"`
-}
 
 type CatalogPageHandler struct {
 	repo    domain.CatalogPageRepository
@@ -51,7 +30,7 @@ func (h *CatalogPageHandler) Get(w http.ResponseWriter, r *http.Request) {
 		httpserver.WriteError(w, err)
 		return
 	}
-	httpserver.WriteJSON(w, http.StatusOK, toCatalogPageResponse(p))
+	httpserver.WriteJSON(w, http.StatusOK, application.NewCatalogPageView(p))
 }
 
 func (h *CatalogPageHandler) Update(w http.ResponseWriter, r *http.Request) {

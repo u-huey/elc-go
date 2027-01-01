@@ -65,6 +65,19 @@ func (p ProductLineChanges) Snapshot(ctx context.Context, q db.Querier, id strin
 	return &changes.Snapshot{Title: l.Name(), Data: data}, nil
 }
 
+func (p ProductLineChanges) Merge(action changes.Action, base, patch json.RawMessage) (json.RawMessage, error) {
+	var whole any = &ProductLineUpdate{}
+	if action == changes.ActionCreate {
+		whole = &ProductLineCreate{}
+	}
+	for _, layer := range []json.RawMessage{base, patch} {
+		if err := decodePayload(layer, whole); err != nil {
+			return nil, err
+		}
+	}
+	return json.Marshal(whole)
+}
+
 func (p ProductLineChanges) Apply(ctx context.Context, q db.Querier, action changes.Action, id string, payload json.RawMessage) error {
 	repo := p.Repo(q)
 	if action == changes.ActionCreate {
