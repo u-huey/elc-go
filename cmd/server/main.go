@@ -467,8 +467,9 @@ func main() {
 		log.Error("MCP stays off", zap.Error(err))
 	}
 	if mcpEnabled {
-		oauthClients := oauthapplication.NewClients(oauthRepo, oauthinfra.NewDocumentFetcher())
-		oauthpresentation.RegisterRoutes(router, oauthpresentation.NewHandler(mcpConfig, oauthClients))
+		oauthClients := oauthapplication.NewClients(oauthRepo, oauthinfra.NewDocumentCache(oauthinfra.NewDocumentFetcher()))
+		authorize := oauthapplication.NewAuthorize(mcpConfig, oauthClients, oauthRepo)
+		oauthpresentation.RegisterRoutes(router, oauthpresentation.NewHandler(mcpConfig, oauthClients, authorize))
 		mcpAccess := oauthapplication.NewService(oauthinfra.NewRepository(pool))
 		router.Method(http.MethodPost, "/mcp",
 			mcppresentation.NewHandler(mcpAccess, mcpConfig.PublicURL, mcppresentation.Tools(pool, changeService), log))

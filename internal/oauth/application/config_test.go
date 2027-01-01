@@ -18,7 +18,7 @@ func TestConfigFromEnv(t *testing.T) {
 	}
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {
-			env := map[string]string{"MCP_ENABLED": c.flag, "MCP_PUBLIC_URL": c.url}
+			env := map[string]string{"MCP_ENABLED": c.flag, "MCP_PUBLIC_URL": c.url, "APP_BASE_URL": "https://example.com"}
 			_, enabled, err := ConfigFromEnv(func(key string) string { return env[key] })
 			if enabled != c.enabled || (err != nil) != c.wantErr {
 				t.Fatalf("enabled = %v, err = %v", enabled, err)

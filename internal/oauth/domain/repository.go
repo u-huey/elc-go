@@ -1,6 +1,9 @@
 package domain
 
-import "context"
+import (
+	"context"
+	"time"
+)
 
 type Repository interface {
 	CreateGrant(ctx context.Context, grant Grant) (id string, err error)
@@ -14,6 +17,10 @@ type ClientRepository interface {
 	AddRegisteredClient(ctx context.Context, client Client, maxUnused int) (added bool, err error)
 	SaveDocumentClient(ctx context.Context, client Client) error
 	FindClient(ctx context.Context, id string) (*Client, error)
+}
+
+type RequestRepository interface {
+	AddRequest(ctx context.Context, request AuthRequest, ttl time.Duration, maxPending int) (id string, added bool, err error)
 }
 
 type DocumentFetcher interface {
