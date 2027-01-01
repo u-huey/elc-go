@@ -20,10 +20,11 @@ type Proposal struct {
 	Body              string
 	BodyEdits         []domain.BodyEdit
 	ExpectedUpdatedAt string
+	ConfirmName       string
 }
 
 func (p Proposal) check(rule domain.WriteRule) (readAt time.Time, err error) {
-	creates := rule.Action == changes.ActionCreate
+	creates, reorders := rule.Action == changes.ActionCreate, rule.Name == domain.ActionReorder
 	writesBody, editsBody := p.Body != "", len(p.BodyEdits) > 0
 	switch {
 	case creates && p.ID != "":
@@ -38,13 +39,15 @@ func (p Proposal) check(rule domain.WriteRule) (readAt time.Time, err error) {
 		return readAt, invalid("body_edits: chỉ dùng khi update")
 	case utf8.RuneCountInString(p.Body) > maxBodyRunes:
 		return readAt, invalid("body: tối đa 60.000 ký tự")
-	case creates && p.ExpectedUpdatedAt != "":
-		return readAt, invalid("expected_updated_at: create không nhận trường này")
+	case (creates || reorders) && p.ExpectedUpdatedAt != "":
+		return readAt, invalid("expected_updated_at: " + p.Action + " không nhận trường này")
+	case p.ConfirmName != "" && (p.Type != "faq" || rule.Action != changes.ActionDelete):
+		return readAt, invalid("confirm_name: chỉ dùng khi delete faq")
 	}
 	if err := domain.CheckFields(p.Type, p.Action, p.Fields); err != nil {
 		return readAt, err
 	}
-	if err := p.checkNoMasks(); err != nil || creates {
+	if err := p.checkNoMasks(); err != nil || creates || reorders {
 		return readAt, err
 	}
 	readAt, err = time.Parse(time.RFC3339Nano, strings.TrimSpace(p.ExpectedUpdatedAt))

@@ -19,6 +19,6 @@ func Tools(pool *pgxpool.Pool, changes *changesapplication.Service) []Tool {
 func WriteTools(pool *pgxpool.Pool, changes *changesapplication.Service, appURL, imageBase string) []Tool {
 	return []Tool{
 		describeTool(pool),
-		proposeTool(application.Proposer{Changes: changes, Staff: pool, ImageBase: imageBase}, appURL),
+		proposeTool(application.Proposer{Changes: changes, DB: pool, ImageBase: imageBase}, appURL),
 	}
 }

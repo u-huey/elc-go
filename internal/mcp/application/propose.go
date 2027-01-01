@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"maps"
+	"net/http"
 	"strings"
 	"time"
 
@@ -18,9 +19,11 @@ import (
 	"github.com/u-huey/elc-go/internal/platform/db"
 )
 
+var errNoChange = &apperr.AppError{Status: http.StatusBadRequest, Code: "NO_CHANGE", Message: "không có gì khác bản hiện tại"}
+
 type Proposer struct {
 	Changes   *changesapplication.Service
-	Staff     db.Querier
+	DB        db.Querier
 	ImageBase string
 }
 
@@ -33,23 +36,37 @@ func (p Proposer) Propose(ctx context.Context, actor, role string, in Proposal) 
 	if err != nil {
 		return nil, err
 	}
-	payload, err := p.payload(ctx, rule, in, readAt)
+	in.ID, in.Fields = strings.ToLower(in.ID), domain.LowerIDs(in.Type, in.Fields)
+	guard := &changesapplication.Guard{ExpectedUpdatedAt: readAt}
+	payload, err := p.payload(ctx, rule, in, guard)
 	if err != nil {
 		return nil, err
 	}
 	change, err := p.Changes.Submit(ctx, changesapplication.SubmitInput{
 		EntityType: rule.Entity, EntityID: in.ID, Action: rule.Action, Payload: payload, Actor: actor,
-		Via: changes.ViaMCP, Guard: &changesapplication.Guard{ExpectedUpdatedAt: readAt},
+		Via: changes.ViaMCP, Guard: guard,
 	})
 	return change, p.explain(ctx, err)
 }
 
-func (p Proposer) payload(ctx context.Context, rule domain.WriteRule, in Proposal, readAt time.Time) (json.RawMessage, error) {
-	switch rule.Action {
-	case changes.ActionCreate:
+func (p Proposer) payload(ctx context.Context, rule domain.WriteRule, in Proposal, guard *changesapplication.Guard) (payload json.RawMessage, err error) {
+	switch rule.Name {
+	case domain.ActionReorder:
+		payload, guard.ExpectedIDs, err = p.newOrder(ctx, in)
+		return payload, err
+	case string(changes.ActionUpdate):
+		return p.update(ctx, rule, in, guard.ExpectedUpdatedAt)
+	case string(changes.ActionCreate):
+		if in.Type == "faq" {
+			if err := p.checkOwner(ctx, in.Fields); err != nil {
+				return nil, err
+			}
+		}
 		return p.draft(nil, in)
-	case changes.ActionUpdate:
-		return p.update(ctx, rule, in, readAt)
+	case string(changes.ActionDelete):
+		if in.Type == "faq" {
+			return nil, p.confirmQuestion(ctx, in)
+		}
 	}
 	return nil, nil
 }
@@ -72,7 +89,7 @@ func (p Proposer) update(ctx context.Context, rule domain.WriteRule, in Proposal
 	}
 	changed, err := domain.DiffChange(current.Data, payload)
 	if err == nil && len(changed) == 0 {
-		err = &apperr.AppError{Status: 400, Code: "NO_CHANGE", Message: "không trường nào khác bản hiện tại"}
+		err = errNoChange
 	}
 	return payload, err
 }
@@ -136,10 +153,10 @@ func (p Proposer) explain(ctx context.Context, err error) error {
 	if !errors.As(err, &holder) {
 		return err
 	}
-	staff, staffErr := infrastructure.StaffByID(ctx, p.Staff, []string{string(holder)})
+	staff, staffErr := infrastructure.StaffByID(ctx, p.DB, []string{string(holder)})
 	if staffErr != nil {
 		return staffErr
 	}
 	name := domain.MaskEmails(staff[string(holder)].Name)
-	return &apperr.AppError{Status: 409, Code: "OPEN_BY_OTHER", Message: "nội dung này đang có yêu cầu của " + name + " chờ xử lý"}
+	return &apperr.AppError{Status: http.StatusConflict, Code: "OPEN_BY_OTHER", Message: "nội dung này đang có yêu cầu của " + name + " chờ xử lý"}
 }

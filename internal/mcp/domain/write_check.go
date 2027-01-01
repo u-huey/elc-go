@@ -99,3 +99,25 @@ func matchesKind(kind string, value any) bool {
 func IsID(text string) bool {
 	return len(text) == 36 && uuid.Validate(text) == nil
 }
+
+func LowerIDs(contentType string, sent map[string]any) map[string]any {
+	lowered := maps.Clone(sent)
+	for _, field := range writeFields[contentType] {
+		switch value := sent[field.Name].(type) {
+		case string:
+			if field.Kind == "id" {
+				lowered[field.Name] = strings.ToLower(value)
+			}
+		case []any:
+			if field.Kind == "id[]" {
+				ids := make([]any, len(value))
+				for i, id := range value {
+					text, _ := id.(string)
+					ids[i] = strings.ToLower(text)
+				}
+				lowered[field.Name] = ids
+			}
+		}
+	}
+	return lowered
+}
