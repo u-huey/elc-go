@@ -132,7 +132,7 @@ func TestURLDecisionThroughPool(t *testing.T) {
 	p, _, _ := newRedirectPool(t)
 	path := "/" + p.slug + "-url"
 	p.scalar("INSERT INTO urls (path, status) VALUES ($1, 'undecided') RETURNING path", path)
-	id := redirectpresentation.URLDecisionID(path)
+	id := redirectdomain.URLDecisionID(path)
 	status := func() string {
 		return p.scalar("SELECT concat_ws('|', status, keep_gone, note) FROM urls WHERE path = $1", path)
 	}
@@ -153,7 +153,7 @@ func TestURLDecisionThroughPool(t *testing.T) {
 	if _, err := p.submit("url_decision", changes.ActionUpdate, id, body); code(err) != "VALIDATION_ERROR" {
 		t.Errorf("already gone: %v", err)
 	}
-	if _, err := p.submit("url_decision", changes.ActionUpdate, redirectpresentation.URLDecisionID("/it-dot-khong-co"),
+	if _, err := p.submit("url_decision", changes.ActionUpdate, redirectdomain.URLDecisionID("/it-dot-khong-co"),
 		`{"path":"/it-dot-khong-co","decision":"gone"}`); code(err) != "NOT_FOUND" {
 		t.Errorf("unknown path: %v", err)
 	}

@@ -34,7 +34,7 @@ func (p Proposal) check(rule domain.WriteRule) (readAt time.Time, err error) {
 		return readAt, invalid("change_id, version: gửi cùng nhau, lấy từ propose hoặc changes")
 	case creates && p.ID != "":
 		return readAt, invalid("id: create không nhận id")
-	case !creates && !domain.IsID(p.ID):
+	case !creates && !domain.IsItemID(p.Type, p.ID):
 		return readAt, invalid("id: thiếu hoặc sai định dạng")
 	case (writesBody || editsBody) && !domain.HasArticle(p.Type):
 		return readAt, invalid("body: " + p.Type + " không có bài viết")
@@ -61,8 +61,10 @@ func (p Proposal) check(rule domain.WriteRule) (readAt time.Time, err error) {
 	if creates && edits {
 		return readAt, p.checkNoMasks()
 	}
-	if err := domain.CheckRequired(p.Type, p.Action, p.Fields); err != nil {
-		return readAt, err
+	if !edits || reorders {
+		if err := domain.CheckRequired(p.Type, p.Action, p.Fields); err != nil {
+			return readAt, err
+		}
 	}
 	if err := p.checkNoMasks(); err != nil || creates || reorders {
 		return readAt, err
