@@ -459,7 +459,7 @@ func main() {
 
 	mcpConfig, mcpEnabled, err := oauthapplication.ConfigFromEnv(os.Getenv)
 	if err != nil {
-		log.Fatal("invalid MCP config", zap.Error(err))
+		log.Error("MCP stays off", zap.Error(err))
 	}
 	if mcpEnabled {
 		mcpAccess := oauthapplication.NewService(oauthinfra.NewRepository(pool))
