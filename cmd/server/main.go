@@ -469,7 +469,9 @@ func main() {
 	if mcpEnabled {
 		oauthClients := oauthapplication.NewClients(oauthRepo, oauthinfra.NewDocumentCache(oauthinfra.NewDocumentFetcher()))
 		authorize := oauthapplication.NewAuthorize(mcpConfig, oauthClients, oauthRepo)
+		consent := oauthapplication.NewConsent(mcpConfig, oauthRepo)
 		oauthpresentation.RegisterRoutes(router, oauthpresentation.NewHandler(mcpConfig, oauthClients, authorize))
+		oauthpresentation.RegisterConsentRoutes(router, oauthpresentation.NewConsentHandler(consent), tokenIssuer)
 		mcpAccess := oauthapplication.NewService(oauthinfra.NewRepository(pool))
 		router.Method(http.MethodPost, "/mcp",
 			mcppresentation.NewHandler(mcpAccess, mcpConfig.PublicURL, mcppresentation.Tools(pool, changeService), log))
