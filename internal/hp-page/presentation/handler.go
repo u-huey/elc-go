@@ -1,11 +1,12 @@
 package presentation
 
 import (
+	"net/http"
+	"strconv"
+
 	changesapplication "github.com/u-huey/elc-go/internal/changes/application"
 	changes "github.com/u-huey/elc-go/internal/changes/domain"
 	changespresentation "github.com/u-huey/elc-go/internal/changes/presentation"
-	"net/http"
-	"strconv"
 
 	"github.com/go-chi/chi/v5"
 
@@ -52,7 +53,7 @@ func (h *HpPageHandler) List(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	httpserver.WriteJSON(w, http.StatusOK, toHpPageResponseList(pages))
+	httpserver.WriteJSON(w, http.StatusOK, application.NewHpPageViews(pages))
 }
 
 func (h *HpPageHandler) GetByID(w http.ResponseWriter, r *http.Request) {
@@ -68,7 +69,7 @@ func (h *HpPageHandler) GetByID(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	httpserver.WriteJSON(w, http.StatusOK, toHpPageResponse(p))
+	httpserver.WriteJSON(w, http.StatusOK, application.NewHpPageView(p))
 }
 
 func (h *HpPageHandler) GetBySlug(w http.ResponseWriter, r *http.Request) {
@@ -84,7 +85,7 @@ func (h *HpPageHandler) GetBySlug(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	httpserver.WriteJSON(w, http.StatusOK, toHpPageResponse(p))
+	httpserver.WriteJSON(w, http.StatusOK, application.NewHpPageView(p))
 }
 
 func (h *HpPageHandler) Create(w http.ResponseWriter, r *http.Request) {
@@ -101,37 +102,4 @@ func (h *HpPageHandler) Delete(w http.ResponseWriter, r *http.Request) {
 
 func (h *HpPageHandler) Restore(w http.ResponseWriter, r *http.Request) {
 	changespresentation.Submit(w, r, h.changes, HpPageEntity, changes.ActionRestore, chi.URLParam(r, "id"), nil)
-}
-
-func toCreateHpPageInput(req createHpPageRequest) domain.CreateHpPageInput {
-	return domain.CreateHpPageInput{
-		Name:            req.Name,
-		Slug:            req.Slug,
-		ImageURL:        req.ImageURL,
-		MetaTitle:       req.MetaTitle,
-		MetaDescription: req.MetaDescription,
-		OrderIndex:      req.OrderIndex,
-		Content:         req.Content,
-		AttributeCode:   req.AttributeCode,
-		AttributeValues: req.AttributeValues,
-		CategoryIDs:     req.CategoryIDs,
-		BrandIDs:        req.BrandIDs,
-	}
-}
-
-func toUpdateHpPageInput(id string, req updateHpPageRequest) domain.UpdateHpPageInput {
-	return domain.UpdateHpPageInput{
-		ID:              id,
-		Name:            req.Name,
-		Slug:            req.Slug,
-		ImageURL:        req.ImageURL,
-		MetaTitle:       req.MetaTitle,
-		MetaDescription: req.MetaDescription,
-		OrderIndex:      req.OrderIndex,
-		Content:         req.Content,
-		AttributeCode:   req.AttributeCode,
-		AttributeValues: req.AttributeValues,
-		CategoryIDs:     req.CategoryIDs,
-		BrandIDs:        req.BrandIDs,
-	}
 }

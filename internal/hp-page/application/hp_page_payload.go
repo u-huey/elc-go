@@ -1,4 +1,4 @@
-package presentation
+package application
 
 import (
 	"encoding/json"
@@ -7,7 +7,7 @@ import (
 	"github.com/u-huey/elc-go/internal/hp-page/domain"
 )
 
-type hpPageResponse struct {
+type HpPageView struct {
 	ID              string          `json:"id"`
 	Name            string          `json:"name"`
 	Slug            string          `json:"slug"`
@@ -25,8 +25,8 @@ type hpPageResponse struct {
 	DeletedAt       *time.Time      `json:"deleted_at"`
 }
 
-func toHpPageResponse(p *domain.HpPage) hpPageResponse {
-	return hpPageResponse{
+func NewHpPageView(p *domain.HpPage) HpPageView {
+	return HpPageView{
 		ID:              p.ID(),
 		Name:            p.Name(),
 		Slug:            p.Slug(),
@@ -45,15 +45,15 @@ func toHpPageResponse(p *domain.HpPage) hpPageResponse {
 	}
 }
 
-func toHpPageResponseList(pages []*domain.HpPage) []hpPageResponse {
-	result := make([]hpPageResponse, len(pages))
+func NewHpPageViews(pages []*domain.HpPage) []HpPageView {
+	result := make([]HpPageView, len(pages))
 	for i, p := range pages {
-		result[i] = toHpPageResponse(p)
+		result[i] = NewHpPageView(p)
 	}
 	return result
 }
 
-type createHpPageRequest struct {
+type CreateHpPageRequest struct {
 	Name            string          `json:"name"`
 	Slug            string          `json:"slug"`
 	ImageURL        string          `json:"image_url"`
@@ -67,7 +67,7 @@ type createHpPageRequest struct {
 	BrandIDs        []string        `json:"brand_ids"`
 }
 
-type updateHpPageRequest struct {
+type UpdateHpPageRequest struct {
 	Name            *string         `json:"name"`
 	Slug            *string         `json:"slug"`
 	ImageURL        *string         `json:"image_url"`
@@ -79,4 +79,37 @@ type updateHpPageRequest struct {
 	AttributeValues []string        `json:"attribute_values"`
 	CategoryIDs     []string        `json:"category_ids"`
 	BrandIDs        []string        `json:"brand_ids"`
+}
+
+func toCreateHpPageInput(req CreateHpPageRequest) domain.CreateHpPageInput {
+	return domain.CreateHpPageInput{
+		Name:            req.Name,
+		Slug:            req.Slug,
+		ImageURL:        req.ImageURL,
+		MetaTitle:       req.MetaTitle,
+		MetaDescription: req.MetaDescription,
+		OrderIndex:      req.OrderIndex,
+		Content:         req.Content,
+		AttributeCode:   req.AttributeCode,
+		AttributeValues: req.AttributeValues,
+		CategoryIDs:     req.CategoryIDs,
+		BrandIDs:        req.BrandIDs,
+	}
+}
+
+func toUpdateHpPageInput(id string, req UpdateHpPageRequest) domain.UpdateHpPageInput {
+	return domain.UpdateHpPageInput{
+		ID:              id,
+		Name:            req.Name,
+		Slug:            req.Slug,
+		ImageURL:        req.ImageURL,
+		MetaTitle:       req.MetaTitle,
+		MetaDescription: req.MetaDescription,
+		OrderIndex:      req.OrderIndex,
+		Content:         req.Content,
+		AttributeCode:   req.AttributeCode,
+		AttributeValues: req.AttributeValues,
+		CategoryIDs:     req.CategoryIDs,
+		BrandIDs:        req.BrandIDs,
+	}
 }

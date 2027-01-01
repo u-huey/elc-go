@@ -3,7 +3,6 @@ package presentation
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"net/http"
 	"slices"
 
@@ -43,7 +42,7 @@ func (h *AttributeDefinitionHandler) List(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	httpserver.WriteJSON(w, http.StatusOK, toAttributeDefinitionResponseList(defs))
+	httpserver.WriteJSON(w, http.StatusOK, application.NewAttributeDefinitionViews(defs))
 }
 
 func (h *AttributeDefinitionHandler) GetByID(w http.ResponseWriter, r *http.Request) {
@@ -59,7 +58,7 @@ func (h *AttributeDefinitionHandler) GetByID(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
-	httpserver.WriteJSON(w, http.StatusOK, toAttributeDefinitionResponse(d))
+	httpserver.WriteJSON(w, http.StatusOK, application.NewAttributeDefinitionView(d))
 }
 
 func (h *AttributeDefinitionHandler) Create(w http.ResponseWriter, r *http.Request) {
@@ -79,7 +78,7 @@ func (h *AttributeDefinitionHandler) Restore(w http.ResponseWriter, r *http.Requ
 }
 
 func (h *AttributeDefinitionHandler) AttachCategories(w http.ResponseWriter, r *http.Request) {
-	var req attachCategoriesRequest
+	var req application.AttachCategoriesRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		httpserver.WriteError(w, apperr.NewValidationError("invalid JSON body", nil))
 		return
@@ -116,40 +115,5 @@ func (h *AttributeDefinitionHandler) pendingWithCategories(ctx context.Context, 
 	if err != nil {
 		return nil, err
 	}
-	payload := map[string]any{}
-	var pending updateAttributeDefinitionRequest
-	if open != nil {
-		if open.Action != changes.ActionUpdate {
-			return nil, apperr.NewConflictError("thuộc tính đang có yêu cầu tạo, xoá hoặc khôi phục chờ duyệt")
-		}
-		if err := errors.Join(changes.Decode(open.Payload, &payload), changes.Decode(open.Payload, &pending)); err != nil {
-			return nil, err
-		}
-	}
-	if pending.CategoryIDs == nil {
-		current, err := h.repo.GetByID(ctx, id)
-		if err != nil {
-			return nil, err
-		}
-		if current == nil {
-			return nil, apperr.NewNotFoundError("attribute_definition")
-		}
-		pending.CategoryIDs = &current.CategoryIDs
-	}
-	payload["category_ids"] = edit(append([]string{}, *pending.CategoryIDs...))
-	return payload, nil
-}
-
-func toCreateInput(req createAttributeDefinitionRequest) domain.CreateAttributeDefinitionInput {
-	return domain.CreateAttributeDefinitionInput{
-		Code: req.Code, Name: req.Name, GroupLabel: req.GroupLabel,
-		DataType: req.DataType, Unit: req.Unit, Options: req.Options, OrderIndex: req.OrderIndex, IsRequired: req.IsRequired,
-	}
-}
-
-func toUpdateInput(id string, req updateAttributeDefinitionRequest) domain.UpdateAttributeDefinitionInput {
-	return domain.UpdateAttributeDefinitionInput{
-		ID: id, Name: req.Name, GroupLabel: req.GroupLabel, Unit: req.Unit,
-		Options: req.Options, OrderIndex: req.OrderIndex, IsRequired: req.IsRequired,
-	}
+	return application.WithCategories(ctx, h.repo, open, id, edit)
 }
