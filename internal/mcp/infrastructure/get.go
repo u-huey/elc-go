@@ -10,7 +10,7 @@ import (
 	"github.com/u-huey/elc-go/internal/mcp/domain"
 )
 
-func Get(ctx context.Context, pool *pgxpool.Pool, filter domain.GetFilter) (domain.Opened, error) {
+func Get(ctx context.Context, pool *pgxpool.Pool, caller string, filter domain.GetFilter) (domain.Opened, error) {
 	source := findSources[filter.Type]
 	rows, err := pool.Query(ctx, `
 		SELECT m.id, CASE WHEN 'body' = ANY ($3::text[]) THEN d.body END,
@@ -45,5 +45,8 @@ func Get(ctx context.Context, pool *pgxpool.Pool, filter domain.GetFilter) (doma
 		fields = nil
 		return nil
 	})
-	return opened, err
+	if err != nil {
+		return opened, err
+	}
+	return opened, nameDrafters(ctx, pool, caller, opened.Items)
 }

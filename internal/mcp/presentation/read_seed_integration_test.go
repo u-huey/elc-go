@@ -13,8 +13,11 @@ import (
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 	"go.uber.org/zap"
 
+	changesapplication "github.com/u-huey/elc-go/internal/changes/application"
+	changesinfra "github.com/u-huey/elc-go/internal/changes/infrastructure"
 	"github.com/u-huey/elc-go/internal/mcp/presentation"
 	oauthapplication "github.com/u-huey/elc-go/internal/oauth/application"
+	redirectpresentation "github.com/u-huey/elc-go/internal/redirect/presentation"
 )
 
 const seedPrefix = "mcp-doc-"
@@ -97,14 +100,17 @@ type reader struct {
 	t       *testing.T
 	gateway gateway
 	session *sdk.ClientSession
+	userID  string
 }
 
 func startReader(t *testing.T, role string) reader {
 	t.Helper()
 	g := startGateway(t)
+	releases := changesapplication.NewService(changesinfra.NewStore(g.pool), flaggedApprovers{})
+	releases.Register(redirectpresentation.ReleaseEntity, redirectpresentation.ReleaseChanges{Repo: redirectpresentation.NewReleaseStore})
 	router := chi.NewRouter()
 	router.Method(http.MethodPost, "/mcp", presentation.NewHandler(
-		oauthapplication.NewService(g.repo), readOnlyConfig, presentation.Tools(g.pool, nil), zap.NewNop()))
+		oauthapplication.NewService(g.repo), readOnlyConfig, presentation.Tools(g.pool, releases), zap.NewNop()))
 	g.server = httptest.NewServer(router)
 	t.Cleanup(g.server.Close)
 	clear := func() {
@@ -117,7 +123,8 @@ func startReader(t *testing.T, role string) reader {
 	for _, statement := range seedReadable {
 		g.exec(t, statement)
 	}
-	return reader{t: t, gateway: g, session: g.openClient(t, g.connect(t, role))}
+	s := g.connect(t, role)
+	return reader{t: t, gateway: g, session: g.openClient(t, s), userID: s.userID}
 }
 
 func (r reader) call(tool string, args map[string]any) *sdk.CallToolResult {

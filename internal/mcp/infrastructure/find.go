@@ -31,7 +31,7 @@ const findTail = `) s
 SELECT m.total, ` + itemFields + `
 FROM matched m ORDER BY m.dated DESC NULLS LAST, m.id`
 
-func Find(ctx context.Context, pool *pgxpool.Pool, filter domain.FindFilter) (domain.Found, error) {
+func Find(ctx context.Context, pool *pgxpool.Pool, caller string, filter domain.FindFilter) (domain.Found, error) {
 	source := findSources[filter.Type]
 	rows, err := pool.Query(ctx, findHead+source.sql+findTail,
 		source.dateField, filter.Query, filter.Status, filter.Limit)
@@ -45,7 +45,10 @@ func Find(ctx context.Context, pool *pgxpool.Pool, filter domain.FindFilter) (do
 		fields = nil
 		return nil
 	})
-	return found, err
+	if err != nil {
+		return found, err
+	}
+	return found, nameDrafters(ctx, pool, caller, found.Items)
 }
 
 func ItemExists(ctx context.Context, q db.Querier, contentType, id string) (exists bool, err error) {

@@ -15,7 +15,7 @@ var seededNames = map[string]string{
 	"project_type": "Mcpdoc loại công trình", "product": "Mcpdoc Máy lạnh Đại Kim", "product_line": "Mcpdoc dòng",
 	"brand": "Mcpdoc hãng", "category": "Mcpdoc danh mục", "group": "Mcpdoc nhóm", "attribute": "Mcpdoc công suất",
 	"hp_page": "Mcpdoc trang 2HP", "catalog_page": "Trang Tất cả sản phẩm", "branch": "Mcpdoc chi nhánh", "contact": "Mcpdoc hotline", "faq": "Mcpdoc hỏi gì?",
-	"redirect": "/mcp-doc-cu",
+	"redirect": "/mcp-doc-cu", "redirect_release": "Nháp chuyển hướng",
 }
 
 func TestFindEveryType(t *testing.T) {
@@ -34,7 +34,7 @@ func TestFindEveryType(t *testing.T) {
 			continue
 		}
 		for _, item := range items {
-			if item["id"] == nil || item["status"] == nil && kind != "redirect" {
+			if item["id"] == nil || item["status"] == nil && !strings.HasPrefix(kind, "redirect") {
 				t.Errorf("%s: no id or status: %v", kind, item)
 			}
 			for field, value := range item {
@@ -117,6 +117,7 @@ func TestFindRefuses(t *testing.T) {
 func TestFindHidesPersonalData(t *testing.T) {
 	r := startReader(t, "super_admin")
 	for _, query := range []string{"0901234567", "khach@example.com", "Bí Mật"} {
+		r.session = r.gateway.openClient(t, r.gateway.connect(t, "super_admin"))
 		for _, kind := range domain.ContentTypes {
 			if kind == "lead" {
 				continue

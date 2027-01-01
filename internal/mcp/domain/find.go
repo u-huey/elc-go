@@ -15,9 +15,9 @@ const (
 var (
 	ContentTypes = []string{
 		"news", "page", "service", "project", "project_type", "product", "product_line", "brand", "category", "group",
-		"attribute", "hp_page", "catalog_page", "branch", "contact", "faq", "review", "redirect", "url", "lead",
+		"attribute", "hp_page", "catalog_page", "branch", "contact", "faq", "review", "redirect", "redirect_release", "url", "lead",
 	}
-	typesWithoutStatus = []string{"redirect", "url", "lead"}
+	typesWithoutStatus = []string{"redirect", "redirect_release", "url", "lead"}
 	findStatuses       = []string{"", "all", "draft", "published", "deleted", "archived"}
 )
 
@@ -47,7 +47,7 @@ func (f FindFilter) Checked() (FindFilter, error) {
 		return f, invalid("status phải là draft, published, deleted, archived hoặc all")
 	case f.Status == "archived" && f.Type != "product":
 		return f, invalid("status archived chỉ dùng cho product")
-	case slices.Contains(typesWithoutStatus, f.Type) && f.Status != "" && f.Status != "all":
+	case slices.Contains(typesWithoutStatus, f.Type) && f.Status != "" && f.Status != "all" && !(f.Type == "redirect" && f.Status == "draft"):
 		return f, invalid(f.Type + " không lọc theo status, bỏ status")
 	case f.Limit < 1 || f.Limit > maxFound:
 		return f, invalid("limit từ 1 đến 20")
