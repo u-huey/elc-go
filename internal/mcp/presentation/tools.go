@@ -1,9 +1,14 @@
 package presentation
 
-import "github.com/jackc/pgx/v5/pgxpool"
+import (
+	"github.com/jackc/pgx/v5/pgxpool"
 
-func Tools(pool *pgxpool.Pool) []Tool {
+	changesapplication "github.com/u-huey/elc-go/internal/changes/application"
+)
+
+func Tools(pool *pgxpool.Pool, changes *changesapplication.Service) []Tool {
 	return []Tool{
 		reportTool(pool),
+		ChangesTool(changes, pool),
 	}
 }
