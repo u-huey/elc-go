@@ -4,39 +4,9 @@ import (
 	"encoding/json"
 	"time"
 
+	"github.com/u-huey/elc-go/internal/product/application"
 	"github.com/u-huey/elc-go/internal/product/domain"
 )
-
-type imageAssetDTO struct {
-	URL     string `json:"url"`
-	Alt     string `json:"alt,omitempty"`
-	Caption string `json:"caption,omitempty"`
-	// Generated server-side at upload time for the "products" folder only
-	// (see internal/upload's cropVariantsFolder) — must round-trip through
-	// both directions here or it silently vanishes: dropped on create/
-	// update (unmarshaling the request body into this struct) and never
-	// sent back on read (marshaling the response from this struct).
-	CropVariants map[string]string `json:"cropVariants,omitempty"`
-}
-
-func toImageAssetDTOList(images []domain.ImageAsset) []imageAssetDTO {
-	result := make([]imageAssetDTO, len(images))
-	for i, img := range images {
-		result[i] = imageAssetDTO{URL: img.URL, Alt: img.Alt, Caption: img.Caption, CropVariants: img.CropVariants}
-	}
-	return result
-}
-
-func toImageAssetDomainList(dtos []imageAssetDTO) []domain.ImageAsset {
-	if dtos == nil {
-		return nil
-	}
-	result := make([]domain.ImageAsset, len(dtos))
-	for i, d := range dtos {
-		result[i] = domain.ImageAsset{URL: d.URL, Alt: d.Alt, Caption: d.Caption, CropVariants: d.CropVariants}
-	}
-	return result
-}
 
 type categoryRefResponse struct {
 	ID              string  `json:"id"`
@@ -58,36 +28,36 @@ type brandRefResponse struct {
 }
 
 type productResponse struct {
-	TopicLabels        []string                  `json:"topic_labels,omitempty"`
-	ID                 string                    `json:"id"`
-	CategoryID         string                    `json:"category_id"`
-	BrandID            string                    `json:"brand_id"`
-	Name               string                    `json:"name"`
-	NameAlign          string                    `json:"name_align"`
-	Slug               string                    `json:"slug"`
-	Description        json.RawMessage           `json:"description"`
-	Images             []imageAssetDTO           `json:"images"`
-	IsFeatured         bool                      `json:"is_featured"`
-	Status             string                    `json:"status"`
-	OrderIndex         int                       `json:"order_index"`
-	MetaTitle          *string                   `json:"meta_title"`
-	MetaDescription    *string                   `json:"meta_description"`
-	ProductLineID      *string                   `json:"product_line_id"`
-	Highlights         []string                  `json:"highlights"`
-	DefaultVariantID   *string                   `json:"default_variant_id"`
-	DisplayPrice       *int64                    `json:"display_price"`
-	DisplayStockStatus *string                   `json:"display_stock_status"`
-	PriceMin           *int64                    `json:"price_min"`
-	PriceMax           *int64                    `json:"price_max"`
-	CreatedAt          time.Time                 `json:"created_at"`
-	UpdatedAt          time.Time                 `json:"updated_at"`
-	DeletedAt          *time.Time                `json:"deleted_at"`
-	Category           *categoryRefResponse      `json:"category"`
-	Brand              *brandRefResponse         `json:"brand"`
-	Options            []productOptionResponse   `json:"options,omitempty"`
-	Variants           []productVariantResponse  `json:"variants,omitempty"`
-	AttributeValues    []attributeValueResponse  `json:"attribute_values,omitempty"`
-	CapacitySiblings   []capacitySiblingResponse `json:"capacity_siblings,omitempty"`
+	TopicLabels        []string                    `json:"topic_labels,omitempty"`
+	ID                 string                      `json:"id"`
+	CategoryID         string                      `json:"category_id"`
+	BrandID            string                      `json:"brand_id"`
+	Name               string                      `json:"name"`
+	NameAlign          string                      `json:"name_align"`
+	Slug               string                      `json:"slug"`
+	Description        json.RawMessage             `json:"description"`
+	Images             []application.ImageAssetDTO `json:"images"`
+	IsFeatured         bool                        `json:"is_featured"`
+	Status             string                      `json:"status"`
+	OrderIndex         int                         `json:"order_index"`
+	MetaTitle          *string                     `json:"meta_title"`
+	MetaDescription    *string                     `json:"meta_description"`
+	ProductLineID      *string                     `json:"product_line_id"`
+	Highlights         []string                    `json:"highlights"`
+	DefaultVariantID   *string                     `json:"default_variant_id"`
+	DisplayPrice       *int64                      `json:"display_price"`
+	DisplayStockStatus *string                     `json:"display_stock_status"`
+	PriceMin           *int64                      `json:"price_min"`
+	PriceMax           *int64                      `json:"price_max"`
+	CreatedAt          time.Time                   `json:"created_at"`
+	UpdatedAt          time.Time                   `json:"updated_at"`
+	DeletedAt          *time.Time                  `json:"deleted_at"`
+	Category           *categoryRefResponse        `json:"category"`
+	Brand              *brandRefResponse           `json:"brand"`
+	Options            []productOptionResponse     `json:"options,omitempty"`
+	Variants           []productVariantResponse    `json:"variants,omitempty"`
+	AttributeValues    []attributeValueResponse    `json:"attribute_values,omitempty"`
+	CapacitySiblings   []capacitySiblingResponse   `json:"capacity_siblings,omitempty"`
 }
 
 func toProductResponse(p *domain.ProductWithRelations, staff bool) productResponse {
@@ -133,7 +103,7 @@ func toPlainProductResponse(p *domain.Product) productResponse {
 		NameAlign:          p.NameAlign(),
 		Slug:               p.Slug(),
 		Description:        p.Description(),
-		Images:             toImageAssetDTOList(p.Images()),
+		Images:             application.NewImageAssetDTOs(p.Images()),
 		IsFeatured:         p.IsFeatured(),
 		Status:             string(p.Status()),
 		OrderIndex:         p.OrderIndex(),
@@ -372,137 +342,6 @@ func toProductVariantResponseList(variants []*domain.ProductVariant) []productVa
 	return result
 }
 
-type variantOptionSelectionDTO struct {
-	OptionName string `json:"option_name"`
-	Value      string `json:"value"`
-}
-
-func toVariantOptionSelectionDomainList(dtos []variantOptionSelectionDTO) []domain.VariantOptionSelection {
-	result := make([]domain.VariantOptionSelection, len(dtos))
-	for i, d := range dtos {
-		result[i] = domain.VariantOptionSelection{OptionName: d.OptionName, Value: d.Value}
-	}
-	return result
-}
-
-type variantComponentRequestDTO struct {
-	ComponentIndex int     `json:"component_index"`
-	Quantity       int     `json:"quantity"`
-	Role           *string `json:"role,omitempty"`
-}
-
-func toVariantComponentDomainList(dtos []variantComponentRequestDTO) []domain.VariantComponentInput {
-	result := make([]domain.VariantComponentInput, len(dtos))
-	for i, d := range dtos {
-		result[i] = domain.VariantComponentInput{ComponentIndex: d.ComponentIndex, Quantity: d.Quantity, Role: d.Role}
-	}
-	return result
-}
-
-type productOptionRequestDTO struct {
-	Name   string   `json:"name"`
-	Values []string `json:"values"`
-}
-
-func toProductOptionInputList(dtos []productOptionRequestDTO) []domain.ProductOptionInput {
-	result := make([]domain.ProductOptionInput, len(dtos))
-	for i, d := range dtos {
-		result[i] = domain.ProductOptionInput{Name: d.Name, Values: d.Values}
-	}
-	return result
-}
-
-type optionalPrice struct {
-	sent  bool
-	value *int64
-}
-
-func (p *optionalPrice) UnmarshalJSON(raw []byte) error {
-	p.sent = true
-	return json.Unmarshal(raw, &p.value)
-}
-
-func (p optionalPrice) MarshalJSON() ([]byte, error) {
-	return json.Marshal(p.value)
-}
-
-type productVariantRequestDTO struct {
-	MPN              string                       `json:"mpn"`
-	SKU              *string                      `json:"sku,omitempty"`
-	GTIN             *string                      `json:"gtin,omitempty"`
-	IsDefault        bool                         `json:"is_default"`
-	IsComponentOnly  bool                         `json:"is_component_only"`
-	StockStatus      string                       `json:"stock_status"`
-	CostPrice        optionalPrice                `json:"cost_price,omitzero"`
-	OriginalPrice    int64                        `json:"original_price"`
-	SalePrice        *int64                       `json:"sale_price,omitempty"`
-	DiscountPercent  float64                      `json:"discount_percent"`
-	Weight           *float64                     `json:"weight,omitempty"`
-	IsActive         bool                         `json:"is_active"`
-	OrderIndex       int                          `json:"order_index"`
-	OptionSelections []variantOptionSelectionDTO  `json:"option_selections,omitempty"`
-	Components       []variantComponentRequestDTO `json:"components,omitempty"`
-}
-
-func toProductVariantInputList(dtos []productVariantRequestDTO) []domain.ProductVariantInput {
-	result := make([]domain.ProductVariantInput, len(dtos))
-	for i, d := range dtos {
-		result[i] = domain.ProductVariantInput{
-			MPN: d.MPN, SKU: d.SKU, GTIN: d.GTIN, IsDefault: d.IsDefault, IsComponentOnly: d.IsComponentOnly,
-			StockStatus: d.StockStatus, CostPrice: d.CostPrice.value, KeepCostPrice: !d.CostPrice.sent,
-			OriginalPrice: d.OriginalPrice, SalePrice: d.SalePrice, DiscountPercent: d.DiscountPercent,
-			Weight: d.Weight, IsActive: d.IsActive, OrderIndex: d.OrderIndex,
-			OptionSelections: toVariantOptionSelectionDomainList(d.OptionSelections),
-			Components:       toVariantComponentDomainList(d.Components),
-		}
-	}
-	return result
-}
-
-func toProductOptionInputListPtr(dtos *[]productOptionRequestDTO) *[]domain.ProductOptionInput {
-	if dtos == nil {
-		return nil
-	}
-	result := toProductOptionInputList(*dtos)
-	return &result
-}
-
-func toProductVariantInputListPtr(dtos *[]productVariantRequestDTO) *[]domain.ProductVariantInput {
-	if dtos == nil {
-		return nil
-	}
-	result := toProductVariantInputList(*dtos)
-	return &result
-}
-
-type attributeValueRequestDTO struct {
-	AttributeDefinitionID string   `json:"attribute_definition_id"`
-	ValueText             *string  `json:"value_text,omitempty"`
-	ValueNumber           *float64 `json:"value_number,omitempty"`
-	ValueBoolean          *bool    `json:"value_boolean,omitempty"`
-	ValueOptions          []string `json:"value_options,omitempty"`
-}
-
-func toAttributeValueInputList(dtos []attributeValueRequestDTO) []domain.ProductAttributeValueInput {
-	result := make([]domain.ProductAttributeValueInput, len(dtos))
-	for i, d := range dtos {
-		result[i] = domain.ProductAttributeValueInput{
-			AttributeDefinitionID: d.AttributeDefinitionID,
-			ValueText:             d.ValueText, ValueNumber: d.ValueNumber, ValueBoolean: d.ValueBoolean,
-			ValueOptions: d.ValueOptions,
-		}
-	}
-	return result
-}
-
-func toAttributeValueInputListPtr(dtos *[]attributeValueRequestDTO) *[]domain.ProductAttributeValueInput {
-	if dtos == nil {
-		return nil
-	}
-	result := toAttributeValueInputList(*dtos)
-	return &result
-}
-
 type attributeValueResponse struct {
 	ID                    string   `json:"id"`
 	AttributeDefinitionID string   `json:"attribute_definition_id"`
@@ -547,56 +386,6 @@ func toCapacitySiblingResponseList(siblings []domain.CapacitySibling) []capacity
 		}
 	}
 	return result
-}
-
-type createProductRequest struct {
-	TopicLabels     []string                  `json:"topic_labels"`
-	CategoryID      string                    `json:"category_id"`
-	BrandID         string                    `json:"brand_id"`
-	Name            string                    `json:"name"`
-	NameAlign       string                    `json:"name_align"`
-	Slug            string                    `json:"slug"`
-	Description     json.RawMessage           `json:"description"`
-	Images          []imageAssetDTO           `json:"images"`
-	IsFeatured      bool                      `json:"is_featured"`
-	OrderIndex      int                       `json:"order_index"`
-	MetaTitle       *string                   `json:"meta_title"`
-	MetaDescription *string                   `json:"meta_description"`
-	ProductLineID   *string                   `json:"product_line_id,omitempty"`
-	Highlights      []string                  `json:"highlights,omitempty"`
-	Options         []productOptionRequestDTO `json:"options,omitempty"`
-	// Variants must contain at least one entry — see domain.CreateProductInput.
-	Variants        []productVariantRequestDTO `json:"variants,omitempty"`
-	AttributeValues []attributeValueRequestDTO `json:"attribute_values,omitempty"`
-}
-
-// updateProductRequest deliberately carries no status field — status only
-// moves through the dedicated submit/approve/reject/archive endpoints, see
-// domain.UpdateProductInput's doc comment.
-type updateProductRequest struct {
-	TopicLabels     []string        `json:"topic_labels"`
-	CategoryID      *string         `json:"category_id"`
-	BrandID         *string         `json:"brand_id"`
-	Name            *string         `json:"name"`
-	NameAlign       *string         `json:"name_align"`
-	Slug            *string         `json:"slug"`
-	Description     json.RawMessage `json:"description"`
-	Images          []imageAssetDTO `json:"images"`
-	IsFeatured      *bool           `json:"is_featured"`
-	OrderIndex      *int            `json:"order_index"`
-	MetaTitle       *string         `json:"meta_title"`
-	MetaDescription *string         `json:"meta_description"`
-	ProductLineID   *string         `json:"product_line_id"`
-	Highlights      []string        `json:"highlights"`
-	// Options/Variants: absent from the JSON body (nil) leaves the variant
-	// tree untouched; present (even as []) replaces it wholesale — same
-	// convention as domain.UpdateProductInput. A present Variants must
-	// contain at least one entry.
-	Options  *[]productOptionRequestDTO  `json:"options"`
-	Variants *[]productVariantRequestDTO `json:"variants"`
-	// AttributeValues: nil = leave untouched, non-nil (even []) = replace
-	// wholesale — same convention as Options/Variants.
-	AttributeValues *[]attributeValueRequestDTO `json:"attribute_values"`
 }
 
 type byIDsRequest struct {
