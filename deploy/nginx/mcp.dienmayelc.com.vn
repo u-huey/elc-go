@@ -12,7 +12,7 @@ server {
 }
 
 server {
-    listen 443 ssl http2;
+    listen 443 ssl;
     server_name mcp.dienmayelc.com.vn;
 
     ssl_certificate /etc/letsencrypt/live/mcp.dienmayelc.com.vn/fullchain.pem;
