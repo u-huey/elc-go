@@ -1,4 +1,4 @@
-package presentation
+package application
 
 import (
 	"encoding/json"
@@ -9,7 +9,7 @@ import (
 )
 
 func TestUnlabelledNewsKeepsItsOldSnapshotShape(t *testing.T) {
-	data, err := json.Marshal(toNewsResponse(&domain.News{}))
+	data, err := json.Marshal(NewNewsView(&domain.News{}))
 	if err != nil {
 		t.Fatal(err)
 	}
