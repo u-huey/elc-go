@@ -4,7 +4,7 @@ set -euo pipefail
 pr=${1:?dùng: land.sh <PR> <SHA đã review>}
 sha=${2:?dùng: land.sh <PR> <SHA đã review>}
 base=${LAND_BASE:-main}
-required=(build integration pr-check)
+required=(CI pr-check)
 
 die() {
   echo "land: $*" >&2
@@ -32,8 +32,11 @@ gh api "repos/$repo/issues/$pr/labels" -f 'labels[]=land' >/dev/null
 for ((i = 0; i < ${LAND_TRIES:-90}; i++)); do
   check_pr
   [[ $labeled == true ]] || die "label land đã bị gỡ"
-  runs=$(gh api "repos/$repo/commits/$sha/check-runs?per_page=100" \
-    --jq '.check_runs[] | [.name, .status, .conclusion // "-"] | @tsv')
+  runs=$(gh api "repos/$repo/actions/runs?head_sha=$sha&per_page=100" \
+    --jq '.workflow_runs | group_by([.workflow_id, .event]) | map(max_by(.id))[] | [.name, .status, .conclusion // "-"] | @tsv')
+  statuses=$(gh api "repos/$repo/commits/$sha/status" \
+    --jq '.statuses[] | [.context, (if .state == "pending" then "pending" else "completed" end), .state] | @tsv')
+  runs+=$'\n'$statuses
   bad=$(awk -F'\t' '$2 == "completed" && $3 !~ /^(success|skipped|neutral)$/ {print $1}' <<<"$runs")
   [[ -z $bad ]] || die "check đỏ: $bad"
   waiting=$(awk -F'\t' 'NF && $2 != "completed" {print $1}' <<<"$runs")
