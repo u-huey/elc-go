@@ -143,7 +143,8 @@ func TestEditingARequestSentFromAdmin(t *testing.T) {
 	if asJSON(edited["changed"]) != `["excerpt","title"]` {
 		t.Errorf("edited = %v", edited)
 	}
-	if got := d.value("SELECT concat_ws('|', via, payload::text) FROM content_changes WHERE id = $1", sent.ID); got != `mcp|{"title": "Từ admin", "excerpt": ""}` {
+	if got := d.value("SELECT concat_ws('|', via, payload::text) FROM content_changes WHERE id = $1", sent.ID); !strings.HasPrefix(got, "mcp|") ||
+		!strings.Contains(got, `"title": "Từ admin"`) || !strings.Contains(got, `"excerpt": ""`) || !strings.Contains(got, `"slug": "`+d.slug+`"`) {
 		t.Errorf("stored = %s", got)
 	}
 }

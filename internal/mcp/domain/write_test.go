@@ -14,6 +14,7 @@ import (
 	changes "github.com/u-huey/elc-go/internal/changes/domain"
 	faqapplication "github.com/u-huey/elc-go/internal/faq/application"
 	groupapplication "github.com/u-huey/elc-go/internal/group/application"
+	hppageapplication "github.com/u-huey/elc-go/internal/hp-page/application"
 	"github.com/u-huey/elc-go/internal/mcp/domain"
 	newsapplication "github.com/u-huey/elc-go/internal/news/application"
 	pagedomain "github.com/u-huey/elc-go/internal/page/domain"
@@ -40,8 +41,11 @@ func TestWhoMayProposeWhat(t *testing.T) {
 		"category create": everyone, "category update": everyone, "category restore": everyone, "category delete": admins,
 		"group create": everyone, "group update": everyone, "group restore": everyone, "group delete": admins,
 		"attribute create": everyone, "attribute update": everyone, "attribute restore": everyone, "attribute delete": admins,
+		"product_line create": everyone, "product_line update": everyone, "product_line restore": everyone, "product_line delete": admins,
+		"hp_page create": everyone, "hp_page update": everyone, "hp_page restore": everyone, "hp_page delete": admins,
+		"catalog_page update": everyone,
+		"faq create":          everyone, "faq update": everyone, "faq reorder": everyone, "faq delete": admins,
 		"product create": everyone, "product update": everyone, "product archive": everyone, "product unarchive": everyone, "product restore": everyone, "product delete": admins,
-		"faq create": everyone, "faq update": everyone, "faq reorder": everyone, "faq delete": admins,
 	}
 	types := append([]string{"", "user", "changes", "redirect_release", "upload"}, domain.ContentTypes...)
 	for _, role := range []string{"", "member", "user", "admin", "super_admin"} {
@@ -73,8 +77,11 @@ func TestWriteFieldsMatchWhatTheModulesKeep(t *testing.T) {
 		"category create": categoryapplication.CreateCategoryRequest{}, "category update": categoryapplication.UpdateCategoryRequest{},
 		"group create": groupapplication.CreateGroupRequest{}, "group update": groupapplication.UpdateGroupRequest{},
 		"attribute create": attributeapplication.CreateAttributeDefinitionRequest{}, "attribute update": attributeapplication.UpdateAttributeDefinitionRequest{},
+		"product_line create": productapplication.ProductLineCreate{}, "product_line update": productapplication.ProductLineUpdate{},
+		"hp_page create": hppageapplication.CreateHpPageRequest{}, "hp_page update": hppageapplication.UpdateHpPageRequest{},
+		"catalog_page update": productapplication.UpdateCatalogPageRequest{},
+		"faq create":          faqapplication.CreateFAQRequest{}, "faq update": faqapplication.UpdateFAQRequest{},
 		"product create": productapplication.CreateProductRequest{}, "product update": productapplication.UpdateProductRequest{},
-		"faq create": faqapplication.CreateFAQRequest{}, "faq update": faqapplication.UpdateFAQRequest{},
 	} {
 		contentType, action, _ := strings.Cut(key, " ")
 		kept := changes.JSONFields(reflect.TypeOf(request))
@@ -142,6 +149,11 @@ func TestCheckFieldsIsStrictAtEveryLevel(t *testing.T) {
 		{"group", "update", "group_id", id},
 		{"brand", "update", "logo_url", 1.0},
 		{"brand", "update", "is_hidden", true},
+		{"product_line", "update", "brand_id", id},
+		{"product_line", "update", "code", "ma"},
+		{"product_line", "create", "category_id", ""},
+		{"hp_page", "update", "attribute_code", nil},
+		{"catalog_page", "update", "slug", "san-pham"},
 		{"product", "update", "category_id", ""},
 		{"product", "update", "description", "chữ"},
 		{"product", "update", "attribute_values", list(map[string]any{"value_number": "1"})},

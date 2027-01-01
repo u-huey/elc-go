@@ -116,7 +116,7 @@ func (r *PostgresHpPageRepository) Create(ctx context.Context, page *domain.HpPa
 	row := r.pool.QueryRow(ctx, query,
 		page.Name(), page.Slug(), page.ImageURL(), page.MetaTitle(), page.MetaDescription(),
 		page.OrderIndex(), page.Content(), page.AttributeCode(), page.AttributeValues(),
-		page.CategoryIDs(), page.BrandIDs(), page.ID(),
+		orEmpty(page.CategoryIDs()), orEmpty(page.BrandIDs()), page.ID(),
 	)
 	created, err := scanHpPage(row)
 	if err != nil {
@@ -137,7 +137,7 @@ func (r *PostgresHpPageRepository) Update(ctx context.Context, page *domain.HpPa
 	row := r.pool.QueryRow(ctx, query,
 		page.Name(), page.Slug(), page.ImageURL(), page.MetaTitle(), page.MetaDescription(),
 		page.OrderIndex(), page.Content(), page.AttributeCode(), page.AttributeValues(),
-		page.CategoryIDs(), page.BrandIDs(),
+		orEmpty(page.CategoryIDs()), orEmpty(page.BrandIDs()),
 		page.UpdatedAt(), page.ID(),
 	)
 	updated, err := scanHpPage(row)
@@ -178,6 +178,13 @@ func (r *PostgresHpPageRepository) Lock(ctx context.Context, id string) (*domain
 		return nil, fmt.Errorf("hp_page repository lock: %w", err)
 	}
 	return found, nil
+}
+
+func orEmpty(items []string) []string {
+	if items == nil {
+		return []string{}
+	}
+	return items
 }
 
 type rowScanner interface {

@@ -1,5 +1,7 @@
 package infrastructure
 
+import productapplication "github.com/u-huey/elc-go/internal/product/application"
+
 const (
 	seoFields = `jsonb_build_object('meta_title', x.meta_title, 'meta_description', x.meta_description)`
 	gallery   = `(SELECT jsonb_agg(jsonb_build_object('url', i->'url', 'alt', i->'alt', 'caption', i->'caption', 'role', i->'role'))
@@ -72,7 +74,8 @@ var getSources = map[string]string{
 		FROM products x`,
 	"product_line": `
 		SELECT x.id::text AS id, ` + nothingElse + `,
-			jsonb_build_object('tier_rank', x.tier_rank, 'description', x.description, 'mpn_prefixes', x.mpn_prefixes,
+			jsonb_build_object('updated_at', ` + exactUpdatedAt + `, 'brand_id', x.brand_id, 'category_id', x.category_id,
+				'tier_rank', x.tier_rank, 'description', x.description, 'mpn_prefixes', x.mpn_prefixes,
 				'category', (SELECT name FROM categories WHERE id = x.category_id)) AS details
 		FROM product_lines x`,
 	"brand": `
@@ -103,10 +106,16 @@ var getSources = map[string]string{
 		FROM attribute_definitions x`,
 	"hp_page": `
 		SELECT x.id::text AS id, x.content AS body, ` + seoFields + ` AS seo, ` + cover + ` AS images, NULL::jsonb AS variants,
-			jsonb_build_object('attribute_code', x.attribute_code, 'attribute_values', x.attribute_values,
+			jsonb_build_object('updated_at', ` + exactUpdatedAt + `, 'slug', x.slug, 'image_url', x.image_url, 'order_index', x.order_index,
+				'attribute_code', x.attribute_code, 'attribute_values', x.attribute_values,
+				'category_ids', x.category_ids, 'brand_ids', x.brand_ids,
 				'categories', (SELECT jsonb_agg(name ORDER BY name) FROM categories WHERE id = ANY (x.category_ids)),
 				'brands', (SELECT jsonb_agg(name ORDER BY name) FROM brands WHERE id = ANY (x.brand_ids))) AS details
 		FROM hp_pages x`,
+	"catalog_page": `
+		SELECT '` + productapplication.CatalogPageID + `' AS id, x.content AS body, ` + seoFields + ` AS seo, NULL::jsonb AS images, NULL::jsonb AS variants,
+			jsonb_build_object('updated_at', ` + exactUpdatedAt + `) AS details
+		FROM product_catalog_page x`,
 	"branch": `
 		SELECT x.id::text AS id, x.description AS body, ` + seoFields + ` AS seo, ` + gallery + ` AS images, NULL::jsonb AS variants,
 			jsonb_build_object('phone', x.phone, 'email', x.email, 'maps_url', x.maps_url, 'province', x.province_name,

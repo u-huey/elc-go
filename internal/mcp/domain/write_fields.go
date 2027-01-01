@@ -18,6 +18,7 @@ type WriteField struct {
 	Max         int      `json:"max,omitempty"`
 	Options     []string `json:"options,omitempty"`
 	Note        string   `json:"note,omitempty"`
+	nullable    bool
 }
 
 var (
@@ -40,6 +41,7 @@ var (
 
 var writeFields = map[string][]WriteField{
 	"brand": brandFields, "category": categoryFields, "group": groupFields, "attribute": attributeFields,
+	"product_line": productLineFields, "hp_page": hpPageFields, "catalog_page": catalogPageFields,
 	"product": productFields,
 	"news": {
 		{Name: "title", Kind: "text", Actions: onSave, RequiredFor: onCreate, Max: newsdomain.MaxTitleLength},
@@ -80,8 +82,8 @@ var writeFields = map[string][]WriteField{
 
 var FAQOwnerTypes = []string{"news", "page", "service", "project", "product", "brand", "category", "group", "hp_page", "branch"}
 
-func (f WriteField) clearableID() bool {
-	return f.Kind == "id" && len(f.RequiredFor) == 0
+func (f WriteField) clearable() bool {
+	return f.nullable || f.Kind == "id" && len(f.RequiredFor) == 0
 }
 
 func WriteFields(contentType string) []WriteField {
@@ -89,5 +91,5 @@ func WriteFields(contentType string) []WriteField {
 }
 
 func HasArticle(contentType string) bool {
-	return slices.Contains([]string{"news", "page", "service", "brand", "category", "group", "product"}, contentType)
+	return slices.Contains([]string{"news", "page", "service", "brand", "category", "group", "hp_page", "catalog_page", "product"}, contentType)
 }
