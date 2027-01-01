@@ -12,5 +12,6 @@ func Tools(pool *pgxpool.Pool, changes *changesapplication.Service) []Tool {
 		getTool(pool),
 		reportTool(pool),
 		ChangesTool(changes, pool),
+		describeTool(pool),
 	}
 }
