@@ -15,7 +15,8 @@ func Get(ctx context.Context, pool *pgxpool.Pool, filter domain.GetFilter) (doma
 	rows, err := pool.Query(ctx, `
 		SELECT m.id, CASE WHEN 'body' = ANY ($3::text[]) THEN d.body END,
 			`+itemFields+` || d.details || jsonb_build_object(
-				'faq_ids', (SELECT jsonb_agg(f.id ORDER BY f.order_index) FROM faqs f WHERE f.owner_id::text = m.id),
+				'faq_ids', (SELECT jsonb_agg(x.id ORDER BY `+faqOrder+`) FROM faqs x WHERE x.owner_id::text = m.id),
+				'faqs', CASE WHEN 'faqs' = ANY ($3) THEN `+ownedFAQs+` END,
 				'seo', CASE WHEN 'seo' = ANY ($3) THEN d.seo END,
 				'images', CASE WHEN 'images' = ANY ($3) THEN d.images END,
 				'variants', CASE WHEN 'variants' = ANY ($3) THEN d.variants END)

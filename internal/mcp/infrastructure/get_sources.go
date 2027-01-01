@@ -4,24 +4,32 @@ const (
 	seoFields = `jsonb_build_object('meta_title', x.meta_title, 'meta_description', x.meta_description)`
 	gallery   = `(SELECT jsonb_agg(jsonb_build_object('url', i->'url', 'alt', i->'alt', 'caption', i->'caption', 'role', i->'role'))
 		FROM jsonb_path_query(x.images, '$[*]') AS i)`
-	cover       = `CASE WHEN COALESCE(x.image_url, '') <> '' THEN jsonb_build_array(jsonb_build_object('url', x.image_url)) END`
+	cover          = `CASE WHEN COALESCE(x.image_url, '') <> '' THEN jsonb_build_array(jsonb_build_object('url', x.image_url)) END`
+	exactUpdatedAt = `to_char(x.updated_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`
+	articleFields  = `'updated_at', ` + exactUpdatedAt + `, 'slug', x.slug, 'short_title', x.short_title,
+				'title_align', x.title_align, 'is_published', x.is_published, 'order_index', x.order_index`
+	faqOrder  = `x.order_index, x.created_at, x.id`
+	ownedFAQs = `(SELECT jsonb_agg(jsonb_build_object('id', x.id, 'question', x.question, 'order_index', x.order_index,
+					'is_published', x.is_published, 'updated_at', ` + exactUpdatedAt + `) ORDER BY ` + faqOrder + `)
+				FROM faqs x WHERE x.owner_id::text = m.id)`
 	nothingElse = `NULL::jsonb AS body, NULL::jsonb AS seo, NULL::jsonb AS images, NULL::jsonb AS variants`
 )
 
 var getSources = map[string]string{
 	"news": `
 		SELECT x.id::text AS id, x.content AS body, ` + seoFields + ` AS seo, ` + gallery + ` AS images, NULL::jsonb AS variants,
-			jsonb_build_object('short_title', x.short_title, 'excerpt', x.excerpt, 'topic_labels', x.topic_labels,
-				'category', (SELECT name FROM categories WHERE id = x.category_id)) AS details
+			jsonb_build_object(` + articleFields + `, 'excerpt', x.excerpt, 'topic_labels', x.topic_labels,
+				'category_id', x.category_id, 'category', (SELECT name FROM categories WHERE id = x.category_id)) AS details
 		FROM news x`,
 	"page": `
 		SELECT x.id::text AS id, x.content AS body, ` + seoFields + ` AS seo, NULL::jsonb AS images, NULL::jsonb AS variants,
-			jsonb_build_object('short_title', x.short_title) AS details
+			jsonb_build_object(` + articleFields + `) AS details
 		FROM pages x`,
 	"service": `
 		SELECT x.id::text AS id, x.content AS body, ` + seoFields + ` AS seo, ` + gallery + ` AS images, NULL::jsonb AS variants,
-			jsonb_build_object('short_title', x.short_title, 'description', x.description, 'labels', x.labels,
-				'topic_labels', x.topic_labels, 'brief_prompts', x.brief_prompts,
+			jsonb_build_object(` + articleFields + `, 'description', x.description, 'labels', x.labels,
+				'topic_labels', x.topic_labels, 'brief_prompts', x.brief_prompts, 'brief_fields', x.brief_fields,
+				'category_ids', (SELECT jsonb_agg(l.category_id ORDER BY l.category_id) FROM service_categories l WHERE l.service_id = x.id),
 				'categories', (SELECT jsonb_agg(c.name ORDER BY c.name) FROM service_categories l
 					JOIN categories c ON c.id = l.category_id WHERE l.service_id = x.id)) AS details
 		FROM services x`,
@@ -95,8 +103,12 @@ var getSources = map[string]string{
 			jsonb_build_object('phone', x.phone, 'email', x.email, 'maps_url', x.maps_url, 'province', x.province_name,
 				'ward', x.ward_name, 'postal_code', x.postal_code) AS details
 		FROM branches x`,
-	"contact":  `SELECT x.id::text AS id, ` + nothingElse + `, '{}'::jsonb AS details FROM contacts x`,
-	"faq":      `SELECT x.id::text AS id, ` + nothingElse + `, jsonb_build_object('answer', x.answer) AS details FROM faqs x`,
+	"contact": `SELECT x.id::text AS id, ` + nothingElse + `, '{}'::jsonb AS details FROM contacts x`,
+	"faq": `
+		SELECT x.id::text AS id, ` + nothingElse + `,
+			jsonb_build_object('updated_at', ` + exactUpdatedAt + `, 'answer', x.answer, 'is_published', x.is_published,
+				'order_index', x.order_index) AS details
+		FROM faqs x`,
 	"review":   `SELECT x.id::text AS id, ` + nothingElse + `, '{}'::jsonb AS details FROM reviews x`,
 	"redirect": `SELECT x.id::text AS id, ` + nothingElse + `, jsonb_build_object('note', x.note) AS details FROM redirects x`,
 	"url": `
