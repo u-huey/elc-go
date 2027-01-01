@@ -230,3 +230,52 @@ func TestChangesListIsShortByDefault(t *testing.T) {
 		t.Errorf("limit 20 rows = %d, want 12", got)
 	}
 }
+
+func TestChangesShowsVersionViaAndBody(t *testing.T) {
+	g := startChangesGateway(t)
+	author, stranger := g.connect(t, "user"), g.connect(t, "user")
+	seed := func(entityType, action string, payload any) (id string) {
+		t.Helper()
+		if err := g.pool.QueryRow(context.Background(), `INSERT INTO content_changes
+			(entity_type, entity_id, action, title, payload, status, version, via, authors, requested_by)
+			VALUES ($2, gen_random_uuid(), $3, 'Yêu cầu', $4, 'pending', 3, 'mcp', ARRAY[$1::uuid], $1::uuid)
+			RETURNING id`, author.userID, entityType, action, payload).Scan(&id); err != nil {
+			t.Fatalf("seed change: %v", err)
+		}
+		t.Cleanup(func() { g.exec(t, "DELETE FROM content_changes WHERE id = $1", id) })
+		return id
+	}
+	article := `{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"Thân bài"}]},{"type":"paragraph"},
+		{"type":"video"},{"type":"paragraph","content":[{"type":"text","text":"Gửi sep@elc.vn"}]}]}`
+	blocks := `"body":[{"index":0,"markdown":"Thân bài"},{"index":2,"locked":true,"markdown":"[video]"},{"index":3,"locked":true,"markdown":"Gửi [email ẩn]"}]`
+	news := seed("news", "update", `{"content":`+article+`}`)
+	session := g.openClient(t, author)
+
+	for name, args := range map[string]map[string]any{"list": {}, "by id": {"id": news}} {
+		out, failed := callChanges(t, session, args)
+		if failed || !strings.Contains(out, `"version":3`) || !strings.Contains(out, `"via":"mcp"`) || strings.Contains(out, `"body":`) {
+			t.Errorf("%s: want version and via without body, got %s", name, out)
+		}
+	}
+	for name, c := range map[string]struct{ id, want string }{
+		"news":    {news, blocks},
+		"project": {seed("project", "update", `{"description":`+article+`}`), blocks},
+		"no body": {seed("service", "update", `{"description":"Tóm tắt"}`), ""},
+		"delete":  {seed("news", "delete", nil), ""},
+	} {
+		out, failed := callChanges(t, session, map[string]any{"id": c.id, "include": []string{"body"}})
+		if failed || !strings.Contains(out, c.want) || c.want == "" && strings.Contains(out, `"body":`) || strings.Contains(out, "sep@elc.vn") {
+			t.Errorf("%s: got %s", name, out)
+		}
+	}
+	if out, _ := callChanges(t, g.openClient(t, stranger), map[string]any{"id": news, "include": []string{"body"}}); strings.Contains(out, "Thân bài") {
+		t.Errorf("a stranger reads the article: %s", out)
+	}
+	for name, args := range map[string]map[string]any{
+		"body without id": {"include": []string{"body"}}, "unknown section": {"id": news, "include": []string{"seo"}},
+	} {
+		if out, failed := callChanges(t, session, args); !failed {
+			t.Errorf("%s: accepted: %s", name, out)
+		}
+	}
+}

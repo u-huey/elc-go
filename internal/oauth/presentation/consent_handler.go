@@ -1,7 +1,9 @@
 package presentation
 
 import (
-	"context"
+	"encoding/json"
+	"errors"
+	"io"
 	"net/http"
 	"time"
 
@@ -9,8 +11,11 @@ import (
 
 	"github.com/u-huey/elc-go/internal/oauth/application"
 	"github.com/u-huey/elc-go/internal/oauth/domain"
+	"github.com/u-huey/elc-go/internal/platform/apperr"
 	"github.com/u-huey/elc-go/internal/platform/httpserver"
 )
+
+const maxApprovalBytes = 1 << 10
 
 type ConsentHandler struct {
 	consent *application.Consent
@@ -24,8 +29,8 @@ func RegisterConsentRoutes(r chi.Router, h *ConsentHandler, verifier httpserver.
 	r.Group(func(r chi.Router) {
 		r.Use(httpserver.RequireAuth(verifier))
 		r.Get("/admin/mcp/requests/{id}", h.Show)
-		r.Post("/admin/mcp/requests/{id}/approve", h.decide(h.consent.Approve))
-		r.Post("/admin/mcp/requests/{id}/deny", h.decide(h.consent.Deny))
+		r.Post("/admin/mcp/requests/{id}/approve", h.Approve)
+		r.Post("/admin/mcp/requests/{id}/deny", h.Deny)
 	})
 }
 
@@ -52,15 +57,33 @@ func (h *ConsentHandler) Show(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-func (h *ConsentHandler) decide(answer func(ctx context.Context, id, userID string) (string, error)) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		userID, _ := httpserver.UserIDFromContext(r.Context())
-		redirectURL, err := answer(r.Context(), chi.URLParam(r, "id"), userID)
-		if err != nil {
-			httpserver.WriteError(w, err)
-			return
-		}
-		w.Header().Set("Cache-Control", "no-store")
-		httpserver.WriteJSON(w, http.StatusOK, map[string]string{"redirect_url": redirectURL})
+type approval struct {
+	AllowWrite bool `json:"allow_write"`
+}
+
+func (h *ConsentHandler) Approve(w http.ResponseWriter, r *http.Request) {
+	var choice approval
+	err := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxApprovalBytes)).Decode(&choice)
+	if err != nil && !errors.Is(err, io.EOF) {
+		httpserver.WriteError(w, apperr.NewValidationError("body must be empty or {\"allow_write\": true}", nil))
+		return
 	}
+	userID, _ := httpserver.UserIDFromContext(r.Context())
+	redirectURL, err := h.consent.Approve(r.Context(), chi.URLParam(r, "id"), userID, choice.AllowWrite)
+	writeRedirect(w, redirectURL, err)
+}
+
+func (h *ConsentHandler) Deny(w http.ResponseWriter, r *http.Request) {
+	userID, _ := httpserver.UserIDFromContext(r.Context())
+	redirectURL, err := h.consent.Deny(r.Context(), chi.URLParam(r, "id"), userID)
+	writeRedirect(w, redirectURL, err)
+}
+
+func writeRedirect(w http.ResponseWriter, redirectURL string, err error) {
+	if err != nil {
+		httpserver.WriteError(w, err)
+		return
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	httpserver.WriteJSON(w, http.StatusOK, map[string]string{"redirect_url": redirectURL})
 }
