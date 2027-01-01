@@ -2,6 +2,7 @@ package infrastructure
 
 import (
 	"context"
+	"errors"
 	"slices"
 
 	"github.com/jackc/pgx/v5"
@@ -86,4 +87,15 @@ func nameDrafters(ctx context.Context, q db.Querier, caller string, items []map[
 		delete(draft, "authors")
 	}
 	return nil
+}
+
+func OtherUnicodeForm(ctx context.Context, q db.Querier, paths []string) (found string, err error) {
+	err = q.QueryRow(ctx, `SELECT k.path FROM (
+			SELECT path FROM urls UNION ALL SELECT from_path FROM redirects UNION ALL SELECT from_path FROM redirect_drafts) k
+		JOIN unnest($1::text[]) AS asked(path) ON normalize(k.path, NFC) = normalize(asked.path, NFC) AND k.path <> asked.path
+		LIMIT 1`, paths).Scan(&found)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", nil
+	}
+	return found, err
 }

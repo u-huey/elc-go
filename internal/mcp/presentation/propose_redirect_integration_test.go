@@ -199,3 +199,40 @@ func TestRedirectRefusals(t *testing.T) {
 	d.exec(t, "INSERT INTO mcp_draft_writes (actor) SELECT $1::uuid FROM generate_series(1, 49)", user.userID)
 	d.refuse(user, "propose", "LIMIT_REACHED", d.newRedirect("-51", "/"))
 }
+
+func TestRedirectNeverAddsAnotherUnicodeFormOfAPath(t *testing.T) {
+	d := startRedirectDesk(t)
+	writer, other := d.hire("admin"), d.hire("admin")
+	const composed, decomposed = "-m\u00e1y", "-ma\u0301y"
+	path := func(suffix string) string { return "/" + d.slug + suffix }
+	both := func() {
+		t.Helper()
+		d.refuse(writer, "propose", "CONFLICT", d.newRedirect(composed, "/"))
+		d.refuse(writer, "propose", "CONFLICT", d.newRedirect("-khac", path(composed)))
+	}
+	percent, _ := d.propose(writer, d.newRedirect("-100%25", "/"))["entity_id"].(string)
+	d.propose(writer, d.onRedirect(writer, "update", percent, map[string]any{"note": "giữ dấu %"}))
+	d.exec(t, "DELETE FROM redirect_drafts")
+	d.refuse(writer, "propose", "VALIDATION_ERROR", d.newRedirect(decomposed, "/"))
+	d.refuse(writer, "propose", "VALIDATION_ERROR", d.newRedirect("-khac", path("-ma%CC%81y")))
+
+	d.exec(t, "INSERT INTO urls (path, status) VALUES ($1, 'undecided')", path(decomposed))
+	both()
+	d.exec(t, "DELETE FROM urls WHERE path = $1", path(decomposed))
+
+	d.exec(t, "INSERT INTO redirect_drafts (from_path, action, to_path, drafted_by, authors) VALUES ($1, 'upsert', '/', $2, ARRAY[$2::text])", path(decomposed), other.userID)
+	both()
+	d.exec(t, "UPDATE redirect_drafts SET drafted_by = $1, authors = ARRAY[$1::text]", writer.userID)
+	draft := d.value("SELECT md5(from_path)::uuid::text FROM redirect_drafts")
+	d.refuse(writer, "propose", "VALIDATION_ERROR", d.onRedirect(writer, "update", draft, map[string]any{"note": "a"}))
+	d.exec(t, "DELETE FROM redirect_drafts")
+
+	d.exec(t, "INSERT INTO redirects (from_path, to_path) VALUES ($1, '/')", path(decomposed))
+	both()
+	live := d.value("SELECT id::text FROM redirects WHERE from_path = $1", path(decomposed))
+	d.propose(writer, d.onRedirect(writer, "update", live, map[string]any{"to_path": "/lien-he"}))
+	d.exec(t, "DELETE FROM redirect_drafts")
+	d.exec(t, "INSERT INTO redirects (from_path, to_path) VALUES ($1, '/')", path(composed))
+	d.refuse(writer, "propose", "CONFLICT", d.onRedirect(writer, "update", live, map[string]any{"to_path": "/lien-he"}))
+	d.propose(writer, d.onRedirect(writer, "delete", live, nil))
+}
