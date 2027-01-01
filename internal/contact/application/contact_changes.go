@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"reflect"
+	"time"
 
 	changes "github.com/u-huey/elc-go/internal/changes/domain"
 	"github.com/u-huey/elc-go/internal/contact/domain"
@@ -17,6 +18,11 @@ const ContactEntity = "contact"
 type ContactStore interface {
 	domain.ContactRepository
 	Lock(ctx context.Context, id string) (*domain.Contact, error)
+}
+
+type contactSnapshot struct {
+	ContactView
+	UpdatedAt time.Time `json:"updated_at"`
 }
 
 type ContactChanges struct {
@@ -39,7 +45,7 @@ func (c ContactChanges) Snapshot(ctx context.Context, q db.Querier, id string) (
 	if contact.Label() != nil {
 		label = *contact.Label()
 	}
-	return changes.Encode(cmp.Or(label, contact.Value()), NewContactView(contact))
+	return changes.Encode(cmp.Or(label, contact.Value()), contactSnapshot{ContactView: NewContactView(contact), UpdatedAt: contact.UpdatedAt()})
 }
 
 func (c ContactChanges) Normalize(action changes.Action, payload json.RawMessage) (json.RawMessage, error) {

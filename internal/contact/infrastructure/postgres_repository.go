@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 
@@ -24,7 +25,7 @@ func NewPostgresContactRepository(pool db.Querier) *PostgresContactRepository {
 	return &PostgresContactRepository{pool: pool}
 }
 
-const contactColumns = "id, type, label, value, is_active, order_index"
+const contactColumns = "id, type, label, value, is_active, order_index, updated_at"
 
 func (r *PostgresContactRepository) GetAll(ctx context.Context, filter domain.ContactFilter) ([]*domain.Contact, error) {
 	query := "SELECT " + contactColumns + " FROM contacts"
@@ -126,7 +127,7 @@ func (r *PostgresContactRepository) Create(ctx context.Context, contact *domain.
 func (r *PostgresContactRepository) Update(ctx context.Context, contact *domain.Contact) (*domain.Contact, error) {
 	query := `
 		UPDATE contacts
-		SET type = $1, label = $2, value = $3, is_active = $4, order_index = $5
+		SET type = $1, label = $2, value = $3, is_active = $4, order_index = $5, updated_at = now()
 		WHERE id = $6
 		RETURNING ` + contactColumns
 
@@ -160,11 +161,12 @@ func scanContact(row rowScanner) (*domain.Contact, error) {
 		value      string
 		isActive   bool
 		orderIndex int
+		updatedAt  time.Time
 	)
 
-	if err := row.Scan(&id, &typ, &label, &value, &isActive, &orderIndex); err != nil {
+	if err := row.Scan(&id, &typ, &label, &value, &isActive, &orderIndex, &updatedAt); err != nil {
 		return nil, err
 	}
 
-	return domain.RehydrateContact(id, typ, label, value, isActive, orderIndex), nil
+	return domain.RehydrateContact(id, typ, label, value, isActive, orderIndex, updatedAt), nil
 }

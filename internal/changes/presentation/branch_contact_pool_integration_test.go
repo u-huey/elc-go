@@ -4,10 +4,13 @@ package presentation_test
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"testing"
+	"time"
 
 	branchpresentation "github.com/u-huey/elc-go/internal/branch/presentation"
+	"github.com/u-huey/elc-go/internal/changes/application"
 	changes "github.com/u-huey/elc-go/internal/changes/domain"
 	contactpresentation "github.com/u-huey/elc-go/internal/contact/presentation"
 )
@@ -110,6 +113,25 @@ func TestContactThroughPool(t *testing.T) {
 	}
 	if _, err := p.submit("contact", changes.ActionUpdate, id, `{"value":""}`); code(err) != "VALIDATION_ERROR" {
 		t.Errorf("empty value at submit: %v", err)
+	}
+	readAt, err := time.Parse(time.RFC3339Nano, p.scalar(`SELECT to_char(updated_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') FROM contacts WHERE id = $1`, id))
+	if err != nil {
+		t.Fatal(err)
+	}
+	guarded := func(expected time.Time) error {
+		_, err := p.svc.Submit(context.Background(), application.SubmitInput{EntityType: "contact", EntityID: id, Action: changes.ActionUpdate,
+			Payload: json.RawMessage(`{"order_index":6}`), Actor: p.writer, Guard: &application.Guard{ExpectedUpdatedAt: expected}})
+		return err
+	}
+	beforeEdit, err := time.Parse(time.RFC3339Nano, fields(t, updated.Before)["updated_at"].(string))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := guarded(beforeEdit); code(err) != "BASE_CHANGED" {
+		t.Errorf("a read from before the last edit: %v", err)
+	}
+	if err := guarded(readAt); err != nil {
+		t.Errorf("a fresh read: %v", err)
 	}
 	p.apply("contact", changes.ActionDelete, id, "")
 	if n := p.scalar("SELECT count(*) FROM contacts WHERE id = $1", id); n != "0" {

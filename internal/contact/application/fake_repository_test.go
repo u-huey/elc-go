@@ -3,6 +3,7 @@ package application
 import (
 	"context"
 	"fmt"
+	"time"
 
 	"github.com/u-huey/elc-go/internal/contact/domain"
 )
@@ -39,7 +40,7 @@ func (r *fakeContactRepository) GetByID(ctx context.Context, id string) (*domain
 
 func (r *fakeContactRepository) Create(ctx context.Context, contact *domain.Contact) (*domain.Contact, error) {
 	id := fmt.Sprintf("id-%d", len(r.contacts)+1)
-	created := domain.RehydrateContact(id, contact.Type(), contact.Label(), contact.Value(), contact.IsActive(), contact.OrderIndex())
+	created := domain.RehydrateContact(id, contact.Type(), contact.Label(), contact.Value(), contact.IsActive(), contact.OrderIndex(), time.Time{})
 	r.contacts[id] = created
 	return created, nil
 }

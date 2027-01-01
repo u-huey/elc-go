@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/u-huey/elc-go/internal/contact/domain"
 	"github.com/u-huey/elc-go/internal/platform/apperr"
@@ -24,7 +25,7 @@ func TestUpdateContact_NotFound(t *testing.T) {
 func TestUpdateContact_PartialUpdate(t *testing.T) {
 	repo := newFakeContactRepository()
 	ctx := context.Background()
-	repo.contacts["id-1"] = domain.RehydrateContact("id-1", "phone", nil, "0901234567", true, 0)
+	repo.contacts["id-1"] = domain.RehydrateContact("id-1", "phone", nil, "0901234567", true, 0, time.Time{})
 
 	newValue := "0909999999"
 	updated, err := UpdateContact(ctx, repo, domain.UpdateContactInput{ID: "id-1", Value: &newValue})
@@ -43,7 +44,7 @@ func TestUpdateContact_PartialUpdate(t *testing.T) {
 func TestUpdateContact_InvalidField(t *testing.T) {
 	repo := newFakeContactRepository()
 	ctx := context.Background()
-	repo.contacts["id-1"] = domain.RehydrateContact("id-1", "phone", nil, "0901234567", true, 0)
+	repo.contacts["id-1"] = domain.RehydrateContact("id-1", "phone", nil, "0901234567", true, 0, time.Time{})
 
 	emptyValue := ""
 	_, err := UpdateContact(ctx, repo, domain.UpdateContactInput{ID: "id-1", Value: &emptyValue})

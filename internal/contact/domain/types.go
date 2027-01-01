@@ -2,6 +2,7 @@ package domain
 
 import (
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/u-huey/elc-go/internal/platform/apperr"
@@ -14,6 +15,7 @@ type Contact struct {
 	value       string
 	isActive    bool
 	orderIndex  int
+	updatedAt   time.Time
 }
 
 // NewContact validates input and creates a new Contact. Use this when creating
@@ -46,7 +48,7 @@ func NewContact(contactType string, label *string, value string, isActive bool, 
 
 // RehydrateContact reconstructs a Contact from trusted, already-validated data
 // (a DB row). Only the infrastructure layer should call this — no validation here.
-func RehydrateContact(id, contactType string, label *string, value string, isActive bool, orderIndex int) *Contact {
+func RehydrateContact(id, contactType string, label *string, value string, isActive bool, orderIndex int, updatedAt time.Time) *Contact {
 	return &Contact{
 		id:          id,
 		contactType: contactType,
@@ -54,15 +56,17 @@ func RehydrateContact(id, contactType string, label *string, value string, isAct
 		value:       value,
 		isActive:    isActive,
 		orderIndex:  orderIndex,
+		updatedAt:   updatedAt,
 	}
 }
 
-func (c *Contact) ID() string      { return c.id }
-func (c *Contact) Type() string    { return c.contactType }
-func (c *Contact) Label() *string  { return c.label }
-func (c *Contact) Value() string   { return c.value }
-func (c *Contact) IsActive() bool  { return c.isActive }
-func (c *Contact) OrderIndex() int { return c.orderIndex }
+func (c *Contact) ID() string           { return c.id }
+func (c *Contact) Type() string         { return c.contactType }
+func (c *Contact) Label() *string       { return c.label }
+func (c *Contact) Value() string        { return c.value }
+func (c *Contact) IsActive() bool       { return c.isActive }
+func (c *Contact) OrderIndex() int      { return c.orderIndex }
+func (c *Contact) UpdatedAt() time.Time { return c.updatedAt }
 
 // Href is computed on demand, never stored, so it can never go out of sync
 // with Type/Value. Mirrors modules/contact/domain/utils.ts getContactHref.

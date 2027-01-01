@@ -3,6 +3,7 @@ package application
 import (
 	"context"
 	"testing"
+	"time"
 
 	"github.com/u-huey/elc-go/internal/contact/domain"
 )
@@ -10,8 +11,8 @@ import (
 func TestGetContacts(t *testing.T) {
 	repo := newFakeContactRepository()
 	ctx := context.Background()
-	repo.contacts["id-1"] = domain.RehydrateContact("id-1", "phone", nil, "0901234567", true, 0)
-	repo.contacts["id-2"] = domain.RehydrateContact("id-2", "email", nil, "a@b.com", true, 1)
+	repo.contacts["id-1"] = domain.RehydrateContact("id-1", "phone", nil, "0901234567", true, 0, time.Time{})
+	repo.contacts["id-2"] = domain.RehydrateContact("id-2", "email", nil, "a@b.com", true, 1, time.Time{})
 
 	contacts, err := GetContacts(ctx, repo, domain.ContactFilter{})
 	if err != nil {
