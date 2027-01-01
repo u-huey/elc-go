@@ -101,6 +101,19 @@ func (c *Change) CheckAuthor(userID string) error {
 	if c.HasAuthor(userID) {
 		return nil
 	}
+	return c.openByOther()
+}
+
+var typesOnlyRequesterEdits = []string{"redirect_release"}
+
+func (c *Change) CheckRequester(userID string, via Via) error {
+	if via != ViaMCP || c.RequestedBy == userID || !slices.Contains(typesOnlyRequesterEdits, c.EntityType) {
+		return nil
+	}
+	return c.openByOther()
+}
+
+func (c *Change) openByOther() error {
 	return &apperr.AppError{
 		Status: http.StatusConflict, Code: "OPEN_BY_OTHER", Err: OpenBy(c.RequestedBy),
 		Message: "nội dung này đang có yêu cầu của " + c.RequestedByName + " chờ xử lý, chỉ người soạn sửa được",

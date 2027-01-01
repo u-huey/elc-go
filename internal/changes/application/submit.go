@@ -122,6 +122,9 @@ func (s *Service) lockOpen(ctx context.Context, repo domain.Repository, q db.Que
 	if err := s.addContributors(ctx, q, c); err != nil {
 		return nil, err
 	}
+	if err := c.CheckRequester(in.Actor, in.Via); err != nil {
+		return nil, err
+	}
 	if err := c.CheckAuthor(in.Actor); err != nil {
 		return nil, err
 	}

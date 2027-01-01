@@ -6,8 +6,10 @@ import (
 	authdomain "github.com/u-huey/elc-go/internal/auth/domain"
 	changesapplication "github.com/u-huey/elc-go/internal/changes/application"
 	changes "github.com/u-huey/elc-go/internal/changes/domain"
+	"github.com/u-huey/elc-go/internal/mcp/application"
 	"github.com/u-huey/elc-go/internal/mcp/domain"
 	"github.com/u-huey/elc-go/internal/platform/apperr"
+	"github.com/u-huey/elc-go/internal/platform/db"
 )
 
 const withdrawDescription = "Rút một đề xuất đang mở mà người dùng là người soạn, kể cả gửi từ trang admin. " +
@@ -23,7 +25,7 @@ type withdrawOutput struct {
 	Status   string `json:"status"`
 }
 
-func withdrawTool(changeService *changesapplication.Service) Tool {
+func withdrawTool(q db.Querier, changeService *changesapplication.Service) Tool {
 	return WriteTool("withdraw", withdrawDescription, authdomain.CanWriteContent,
 		func(ctx context.Context, in withdrawInput) (withdrawOutput, ChangeRef, error) {
 			if !domain.IsID(in.ChangeID) || in.Version < 1 {
@@ -31,7 +33,7 @@ func withdrawTool(changeService *changesapplication.Service) Tool {
 			}
 			change, err := changeService.Withdraw(ctx, in.ChangeID, IdentityFrom(ctx).UserID, in.Version, changes.ViaMCP)
 			if err != nil {
-				return withdrawOutput{}, ChangeRef{ChangeID: in.ChangeID}, err
+				return withdrawOutput{}, ChangeRef{ChangeID: in.ChangeID}, application.Explain(ctx, q, err)
 			}
 			return withdrawOutput{ChangeID: change.ID, Status: string(change.Status)},
 				ChangeRef{EntityType: change.EntityType, EntityID: change.EntityID, ChangeID: change.ID}, nil
